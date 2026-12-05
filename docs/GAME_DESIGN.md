@@ -33,6 +33,7 @@ Driving is the core of the game. Target: a satisfying **arcade-simulation hybrid
 
 - Progressive acceleration, weight transfer (nose dive, rear squat, body roll), mass and inertia, speed-sensitive steering, lateral grip that is lost and regained gradually **[Implemented]**.
 - Handbrake initiates slides; slides are controllable and recoverable; donuts possible **[Implemented]**.
+- Throttle + brake together is a power-brake: the rear wheels spin and the tail swings around the front axle (burnouts, donuts) **[Implemented]**.
 - Outside deliberate drifting the car is kept stable by assists (stability assist, grip-based yaw limit, light traction control) so quick swerves at highway speed do not spin the car; assists relax in "drift mode" **[Implemented]**. See [DECISIONS](DECISIONS.md).
 - Collisions have weight: impulse response, spin, camera shake, sound **[Implemented]**.
 - Fixed 120 Hz physics so handling is frame-rate independent **[Implemented]**.

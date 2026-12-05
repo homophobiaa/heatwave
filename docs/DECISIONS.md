@@ -35,6 +35,7 @@ Significant technical and creative decisions, with reasons, so they are not undo
 ## Driving and camera
 
 **Assisted handling with an explicit drift mode.** (Agent, found through scripted tests.) A raw tyre model spun out on steering release and on quick lane changes at highway speed, which is unacceptable on a keyboard. Fixes: stability assist, grip-based yaw limit, traction control and slower steering at speed, all relaxed once the handbrake or a power-slide starts "drift mode". Rejected: a pure simulation feel.
+In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists rotation that deepens the slide, and throttle partly cancels the self-straightening; the low-speed kinematic blend is keyed to total speed so a sideways slide is never treated as crawling. Throttle + brake is a power-brake that pivots the car around the front axle. Tried and rejected (owner: drift changes must not make the car harder to control): treating full throttle + full lock as a deliberate power slide, and much deeper limits; both spun the car in ordinary corners.
 
 **Weight transfer and body motion are visual and force-level** (nose dive, squat, roll), not a full suspension simulation.
 

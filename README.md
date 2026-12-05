@@ -47,6 +47,7 @@ npm run dev        # http://localhost:5173
 | S / ↓ | Brake, then reverse |
 | A D / ← → | Steer |
 | Space | Handbrake (starts a drift) / jump on foot |
+| W + S together | Power-brake: the rear wheels spin and the tail swings out (burnouts, donuts) |
 | C | Cycle camera (standard / far / close / bumper) |
 | Mouse | Free-look (click the game to lock the pointer) |
 | V | Look behind |
