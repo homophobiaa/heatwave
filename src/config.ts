@@ -1,0 +1,107 @@
+/**
+ * Central tuning values. Everything that needs iteration lives here.
+ */
+export const PHYSICS_HZ = 120;
+
+export const CAR_CONFIG = {
+  mass: 1480,
+  inertia: 2350,
+  cgToFront: 1.22,
+  cgToRear: 1.43,
+  cgHeight: 0.5,
+  track: 1.64,
+  wheelRadius: 0.35,
+  rideHeight: 0.0,
+  halfLength: 2.27,
+  halfWidth: 0.99,
+
+  // engine
+  idleRpm: 950,
+  redline: 7900,
+  revLimiter: 8100,
+  maxTorque: 640,
+  gears: [3.35, 2.35, 1.78, 1.40, 1.13, 0.94, 0.79],
+  reverseGear: 3.1,
+  finalDrive: 3.45,
+  drivetrainEff: 0.86,
+  shiftUpRpm: 7500,
+  shiftDownRpm: 3400,
+  shiftTime: 0.16,
+
+  // resistance
+  drag: 0.36,
+  rolling: 11,
+
+  // brakes
+  brakeForce: 15500,
+  handbrakeForce: 6000,
+  engineBrake: 0.0,
+
+  // tyres
+  mu: 1.18,
+  frontPeakSlip: 0.12,
+  rearPeakSlip: 0.14,
+  slideFalloff: 0.24, // grip lost past peak (0..1)
+  handbrakeRearGrip: 0.5,
+  powerOversteer: 0.32, // how much longitudinal load eats rear lateral grip
+  lowSpeedBlend: 4.5, // m/s under which kinematic steering blends in
+
+  // steering
+  maxSteerLow: 0.62,
+  steerSpeedFalloff: 0.062,
+  steerRate: 3.2, // rad/s towards target (keyboard)
+  steerReturnRate: 5.0,
+  steerRateFalloff: 0.028, // steering speed reduction per m/s
+  tractionControl: 0.6, // 0 = off, 1 = no excess power at speed
+  downforce: 1.1, // N per (m/s)^2
+  highSpeedYawDamp: 0.012,
+  yawLimitGrip: 1.3, // max non-drift yaw rate = mu*g*this/speed
+  stabilityAssist: 0.55, // extra rear grip when sliding unintentionally
+  counterSteerAssist: 0.9,
+  yawDamping: 0.9,
+  driftSustain: 0.14,
+
+  offroadGrip: 0.72,
+  sandGrip: 0.55,
+  sandDrag: 3.0,
+};
+
+export const CAMERA_CONFIG = {
+  modes: [
+    { name: 'Standard', distance: 6.4, height: 1.95, lookHeight: 1.05 },
+    { name: 'Far', distance: 9.5, height: 2.9, lookHeight: 1.2 },
+    { name: 'Close', distance: 4.6, height: 1.45, lookHeight: 0.95 },
+    { name: 'Bumper', distance: -0.4, height: 0.95, lookHeight: 0.95 },
+  ],
+  baseFov: 62,
+  maxFovBoost: 18,
+  fovSpeedRef: 80,
+  yawStiffness: 5.5,
+  posStiffness: 14,
+  driftLookFactor: 0.55,
+  speedDistance: 0.024,
+  accelPull: 0.35,
+  shakeStart: 38,
+  shakeAmount: 0.035,
+  freeLookReturnDelay: 1.4,
+  mouseSensitivity: 0.0026,
+};
+
+export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+
+export const QUALITY_PRESETS: Record<Quality, {
+  pixelRatio: number; shadows: boolean; shadowSize: number; shadowRange: number;
+  bloom: boolean; msaa: number; drawDistance: number; vegetation: number; traffic: number; propsDistance: number;
+}> = {
+  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250 },
+  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400 },
+  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650 },
+  ultra: { pixelRatio: 1.5, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000 },
+};
+
+export const PALETTE = {
+  pastels: [0xf7b7c8, 0xf9d0b0, 0xa8e6d4, 0xc9b8f0, 0xfff1d0, 0xffc9a3, 0x9fd8ef, 0xf6a6b9, 0xbdf0e0, 0xffe0a8, 0xe9c6ff, 0xffffff],
+  neon: [0xff2fa0, 0x29f0ff, 0xb44dff, 0xff7a1a, 0x3cff9a, 0xff3b5c],
+  carPaints: [0xe8e8ea, 0x101114, 0x8a8f96, 0x1d3f8f, 0xb31b1b, 0xf2f2f2, 0x2a2d33, 0xc7c9cc, 0x0f5c4c, 0xd9c7a1, 0x5a1a2a, 0x2b6fb8, 0xffd23f],
+  glass: [0x9fd6ea, 0x6cb9c9, 0x86a8d8, 0x5f8fae, 0xa8c4c0],
+};
