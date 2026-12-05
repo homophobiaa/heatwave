@@ -1,0 +1,178 @@
+import * as THREE from 'three';
+import { CAMERA_CONFIG as CC } from '../config';
+import { clamp, damp, wrapAngle, noise2 } from '../utils/math';
+import type { VehiclePhysics } from '../vehicles/VehiclePhysics';
+import type { StaticColliders } from '../physics/Colliders';
+
+export class ChaseCamera {
+  mode = 0;
+  yaw = 0;
+  private yawVel = 0;
+  private pos = new THREE.Vector3();
+  private look = new THREE.Vector3();
+  private dist = 6;
+  private height = 2;
+  private fov = CC.baseFov;
+  freeYaw = 0; freePitch = 0;
+  private freeTimer = 0;
+  trauma = 0;
+  private t = 0;
+  private yFollow = 0;
+  lookBack = false;
+  initialized = false;
+
+  constructor(public camera: THREE.PerspectiveCamera, private col: StaticColliders) {}
+
+  cycle() {
+    this.mode = (this.mode + 1) % CC.modes.length;
+  }
+
+  addLook(dx: number, dy: number) {
+    if (dx === 0 && dy === 0) return;
+    this.freeYaw = wrapAngle(this.freeYaw - dx * CC.mouseSensitivity);
+    this.freePitch = clamp(this.freePitch + dy * CC.mouseSensitivity, -0.5, 0.9);
+    this.freeTimer = CC.freeLookReturnDelay;
+  }
+
+  snap(car: VehiclePhysics) {
+    car.interp(1);
+    this.yaw = car.heading;
+    this.yFollow = car.y;
+    this.freeYaw = 0; this.freePitch = 0;
+    this.initialized = false;
+    this.update(1 / 60, car);
+    this.initialized = true;
+  }
+
+  update(dt: number, car: VehiclePhysics) {
+    this.t += dt;
+    const m = CC.modes[this.mode];
+    const speed = car.speed;
+    const bumper = m.distance < 0;
+    // target yaw: blend heading with velocity direction while drifting
+    let target = car.ih;
+    if (speed > 4 && car.vLong > 0) {
+      const velYaw = Math.atan2(car.vx, car.vz);
+      const diff = wrapAngle(velYaw - car.ih);
+      target = car.ih + clamp(diff, -0.9, 0.9) * CC.driftLookFactor;
+    }
+    if (car.vLong < -3 && !bumper) target = car.ih; // reversing keeps behind
+    // critically damped spring on yaw
+    const stiff = bumper ? 40 : CC.yawStiffness * (1 + Math.min(speed, 40) / 60) * (car.airborne ? 0.45 : 1);
+    const err = wrapAngle(target - this.yaw);
+    const accel = err * stiff * stiff - this.yawVel * 2 * stiff;
+    this.yawVel += accel * dt;
+    this.yaw = wrapAngle(this.yaw + this.yawVel * dt);
+    if (!this.initialized) { this.yaw = target; this.yawVel = 0; }
+
+    // free look decay
+    if (this.freeTimer > 0) this.freeTimer -= dt;
+    else if (speed > 2) {
+      const k = damp(2.2, dt);
+      this.freeYaw += (0 - this.freeYaw) * k;
+      this.freePitch += (0 - this.freePitch) * k;
+    }
+
+    const yaw = this.yaw + this.freeYaw + (this.lookBack ? Math.PI : 0);
+    // distance & height react to speed/accel
+    const accelPull = clamp(car.accelLong * 0.04, -0.6, 0.8) * CC.accelPull;
+    const targetDist = bumper ? m.distance : m.distance + speed * CC.speedDistance + accelPull;
+    this.dist += (targetDist - this.dist) * damp(4, dt);
+    this.height += (m.height + (bumper ? 0 : Math.min(speed, 70) * 0.006) - this.height) * damp(4, dt);
+    // vertical follow with lag (smooth over bumps, follow jumps)
+    this.yFollow += (car.iy - this.yFollow) * damp(bumper ? 30 : 7, dt);
+    if (!this.initialized) this.yFollow = car.iy;
+
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const pitch = this.freePitch;
+    const horiz = this.dist * Math.cos(pitch * 0.8);
+    const focus = new THREE.Vector3(car.ix, this.yFollow + m.lookHeight, car.iz);
+    const desired = new THREE.Vector3(
+      car.ix - fx * horiz,
+      this.yFollow + this.height + this.dist * Math.sin(pitch) * 0.9,
+      car.iz - fz * horiz,
+    );
+    if (bumper) {
+      desired.set(car.ix + Math.sin(car.ih) * 0.6, car.iy + m.height, car.iz + Math.cos(car.ih) * 0.6);
+      if (this.lookBack) desired.set(car.ix - Math.sin(car.ih) * 2.5, car.iy + m.height + 0.2, car.iz - Math.cos(car.ih) * 2.5);
+    }
+    // collision avoidance: pull camera in front of obstacles
+    if (!bumper) {
+      const t = this.col.raycast(focus.x, focus.y, focus.z, desired.x, desired.y, desired.z, 0.4);
+      if (t < 1) desired.lerpVectors(focus, desired, Math.max(0.15, t - 0.05));
+    }
+    const k = bumper || !this.initialized ? 1 : damp(CC.posStiffness, dt);
+    this.pos.lerp(desired, k);
+    if (!this.initialized) this.pos.copy(desired);
+    this.pos.y = Math.max(this.pos.y, car.iy + 0.4);
+
+    // look target ahead of the car
+    const lookAhead = bumper ? 30 : 2.5 + Math.min(speed, 50) * 0.03;
+    const lookT = bumper
+      ? new THREE.Vector3(car.ix + Math.sin(car.ih) * lookAhead * (this.lookBack ? -1 : 1), car.iy + 0.9, car.iz + Math.cos(car.ih) * lookAhead * (this.lookBack ? -1 : 1))
+      : new THREE.Vector3(focus.x + fx * lookAhead, focus.y - this.freePitch * 2, focus.z + fz * lookAhead);
+    if (!this.initialized) this.look.copy(lookT);
+    this.look.lerp(lookT, bumper ? 1 : damp(18, dt));
+
+    // shake: speed, impacts, off-road rumble, landings
+    this.trauma = Math.max(0, this.trauma - dt * 1.6);
+    const st = car.surface.type;
+    if (!car.airborne && (st === 'grass' || st === 'sand')) this.trauma = Math.max(this.trauma, Math.min(0.35, speed / 90));
+    if (car.landed > 0.2) this.trauma = Math.max(this.trauma, car.landed * 0.7);
+    const sp = clamp((speed - CC.shakeStart) / 40, 0, 1) * CC.shakeAmount + this.trauma * this.trauma * 0.35;
+    const sx = noise2(this.t * 18, 1.3) * sp, sy = noise2(this.t * 21, 7.7) * sp;
+    this.camera.position.copy(this.pos);
+    this.camera.position.y += sy * 0.6;
+    this.camera.lookAt(this.look);
+    this.camera.rotateZ(sx * 0.12 + clamp(-car.accelLat * 0.0012, -0.02, 0.02));
+    this.camera.position.addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), sx);
+
+    // FOV
+    const tf = CC.baseFov + CC.maxFovBoost * clamp(speed / CC.fovSpeedRef, 0, 1) ** 1.3 + clamp(car.accelLong, 0, 10) * 0.25 + (bumper ? 8 : 0);
+    this.fov += (tf - this.fov) * damp(3, dt);
+    this.camera.fov = this.fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  // ---------- on-foot camera: mouse orbit, over the shoulder ----------
+  footYaw = 0; footPitch = 0.12;
+  private footDist = 3.8;
+  private footIdle = 0;
+  private footPos = new THREE.Vector3();
+  private footInit = false;
+
+  footLook(dx: number, dy: number) {
+    if (dx === 0 && dy === 0) return;
+    this.footYaw = wrapAngle(this.footYaw - dx * CC.mouseSensitivity);
+    this.footPitch = clamp(this.footPitch + dy * CC.mouseSensitivity, -0.35, 1.1);
+    this.footIdle = 0;
+  }
+
+  startFoot(heading: number) {
+    this.footYaw = heading; this.footPitch = 0.15; this.footInit = false;
+  }
+
+  updateFoot(dt: number, p: { x: number; y: number; z: number; heading: number; speed: number }) {
+    this.footIdle += dt;
+    // when moving without mouse input, drift the camera behind the character
+    if (this.footIdle > 1.2 && p.speed > 1) this.footYaw += wrapAngle(p.heading - this.footYaw) * damp(1.5, dt);
+    const yaw = this.footYaw + (this.lookBack ? Math.PI : 0);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const rx = -Math.cos(yaw), rz = Math.sin(yaw);
+    const targetDist = 3.6 + Math.min(p.speed, 7) * 0.12;
+    this.footDist += (targetDist - this.footDist) * damp(3, dt);
+    const focus = new THREE.Vector3(p.x + rx * 0.45, p.y + 1.55, p.z + rz * 0.45);
+    const horiz = this.footDist * Math.cos(this.footPitch);
+    const desired = new THREE.Vector3(focus.x - fx * horiz, focus.y + this.footDist * Math.sin(this.footPitch), focus.z - fz * horiz);
+    const t = this.col.raycast(focus.x, focus.y, focus.z, desired.x, desired.y, desired.z, 0.25);
+    if (t < 1) desired.lerpVectors(focus, desired, Math.max(0.1, t - 0.05));
+    desired.y = Math.max(desired.y, p.y + 0.4);
+    if (!this.footInit) { this.footPos.copy(desired); this.footInit = true; }
+    this.footPos.lerp(desired, damp(16, dt));
+    this.camera.position.copy(this.footPos);
+    this.camera.lookAt(focus.x + fx * 3, focus.y - this.footPitch * 1.5, focus.z + fz * 3);
+    this.fov += (58 + Math.min(p.speed, 7) * 0.8 - this.fov) * damp(3, dt);
+    this.camera.fov = this.fov;
+    this.camera.updateProjectionMatrix();
+  }
+}
