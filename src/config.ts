@@ -60,6 +60,10 @@ export const CAR_CONFIG = {
   counterSteerAssist: 0.9,
   yawDamping: 0.9,
   driftSustain: 0.14,
+  driftBlendIn: 4, // per second: how fast the drift assists take over once a slide is committed
+  driftBlendOut: 1.5, // per second: how gradually normal stability assists return after a drift
+  loadSensitivity: 0.7, // tyre grip grows with load^this (1 = linear); lower = milder weight-transfer effects
+  brakeBias: 0.75, // share of braking done by the front tyres (uses their cornering grip)
   driftThrottleHold: 0.15, // how much throttle cancels the self-straightening in a deliberate drift (0..1)
   driftLimitStiffness: 3.5, // how hard rotation past driftMaxAngle is resisted
   driftMaxAngle: 0.7, // rad of body slip (~40 deg) before a deliberate drift starts resisting further rotation

@@ -7,6 +7,7 @@ import { WATER_LEVEL } from '../world/geo';
 export interface DriveInput { throttle: number; brake: number; steer: number; handbrake: boolean }
 
 const G = 9.81;
+const smooth01 = (x: number) => { const t = x < 0 ? 0 : x > 1 ? 1 : x; return t * t * (3 - 2 * t); };
 
 /**
  * Arcade-simulation hybrid: bicycle-model tyre forces with weight transfer,
@@ -49,6 +50,8 @@ export class VehiclePhysics {
   private contacts: Contact[] = [];
   private prevGround = 0;
   private driftTimer = 0;
+  /** 0..1, eases in and out with drift mode so the assists hand over gradually instead of switching */
+  driftAmt = 0;
   // render interpolation
   px = 0; py = 0; pz = 0; ph = 0;
   ix = 0; iy = 0; iz = 0; ih = 0;
@@ -76,6 +79,7 @@ export class VehiclePhysics {
     this.gear = 1; this.rpm = this.C.idleRpm;
     this.inWater = 0;
     this.pbTime = 0;
+    this.driftTimer = 0; this.driftAmt = 0;
     this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
     this.savePrev(); this.interp(1);
   }
@@ -178,9 +182,10 @@ export class VehiclePhysics {
     // light traction control: trims excess power at speed unless the driver is deliberately sliding
     this.driftTimer = Math.max(0, this.driftTimer - dt);
     if (inp.handbrake) this.driftTimer = 1.6;
-    const sliding = Math.abs(this.rearSlip) > 0.22;
-    if (absV > 7 && this.driftTimer <= 0 && !sliding && Math.abs(driveF) > maxTraction) {
-      driveF = Math.sign(driveF) * (maxTraction + (Math.abs(driveF) - maxTraction) * (1 - C.tractionControl));
+    // fades out (rather than switching off) as the driver commits to a slide
+    const tcK = C.tractionControl * (1 - this.driftAmt) * (1 - smooth01((Math.abs(this.rearSlip) - 0.15) / 0.15)) * smooth01((absV - 5) / 4);
+    if (tcK > 0 && Math.abs(driveF) > maxTraction) {
+      driveF = Math.sign(driveF) * (maxTraction + (Math.abs(driveF) - maxTraction) * (1 - tcK));
     }
     // power-brake (throttle + brake together): front brakes hold, the rear wheels overpower
     // their brakes and spin, so the tail swings around the front axle
@@ -224,25 +229,39 @@ export class VehiclePhysics {
       const f = x < 1 ? x * (1.5 - 0.5 * x * x) : 1 - C.slideFalloff * clamp((x - 1) / 4, 0, 1);
       return -Math.sign(slip) * f;
     };
-    let FyF = tyre(slipF, C.frontPeakSlip) * C.mu * grip * Nf;
-    let rearMu = C.mu * grip * Nr;
+    // load sensitivity: a tyre's grip grows less than linearly with load, so weight transfer
+    // shifts the balance progressively instead of halving one axle's grip
+    const NfS = (m * G * b) / Lw, NrS = (m * G * a) / Lw;
+    const sens = (n: number, n0: number) => n0 * Math.pow(n / n0, C.loadSensitivity);
+    // (the rear keeps its full gain when loaded, so accelerating out of a corner stays planted)
+    const NfE = sens(Nf, NfS), NrE = Nr < NrS ? sens(Nr, NrS) : Nr;
+    // friction circle: braking uses up some of each axle's cornering grip (front-biased brakes)
+    const brakeUse = brakeF > 0 && absV > 1 ? Math.min(brakeF, C.mu * grip * (NfE + NrE)) : 0;
+    const circle = (fx: number, cap: number) => Math.sqrt(Math.max(0.15, 1 - (fx / cap) * (fx / cap)));
+    const frontCap = C.mu * grip * NfE, rearCap = C.mu * grip * NrE;
+    let FyF = tyre(slipF, C.frontPeakSlip) * frontCap * circle(Math.min(brakeUse * C.brakeBias, frontCap), frontCap);
+    let rearMu = rearCap * circle(Math.min(brakeUse * (1 - C.brakeBias), rearCap), rearCap);
     if (hb) rearMu *= C.handbrakeRearGrip;
     // combined slip: longitudinal force eats lateral grip on driven axle
     const longUse = clamp(Math.abs(driveF) / (maxTraction + 1), 0, 1);
-    rearMu *= 1 - C.powerOversteer * longUse * longUse * (absV > 4 ? 1 : 0) - this.wheelspinAmt * 0.25;
+    rearMu *= 1 - C.powerOversteer * longUse * longUse * smooth01((absV - 3) / 3) - this.wheelspinAmt * 0.25;
     // drift sustain: once sliding, keep rear grip slightly lower so slides are holdable
     // drift mode: entered with the handbrake (or a power slide at low speed), kept alive while sliding
     if (this.throttle > 0.9 && absV < 20 && Math.abs(slipR) > 0.2) this.driftTimer = Math.max(this.driftTimer, 0.6);
-    if (this.driftTimer > 0 && Math.abs(slipR) > 0.25) this.driftTimer = Math.max(this.driftTimer, 0.5);
+    // a held slide stays a drift while the driver is steering it; centring the wheel lets the assists gather the car up
+    if (this.driftTimer > 0 && Math.abs(slipR) > 0.25 && Math.abs(inp.steer) > 0.1) this.driftTimer = Math.max(this.driftTimer, 0.5);
     const driftMode = this.driftTimer > 0;
-    if (driftMode && Math.abs(slipR) > 0.2 && this.throttle > 0.3) rearMu *= 1 - C.driftSustain;
+    this.driftAmt = moveTowards(this.driftAmt, driftMode ? 1 : 0, dt * (driftMode ? C.driftBlendIn : C.driftBlendOut));
+    const dA = this.driftAmt;
+    const aSlipR = Math.abs(slipR);
+    rearMu *= 1 - C.driftSustain * dA * smooth01((aSlipR - 0.12) / 0.13) * smooth01((this.throttle - 0.2) / 0.3);
     // stability assist: outside drift mode, rear tyres pull the car back in line before it snaps
-    const excess = Math.abs(slipR) - C.rearPeakSlip * 1.1;
-    if (!driftMode && !hb && excess > 0 && onGround) rearMu *= 1 + C.stabilityAssist * Math.min(excess * 4, 1);
+    const excess = aSlipR - C.rearPeakSlip;
+    if (!hb && excess > 0 && onGround) rearMu *= 1 + C.stabilityAssist * (1 - dA) * smooth01(excess * 3);
     // self-straightening past ~30 degrees so big slides stay catchable on a keyboard;
     // in a deliberate drift the throttle holds the angle and lifting off lets the car straighten
     if (!hb && Math.abs(slipR) > 0.5) {
-      const k = driftMode ? 1 - this.throttle * C.driftThrottleHold : 1;
+      const k = 1 - this.throttle * C.driftThrottleHold * dA;
       rearMu *= 1 + Math.min(0.6, (Math.abs(slipR) - 0.5) * 1.1) * k;
     }
     if (pb) rearMu *= 1 - (1 - C.powerBrakeRearGrip) * pbRamp;
@@ -274,21 +293,23 @@ export class VehiclePhysics {
     // yaw damping & low speed kinematic blend
     this.yawRate *= 1 - C.yawDamping * dt * (onGround ? 1 : 0.2);
     // straight-line stability at speed when gripping (not while drifting)
-    if (onGround && Math.abs(slipR) < 0.12 && this.driftTimer <= 0) this.yawRate *= 1 - C.highSpeedYawDamp * absV * dt;
+    if (onGround) this.yawRate *= 1 - C.highSpeedYawDamp * absV * dt * (1 - dA) * (1 - smooth01((aSlipR - 0.08) / 0.12));
     // grip-based yaw limit: outside drift mode the car can't rotate faster than its tyres can turn it
-    if (onGround && !driftMode && absV > 8) {
+    if (onGround && absV > 6 && dA < 1) {
       const lim = (C.mu * G * C.yawLimitGrip) / absV + 0.08;
-      if (Math.abs(this.yawRate) > lim) this.yawRate += (Math.sign(this.yawRate) * lim - this.yawRate) * Math.min(1, dt * 10);
+      const over = Math.abs(this.yawRate) - lim;
+      if (over > 0) this.yawRate -= Math.sign(this.yawRate) * over * Math.min(1, dt * 8 * (1 - dA) * smooth01((absV - 6) / 4));
     }
     // drift-angle limiter: progressively resist spinning out (~35 degrees normally, deeper in a deliberate drift)
     if (onGround && speed > 5 && !pb) {
       const beta = Math.abs(Math.atan2(this.vLat, Math.max(this.vLong, 0)));
-      const start = driftMode ? C.driftMaxAngle : 0.6;
+      const start = 0.6 + (C.driftMaxAngle - 0.6) * dA;
       // only resist rotation that deepens the slide, never the recovery
       // (sliding left, vLat > 0, deepens when the nose keeps turning right, yawRate < 0)
       const deepening = Math.sign(this.yawRate) !== Math.sign(this.vLat) || this.vLong < 0;
-      const stiff = driftMode ? C.driftLimitStiffness : 3.5;
-      if (beta > start && deepening) this.yawRate *= 1 - clamp((beta - start) * stiff, 0, 0.9) * dt * 6;
+      // progressive: gentle just past the start, firm well past it
+      const over = beta - start;
+      if (over > 0 && deepening) this.yawRate *= 1 - clamp(over * C.driftLimitStiffness + over * over * 5, 0, 1.6) * dt * 6;
     }
     // power-brake at low speed: steer swings the tail out around the front axle
     // (pivot there: the front axle's lateral velocity stays ~0 while the rear slides)

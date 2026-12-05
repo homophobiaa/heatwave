@@ -4,6 +4,11 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Fixes pass
+- Night streets: lamp light now brightens the road surface it falls on instead of laying a flat, almost solid disc on it; headlights no longer burn a hot spot just ahead of the bumper. On High and Ultra the low beam has a projected beam pattern and casts shadows.
+- Bridges, ramps and junctions are smooth: no more wobbling or stepping at bridge entrances and exits.
+- Handling is more consistent: drift assists ease in and out instead of switching on and off, braking uses up tyre grip realistically (front-biased) so a brake in a corner no longer slowly spins the car, an unloaded axle no longer loses half its grip, and centring the wheel lets a slide gather itself up smoothly. Drifting with countersteer and throttle, burnouts and donuts behave as before.
+
 ### Wheels and drifting
 - Real wheels: rounded tyres with tread, a rim with spokes, hub and lug nuts, and open arch liners instead of one full-width shell, which made the tyres look like one long tube from some angles. Spokes make the spin readable.
 - Deliberate drifts can go deeper (about 70 degrees) and hold their angle with throttle; they no longer snap back towards 35 degrees or stop dead when sliding sideways.
