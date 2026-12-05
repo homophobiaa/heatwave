@@ -1,0 +1,525 @@
+import * as THREE from 'three';
+import { World } from '../world/World';
+import { Environment, TIMES, type TimeOfDay } from '../rendering/Environment';
+import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
+import { SKY_UNIFORMS } from '../rendering/Sky';
+import { Input } from '../input/Input';
+import { VehiclePhysics } from '../vehicles/VehiclePhysics';
+import { CarVisual } from '../vehicles/CarModel';
+import { ChaseCamera } from '../camera/ChaseCamera';
+import { AudioSystem } from '../audio/AudioSystem';
+import { Minimap } from '../ui/Minimap';
+import { createBaseMap, Router, BigMap, routeLen, type Pt } from '../ui/WorldMap';
+import { Smoke, SkidMarks } from '../vehicles/Effects';
+import { districtAt, shoreEast, urbanFactor } from '../world/geo';
+import { PHYSICS_HZ, QUALITY_PRESETS, type Quality } from '../config';
+import { Traffic } from '../traffic/Traffic';
+import { distanceCull, CULL_SCALE } from '../utils/chunked';
+import { OnFoot } from '../player/OnFoot';
+import type { ParkedCar } from '../world/World';
+import type { Col } from '../physics/Colliders';
+
+const $ = (id: string) => document.getElementById(id)!;
+
+export class Game {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 4500);
+  env: Environment;
+  world = new World();
+  input: Input;
+  car!: VehiclePhysics;
+  visual!: CarVisual;
+  chase!: ChaseCamera;
+  audio = new AudioSystem();
+  minimap!: Minimap;
+  smoke = new Smoke();
+  skids = new SkidMarks();
+  traffic!: Traffic;
+  started = false;
+  paused = false;
+  private acc = 0;
+  private last = performance.now();
+  private district = '';
+  private districtTimer = 0;
+  private headlights = false;
+  private introT = 0;
+  private hintTimer = 0;
+  private fpsAcc = 0; private fpsFrames = 0;
+  private units: 'mph' | 'kmh' = 'mph';
+  private quality: Quality = 'high';
+  private signalClock = 0;
+  bigmap!: BigMap;
+  private router!: Router;
+  private waypoint: Pt | null = null;
+  private route: Pt[] | null = null;
+  private routeTimer = 0;
+  private backWas = false;
+  onFoot = false;
+  foot!: OnFoot;
+  private engineOffTimer = 0;
+  private ybWas = false;
+  /** cars the player has left behind (full visuals kept in the scene) */
+  private abandoned: { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col }[] = [];
+
+  constructor(private canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.env = new Environment(this.renderer, this.scene, this.camera);
+    this.input = new Input(canvas);
+    addEventListener('resize', () => {
+      this.camera.aspect = innerWidth / innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.env.resize();
+    });
+  }
+
+  async load(progress: (p: number, m: string) => void) {
+    const saved = (localStorage.getItem('leonida.quality') as Quality) || 'high';
+    this.quality = QUALITY_PRESETS[saved] ? saved : 'high';
+    await this.world.build(progress, QUALITY_PRESETS[this.quality].vegetation);
+    this.scene.add(this.world.group);
+    this.car = new VehiclePhysics(this.world.net, this.world.colliders);
+    this.visual = new CarVisual('supercar', 0xff2d7a);
+    this.visual.addHeadlights();
+    this.scene.add(this.visual.root);
+    this.scene.add(this.smoke.points, this.skids.mesh);
+    this.chase = new ChaseCamera(this.camera, this.world.colliders);
+    const base = createBaseMap(this.world.net, this.world.colliders);
+    this.minimap = new Minimap($('minimap') as HTMLCanvasElement, base);
+    this.router = new Router(this.world.net);
+    this.bigmap = new BigMap(base, this.world.net, districtAt);
+    this.bigmap.onWaypoint = (p) => {
+      this.waypoint = p;
+      this.routeTimer = 0;
+      this.route = null;
+      if (p) this.updateRoute();
+      this.minimap.waypoint = p;
+      this.minimap.route = this.route;
+      this.bigmap.route = this.route;
+      this.toast(p ? 'WAYPOINT SET' : 'WAYPOINT CLEARED');
+    };
+    this.traffic = new Traffic(this.world.net, this.scene);
+    this.foot = new OnFoot(this.world.net, this.world.colliders);
+    this.foot.visual.root.visible = false;
+    this.scene.add(this.foot.visual.root);
+    this.spawn();
+    this.env.setQuality(this.quality);
+    CULL_SCALE.v = QUALITY_PRESETS[this.quality].propsDistance / 650;
+    this.env.setTime('golden', true);
+    this.traffic.setDensity(QUALITY_PRESETS[this.quality].traffic);
+    progress(1, 'Welcome to Leonida');
+    this.setupMenu();
+    // warm up shaders
+    this.renderer.compile(this.scene, this.camera);
+  }
+
+  spawn() {
+    const z = 260;
+    const x = 642 + 9 * Math.sin(z * 0.004) + 1.9;
+    this.car.place(x, z, Math.PI);
+    this.syncVisual(0);
+    this.chase.snap(this.car);
+  }
+
+  resetToRoad() {
+    if (this.onFoot) {
+      const f = this.foot;
+      const nf = this.world.net.nearest(f.x, f.z, 600, true);
+      if (nf) f.place(nf.x, nf.z, f.heading, 50);
+      return;
+    }
+    const n = this.world.net.nearest(this.car.x, this.car.z, 600, false);
+    if (!n) return this.spawn();
+    const p = this.world.net.pointAt(n.e, n.s);
+    // choose direction closest to current heading
+    const h1 = Math.atan2(p.tx, p.tz);
+    const d1 = Math.abs(Math.atan2(Math.sin(h1 - this.car.heading), Math.cos(h1 - this.car.heading)));
+    const dir = d1 < Math.PI / 2 ? 1 : -1;
+    const lane = this.world.net.lanePos(n.e, dir as 1 | -1, 0, dir === 1 ? n.s : n.e.length - n.s);
+    this.car.place(lane.x, lane.z, Math.atan2(lane.tx, lane.tz));
+    this.car.y = lane.h;
+    this.chase.snap(this.car);
+    this.toast('VEHICLE RESET');
+  }
+
+  start() {
+    if (this.started) return;
+    this.started = true;
+    this.audio.start();
+    $('hud').classList.remove('hidden');
+    this.hintTimer = 0;
+    this.chase.snap(this.car);
+  }
+
+  private toastTimer = 0;
+  toast(msg: string) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    this.toastTimer = 1.8;
+  }
+
+  setupMenu() {
+    const pause = $('pause');
+    const mark = () => {
+      document.querySelectorAll('#opt-quality button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.q === this.quality));
+      document.querySelectorAll('#opt-time button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === this.env.time));
+      document.querySelectorAll('#opt-units button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.u === this.units));
+      $('opt-mute').textContent = this.audio.muted ? 'Unmute' : 'Mute';
+    };
+    pause.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button') as HTMLElement | null;
+      if (!b) return;
+      if (b.dataset.act === 'resume') this.setPaused(false);
+      if (b.dataset.q) {
+        this.quality = b.dataset.q as Quality;
+        localStorage.setItem('leonida.quality', this.quality);
+        this.env.setQuality(this.quality);
+        CULL_SCALE.v = QUALITY_PRESETS[this.quality].propsDistance / 650;
+        this.traffic.setDensity(QUALITY_PRESETS[this.quality].traffic);
+        this.world.palms.traverse((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).count = Math.floor(m.userData.full * QUALITY_PRESETS[this.quality].vegetation); });
+      }
+      if (b.dataset.t) this.env.setTime(b.dataset.t as TimeOfDay);
+      if (b.dataset.u) this.units = b.dataset.u as 'mph' | 'kmh';
+      if (b.id === 'opt-mute') { this.audio.muted = !this.audio.muted; this.audio.applyVolume(); }
+      mark();
+    });
+    ($('opt-volume') as HTMLInputElement).addEventListener('input', (e) => {
+      this.audio.volume = +(e.target as HTMLInputElement).value / 100;
+      this.audio.applyVolume();
+    });
+    (this as any).markMenu = mark;
+    mark();
+  }
+
+  setPaused(p: boolean) {
+    this.paused = p;
+    $('pause').classList.toggle('hidden', !p);
+    if (p) { document.exitPointerLock?.(); (this as any).markMenu?.(); this.audio.ctx?.suspend(); }
+    else this.audio.ctx?.resume();
+  }
+
+  private updateRoute() {
+    if (!this.waypoint) return;
+    const P = this.focus();
+    const r = this.router.route({ x: P.x, z: P.z }, this.waypoint);
+    this.route = r ? r.pts : null;
+    this.minimap.route = this.route;
+    this.bigmap.route = this.route;
+  }
+
+  private gps(dt: number) {
+    const el = $('gps');
+    if (!this.waypoint) { el.classList.remove('show'); return; }
+    const P = this.focus();
+    const straight = Math.hypot(this.waypoint.x - P.x, this.waypoint.z - P.z);
+    if (straight < 20) {
+      this.waypoint = null; this.route = null;
+      this.minimap.waypoint = null; this.minimap.route = null;
+      this.bigmap.waypoint = null; this.bigmap.route = null;
+      this.toast('DESTINATION REACHED');
+      el.classList.remove('show');
+      return;
+    }
+    this.routeTimer -= dt;
+    if (this.routeTimer <= 0) { this.routeTimer = 0.75; this.updateRoute(); }
+    const d = this.route ? routeLen(this.route) : straight;
+    el.textContent = this.units === 'mph' ? `${(d / 1609).toFixed(d < 1609 ? 2 : 1)} mi` : `${(d / 1000).toFixed(2)} km`;
+    el.classList.add('show');
+  }
+
+  /** position the world should be centred on (player on foot or the car) */
+  focus() {
+    return this.onFoot ? { x: this.foot.x, y: this.foot.y, z: this.foot.z } : { x: this.car.ix, y: this.car.iy, z: this.car.iz };
+  }
+
+  /** nearest enterable car to the player on foot */
+  private nearestCar(): { kind: 'own' } | { kind: 'parked'; p: ParkedCar } | { kind: 'abandoned'; i: number } | null {
+    const f = this.foot;
+    let best: { kind: 'own' } | { kind: 'parked'; p: ParkedCar } | { kind: 'abandoned'; i: number } | null = null;
+    let bd = 3.6;
+    const dOwn = Math.hypot(this.car.x - f.x, this.car.z - f.z);
+    if (dOwn < bd) { bd = dOwn; best = { kind: 'own' }; }
+    this.abandoned.forEach((a, i) => {
+      const d = Math.hypot(a.x - f.x, a.z - f.z);
+      if (d < bd) { bd = d; best = { kind: 'abandoned', i }; }
+    });
+    const p = this.world.nearestParked(f.x, f.z, bd);
+    if (p) best = { kind: 'parked', p };
+    return best;
+  }
+
+  toggleVehicle() {
+    if (!this.onFoot) {
+      if (this.car.speed > 7) { this.toast('SLOW DOWN TO EXIT'); return; }
+      // step out on the driver's (left) side, or the right if blocked
+      const c = this.car;
+      const lx = Math.cos(c.heading), lz = -Math.sin(c.heading);
+      const tmp: any[] = [];
+      let side = 1;
+      for (const sd of [1, -1]) {
+        const x = c.x + lx * sd * 1.75, z = c.z + lz * sd * 1.75;
+        this.world.colliders.collideBox(x, z, 0.3, 0.3, 0, c.y + 0.3, c.y + 1.7, tmp);
+        if (!tmp.length) { side = sd; break; }
+      }
+      const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+      this.foot.place(c.x + lx * side * 1.75 + fx * 0.4, c.z + lz * side * 1.75 + fz * 0.4, c.heading + side * Math.PI / 2, c.y);
+      this.onFoot = true;
+      this.foot.visual.root.visible = true;
+      this.chase.startFoot(c.heading);
+      $('speedo').classList.add('hidden');
+      return;
+    }
+    const target = this.nearestCar();
+    if (!target) return;
+    if (target.kind === 'parked' || target.kind === 'abandoned') {
+      // leave the current car where it is as a static parked car
+      const c = this.car;
+      const col = this.world.colliders.addBox(c.x, c.z, c.C.halfWidth, c.C.halfLength, c.heading, c.y - 0.5, c.y + 1.6, 'car');
+      const old = { visual: this.visual, x: c.x, z: c.z, h: c.y, ang: c.heading, col };
+      if (this.visual.headlight) this.visual.headlight.intensity = 0;
+      this.visual.lightMat.uniforms.uHead.value = 0;
+      this.visual.lightMat.uniforms.uBrake.value = 0;
+      let pose: { x: number; z: number; h: number; ang: number };
+      if (target.kind === 'parked') {
+        const p = target.p;
+        this.world.takeParked(p);
+        this.visual = new CarVisual(p.shape, p.color, 1.0);
+        this.visual.addHeadlights();
+        this.scene.add(this.visual.root);
+        pose = p;
+      } else {
+        const a = this.abandoned.splice(target.i, 1)[0];
+        this.world.colliders.disable(a.col);
+        this.visual = a.visual;
+        pose = a;
+      }
+      this.abandoned.push(old);
+      this.car.place(pose.x, pose.z, pose.ang);
+      this.car.y = pose.h;
+      this.car.savePrev(); this.car.interp(1);
+      this.toast('NEW RIDE');
+    }
+    this.onFoot = false;
+    this.foot.visual.root.visible = false;
+    this.chase.snap(this.car);
+    $('speedo').classList.remove('hidden');
+    $('prompt').classList.remove('show');
+  }
+
+  loop = () => {
+    requestAnimationFrame(this.loop);
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    this.frame(dt);
+  };
+
+  /** advance the game by dt seconds (also used by automated tests) */
+  frame(dt: number) {
+    this.fpsAcc += dt; this.fpsFrames++;
+    if (this.fpsAcc > 0.5) { $('fps').textContent = `${Math.round(this.fpsFrames / this.fpsAcc)} fps`; this.fpsAcc = 0; this.fpsFrames = 0; }
+    this.input.poll();
+    const inp = this.input;
+    const back = !!inp.gamepad?.buttons[8]?.pressed;
+    if (this.started && !this.paused && (inp.hit('KeyM') || inp.hit('Tab') || (back && !this.backWas))) this.bigmap.toggle();
+    this.backWas = back;
+    if (this.bigmap?.open) {
+      const P0 = this.focus();
+      this.bigmap.player = { x: P0.x, z: P0.z, heading: this.onFoot ? this.foot.heading : this.car.ih };
+      if (inp.hit('Escape')) this.bigmap.toggle(false);
+      this.bigmap.keys((...c: string[]) => inp.down(...c), (c: string) => inp.hit(c), dt);
+      this.bigmap.draw(performance.now() / 1000);
+      this.last = performance.now();
+      inp.endFrame();
+      return;
+    }
+    if (this.started && inp.hit('Escape')) this.setPaused(!this.paused);
+    if (this.paused) { inp.endFrame(); return; }
+    GLOBAL_UNIFORMS.uTime.value += dt;
+    SKY_UNIFORMS.uTime.value = GLOBAL_UNIFORMS.uTime.value;
+
+    if (this.started) {
+      if (inp.hit('KeyC')) { this.chase.cycle(); this.toast(['STANDARD', 'FAR', 'CLOSE', 'BUMPER'][this.chase.mode] + ' CAMERA'); }
+      if (inp.hit('KeyL')) { this.headlights = !this.headlights; this.toast(this.headlights ? 'HEADLIGHTS ON' : 'HEADLIGHTS OFF'); }
+      if (inp.hit('KeyR')) this.resetToRoad();
+      if (inp.hit('KeyT')) {
+        const i = TIMES.indexOf(this.env.time);
+        const t = TIMES[(i + 1) % TIMES.length];
+        this.env.setTime(t);
+        this.toast(({ golden: 'GOLDEN HOUR', sunset: 'SUNSET', night: 'NIGHT', afternoon: 'AFTERNOON' } as any)[t]);
+      }
+      this.chase.lookBack = inp.down('KeyV');
+      const gl = inp.gamepadLook();
+      if (this.onFoot) this.chase.footLook(inp.mouseDX + gl.x * 14, inp.mouseDY + gl.y * 10);
+      else this.chase.addLook(inp.mouseDX + gl.x * 14, inp.mouseDY + gl.y * 10);
+      const yb = !!inp.gamepad?.buttons[3]?.pressed;
+      if (inp.hit('KeyF') || inp.hit('Enter') || (yb && !this.ybWas)) this.toggleVehicle();
+      this.ybWas = yb;
+    }
+
+    // fixed-step physics
+    const drive = this.started && !this.onFoot ? inp.drive() : { throttle: 0, brake: 0, steer: 0, handbrake: true };
+    const step = 1 / PHYSICS_HZ;
+    this.acc += dt;
+    let n = 0;
+    while (this.acc >= step && n < 12) {
+      this.car.savePrev();
+      this.car.step(step, drive);
+      this.acc -= step;
+      n++;
+    }
+    if (n >= 12) this.acc = 0;
+    this.car.interp(Math.min(1, this.acc / step));
+    if (this.car.inWater > 2.2 && !this.onFoot) this.resetToRoad();
+    if (this.onFoot) {
+      const gp = inp.gamepad;
+      let fwd = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
+      let right = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
+      if (gp) {
+        if (Math.abs(gp.axes[1] ?? 0) > 0.15) fwd = -(gp.axes[1] ?? 0);
+        if (Math.abs(gp.axes[0] ?? 0) > 0.15) right = gp.axes[0] ?? 0;
+      }
+      const c = this.car, C = c.C;
+      const obstacles = [{ x: c.x, z: c.z, hx: C.halfWidth, hz: C.halfLength, ang: c.heading, y0: c.y, y1: c.y + 1.3 },
+        ...this.abandoned.map((a) => ({ x: a.x, z: a.z, hx: 1, hz: 2.3, ang: a.ang, y0: a.h, y1: a.h + 1.4 }))];
+      const sprint = inp.down('ShiftLeft', 'ShiftRight') || !!gp?.buttons[0]?.pressed;
+      const jump = inp.hit('Space') || !!gp?.buttons[2]?.pressed;
+      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint, jump }, this.chase.footYaw, obstacles);
+    }
+
+    // traffic + signals
+    this.signalClock += dt;
+    this.traffic.update(dt, this.car, this.signalPhase);
+    this.world.props.updateSignals(this.signalPhase);
+    const P = this.focus();
+    this.world.life.update(dt, P.x, P.z, this.onFoot ? 0 : this.car.speed, GLOBAL_UNIFORMS.uTime.value);
+
+    // impacts
+    if (this.car.impact > 2.5) {
+      this.audio.impact(this.car.impact);
+      this.chase.trauma = Math.min(1, this.chase.trauma + this.car.impact / 18);
+    }
+    this.car.impact = 0;
+
+    this.syncVisual(dt);
+    this.effects(dt);
+    if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed });
+    else if (this.started) this.chase.update(dt, this.car);
+    else this.intro(dt);
+    distanceCull(this.camera.position.x, this.camera.position.z);
+    this.env.update(dt, new THREE.Vector3(P.x, P.y, P.z), this.onFoot ? 0 : this.car.speed);
+    this.hud(dt, drive);
+    // audio
+    const oceanD = Math.max(0, shoreEast(P.z) - P.x);
+    if (this.onFoot) this.engineOffTimer += dt; else this.engineOffTimer = 0;
+    this.audio.update({
+      rpm: this.car.rpm, throttle: this.car.throttle, speed: this.car.speed,
+      slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),
+      gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.down('KeyH'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt,
+    });
+    this.env.render();
+    inp.endFrame();
+  }
+
+  /** global signal phase per node */
+  signalPhase = (node: number) => {
+    const t = (this.signalClock + node * 3.7) % 32;
+    if (t < 13) return 0;
+    if (t < 16) return 1;
+    if (t < 29) return 2;
+    return 3;
+  };
+
+  private intro(dt: number) {
+    this.introT += dt;
+    const a = this.introT * 0.12 + 2.2;
+    const r = 9.5 + Math.sin(this.introT * 0.3) * 1.5;
+    const c = this.car;
+    this.camera.position.set(c.x + Math.sin(a) * r, c.y + 2.2 + Math.sin(this.introT * 0.2) * 0.6, c.z + Math.cos(a) * r);
+    this.camera.lookAt(c.x, c.y + 0.9, c.z);
+    this.camera.fov = 50;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private syncVisual(dt: number) {
+    const c = this.car, v = this.visual;
+    v.root.position.set(c.ix, c.iy, c.iz);
+    v.root.rotation.set(0, c.ih, 0);
+    v.body.rotation.set(c.pitch - c.groundPitch, 0, -c.roll + c.groundRoll, 'YXZ');
+    v.body.rotation.order = 'YXZ';
+    // squat / dive bounce
+    v.body.position.y = -Math.abs(c.pitch) * 0.6 + (c.landed > 0 ? -c.landed * 0.08 : 0);
+    c.landed = Math.max(0, c.landed - dt * 3);
+    v.wheels.forEach((w, i) => {
+      w.pivot.rotation.y = w.front ? c.steer : 0;
+      const idx = w.front ? (w.side < 0 ? 0 : 1) : (w.side < 0 ? 2 : 3);
+      w.spin.rotation.x = c.wheelRot[idx];
+      // follow body roll a little
+      w.pivot.position.y = c.C.wheelRadius + (c.airborne ? -0.06 : 0);
+      void i;
+    });
+    const night = GLOBAL_UNIFORMS.uNight.value;
+    const lightsOn = this.headlights || night > 0.5;
+    v.lightMat.uniforms.uHead.value = lightsOn ? 1 : 0;
+    v.lightMat.uniforms.uBrake.value = c.braking || (c.gear === 0 && c.brake > 0) ? 1 : 0;
+    v.lightMat.uniforms.uRev.value = c.reversing ? 1 : 0;
+    if (v.headlight) v.headlight.intensity = lightsOn ? 260 : 0;
+    const tl = (v as any).tailLight as THREE.PointLight;
+    if (tl) tl.intensity = (c.braking ? 6 : 0) + (lightsOn ? 1.5 : 0);
+  }
+
+  private effects(dt: number) {
+    const c = this.car;
+    const slip = Math.abs(c.rearSlip);
+    const sliding = !c.airborne && c.speed > 4 && slip > 0.22;
+    const spin = !c.airborne && c.wheelspinAmt > 0.3;
+    const hl = c.C.halfLength * 0.6;
+    const right = new THREE.Vector3(-Math.cos(c.heading), 0, Math.sin(c.heading));
+    for (const side of [0, 1]) {
+      const sx = side ? 1 : -1;
+      const lx = Math.cos(c.heading) * sx * 0.82, lz = -Math.sin(c.heading) * sx * 0.82;
+      const p = new THREE.Vector3(c.x - Math.sin(c.heading) * hl + lx, c.y, c.z - Math.cos(c.heading) * hl + lz);
+      if (sliding || spin || (c.brake > 0.8 && c.speed > 12 && c.surface.type === 'road')) {
+        const amt = Math.min(1, (slip - 0.15) * 2 + c.wheelspinAmt);
+        if (c.surface.type === 'road' || c.surface.type === 'paved') this.skids.add(side, p, right, Math.max(0.4, amt));
+        if (Math.random() < 0.45 * Math.max(0.2, amt)) this.smoke.emit(p.x, p.y + 0.2, p.z, c.vx, c.vz, Math.max(0.3, amt) * (c.surface.type === 'sand' ? 1.5 : 1));
+      } else this.skids.lift(side);
+    }
+    this.smoke.update(dt);
+  }
+
+  private hud(dt: number, drive: { throttle: number }) {
+    if (!this.started) return;
+    const c = this.car;
+    const sp = this.units === 'mph' ? c.speed * 2.23694 : c.speed * 3.6;
+    $('speed').textContent = String(Math.round(sp));
+    $('unit').textContent = this.units === 'mph' ? 'MPH' : 'KM/H';
+    $('gear').textContent = c.gear === 0 ? 'R' : String(c.gear);
+    ($('rpmfill') as HTMLElement).style.width = `${Math.min(100, (c.rpm / c.C.revLimiter) * 100)}%`;
+    if (this.onFoot) {
+      this.minimap.draw(this.foot.x, this.foot.z, this.foot.heading, this.chase.footYaw, 0.9);
+      $('prompt').classList.toggle('show', !!this.nearestCar());
+    } else this.minimap.draw(c.ix, c.iz, c.ih, this.chase.yaw, 0.62 - Math.min(c.speed, 60) * 0.004);
+    const fp = this.focus();
+    const d = districtAt(fp.x, fp.z);
+    if (d.name !== this.district) {
+      this.district = d.name;
+      $('district-name').textContent = d.name;
+      $('district-sub').textContent = d.sub.toUpperCase();
+      $('district').classList.add('show');
+      this.districtTimer = 4.5;
+    }
+    if (this.districtTimer > 0) { this.districtTimer -= dt; if (this.districtTimer <= 0) $('district').classList.remove('show'); }
+    this.hintTimer += dt;
+    if (this.hintTimer > 4 && (drive.throttle > 0 || this.hintTimer > 25)) $('hint').classList.add('gone');
+    this.gps(dt);
+    if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) $('toast').classList.remove('show'); }
+  }
+}

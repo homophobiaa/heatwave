@@ -1,0 +1,44 @@
+import '@fontsource/oswald/500.css';
+import '@fontsource/oswald/700.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/600.css';
+import './style.css';
+import { Game } from './core/Game';
+
+const $ = (id: string) => document.getElementById(id)!;
+
+async function boot() {
+  try {
+    await Promise.all([document.fonts.load('700 78px Oswald'), document.fonts.load('600 40px Inter')]);
+  } catch { /* fonts optional */ }
+  const canvas = $('game') as HTMLCanvasElement;
+  const game = new Game(canvas);
+  (window as any).game = game;
+  if (import.meta.env.DEV) import('./dev/handlingTest').then((m) => ((window as any).htest = () => m.handlingTest(game.car)));
+  await game.load((p, msg) => {
+    ($('loadbar') as HTMLElement).style.width = `${Math.round(p * 100)}%`;
+    $('loadtext').textContent = msg;
+  });
+  game.loop();
+  // reveal the world behind the title, then wait for input to drive
+  const loading = $('loading');
+  loading.classList.add('transparent');
+  $('start').classList.remove('hidden');
+  $('loadtext').textContent = '';
+  (document.querySelector('.bar') as HTMLElement).style.opacity = '0';
+  const go = () => {
+    if (game.started) return;
+    loading.classList.add('fade');
+    game.start();
+    canvas.focus();
+    setTimeout(() => loading.remove(), 1600);
+  };
+  loading.addEventListener('click', go);
+  addEventListener('keydown', go, { once: true });
+  canvas.addEventListener('click', () => { if (game.started && !game.paused) game.input.requestLock(); });
+}
+
+boot().catch((e) => {
+  console.error(e);
+  $('loadtext').textContent = 'Error: ' + (e?.message ?? e);
+});

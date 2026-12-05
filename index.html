@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LEONIDA</title>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="loading">
+      <div class="sunset"></div>
+      <svg class="palms" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice">
+        <g fill="#1a0b26">
+          <path d="M140 400 C150 300 170 220 210 150 L216 152 C180 222 162 300 156 400Z"/>
+          <path d="M210 150 c-40-10-90 0-130 30 c40-20 90-25 128-24z M210 150 c-20-35-60-60-110-60 c45 10 85 30 106 62z M212 148 c10-40 40-70 85-80 c-35 20-60 45-80 82z M214 150 c40-15 95-5 130 25 c-40-18-90-22-128-22z M212 152 c30 10 60 40 70 80 c-20-35-45-60-72-76z M208 152 c-30 15-55 45-60 85 c12-38 35-65 62-82z"/>
+          <path d="M1010 400 C1000 320 985 250 950 190 L956 187 C992 248 1010 320 1024 400Z"/>
+          <path d="M950 190 c-40-8-85 5-120 35 c38-22 82-28 118-32z M952 188 c-15-38-50-62-98-66 c40 12 75 34 96 68z M954 186 c15-38 48-62 92-66 c-38 15-66 38-90 68z M956 190 c38-10 85 5 118 35 c-36-20-78-28-116-32z M952 192 c25 15 45 45 48 82 c-12-35-30-60-50-78z"/>
+          <rect x="0" y="380" width="1200" height="20"/>
+        </g>
+      </svg>
+      <div class="title-wrap">
+        <div class="title">LEONIDA</div>
+        <div class="subtitle">VICE CITY · A BROWSER STORY</div>
+        <div class="bar"><div id="loadbar"></div></div>
+        <div id="loadtext">Loading…</div>
+        <div id="start" class="hidden">CLICK OR PRESS ANY KEY TO DRIVE</div>
+      </div>
+    </div>
+
+    <div id="hud" class="hidden">
+      <div id="minimap-wrap"><canvas id="minimap" width="300" height="200"></canvas><div id="gps"></div></div>
+      <div id="speedo">
+        <div id="speed">0</div>
+        <div id="unit">MPH</div>
+        <div id="gear">1</div>
+        <div id="rpmbar"><div id="rpmfill"></div></div>
+      </div>
+      <div id="district"><div id="district-name"></div><div id="district-sub"></div></div>
+      <div id="hint">
+        <b>W/S</b> drive &nbsp; <b>A/D</b> steer &nbsp; <b>SPACE</b> handbrake &nbsp; <b>C</b> camera &nbsp; <b>V</b> look back &nbsp; <b>F</b> exit car &nbsp; <b>M</b> map &nbsp; <b>H</b> horn &nbsp; <b>L</b> lights &nbsp; <b>T</b> time of day &nbsp; <b>R</b> reset &nbsp; <b>ESC</b> menu
+      </div>
+      <div id="toast"></div>
+      <div id="prompt">Press <b>F</b> to enter vehicle</div>
+    </div>
+
+    <div id="pause" class="hidden">
+      <div class="pause-inner">
+        <div class="ptitle">LEONIDA</div>
+        <div class="menu">
+          <button data-act="resume" class="sel">Resume</button>
+          <div class="row"><span>Graphics</span><div class="opts" id="opt-quality"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div></div>
+          <div class="row"><span>Time of day</span><div class="opts" id="opt-time"><button data-t="afternoon">Afternoon</button><button data-t="golden">Golden hour</button><button data-t="sunset">Sunset</button><button data-t="night">Night</button></div></div>
+          <div class="row"><span>Volume</span><input id="opt-volume" type="range" min="0" max="100" value="80"/><button id="opt-mute">Mute</button></div>
+          <div class="row"><span>Units</span><div class="opts" id="opt-units"><button data-u="mph">MPH</button><button data-u="kmh">KM/H</button></div></div>
+          <div class="controls">
+            W / ↑ accelerate · S / ↓ brake &amp; reverse · A D / ← → steer · Space handbrake<br/>
+            M / Tab full map (click to set a GPS waypoint) · F get in / out of cars (any parked car works) · On foot: WASD walk, Shift sprint, Space jump<br/>C camera · V look back · Mouse free-look (click to lock) · H horn · L headlights · T time of day · R reset to road · Gamepad supported
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="fps"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
