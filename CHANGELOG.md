@@ -7,7 +7,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 ### Wheels and drifting
 - Real wheels: rounded tyres with tread, a rim with spokes, hub and lug nuts, and open arch liners instead of one full-width shell, which made the tyres look like one long tube from some angles. Spokes make the spin readable.
 - Deliberate drifts can go deeper (about 70 degrees) and hold their angle with throttle; they no longer snap back towards 35 degrees or stop dead when sliding sideways.
-- Holding throttle and brake together is a power-brake: the tail swings around the front axle with spinning, smoking rear wheels, instead of the car turning on the spot around its centre.
+- Holding throttle and brake together is a power-brake: the tail swings around the front axle with spinning, smoking rear wheels, instead of the car turning on the spot around its centre. It spins up over about a second, and the front wheels now and then ease off the lock like a driver catching the car.
 - Normal (non-drift) handling is unchanged.
 
 ### Every car drivable and destroyable

@@ -660,7 +660,7 @@ export class Game {
     v.body.position.y = -Math.abs(c.pitch) * 0.6 + (c.landed > 0 ? -c.landed * 0.08 : 0);
     c.landed = Math.max(0, c.landed - dt * 3);
     v.wheels.forEach((w, i) => {
-      w.pivot.rotation.y = w.front ? c.steer : 0;
+      w.pivot.rotation.y = w.front ? c.steerVisual : 0;
       const idx = w.front ? (w.side < 0 ? 0 : 1) : (w.side < 0 ? 2 : 3);
       w.spin.rotation.x = c.wheelRot[idx];
       // follow body roll a little
