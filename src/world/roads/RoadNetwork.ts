@@ -20,6 +20,7 @@ export class RoadNetwork {
   private grid = new Map<number, Seg[]>();
   private hullGrid = new Map<number, Hull[]>();
   hulls: Hull[] = [];
+  private nearTmp: { e: number; d: number; h: number; s: Seg }[] = [];
 
   constructor() {
     const data = buildRoadData();
@@ -45,6 +46,13 @@ export class RoadNetwork {
       else n.trim = 0;
       for (const e of n.edges) n.trim = Math.min(n.trim, this.edges[e].length * 0.45);
       if (n.trim > 0) n.hull = this.computeHull(n);
+    }
+    // Junctions are flat at the node's height out to the trim distance, so each edge must finish
+    // its climb there (not at the node centre) or there is a step where the road meets the junction.
+    for (const e of this.edges) this.profile(e);
+    for (const n of this.nodes) {
+      const deg = n.edges.length;
+      if (deg === 0) continue;
       const ground = n.h < 0.5 && n.edges.every((ei) => !this.edges[ei].elevated || true);
       const signalKinds = n.edges.some((ei) => ['avenue', 'boulevard'].includes(this.edges[ei].kind));
       n.signal = deg >= 3 && ground && signalKinds && !n.edges.some((ei) => ['ramp', 'highway'].includes(this.edges[ei].kind));
@@ -76,7 +84,9 @@ export class RoadNetwork {
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
       const t = s > 0 ? p.s / s : 0;
-      p.h = A.h + (B.h - A.h) * smoothstep(0, 1, t) + e.arch * Math.sin(Math.PI * t);
+      // bridge arches ease in and out of level so entrances have no slope kink
+      const ease = smoothstep(0, 0.12, t) * smoothstep(0, 0.12, 1 - t);
+      p.h = A.h + (B.h - A.h) * smoothstep(0, 1, t) + e.arch * Math.sin(Math.PI * t) * ease;
       const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)];
       const dx = p1.x - p0.x, dz = p1.z - p0.z, l = Math.hypot(dx, dz) || 1;
       p.tx = dx / l; p.tz = dz / l;
@@ -84,6 +94,17 @@ export class RoadNetwork {
     }
     e.pts = pts;
     e.elevated = maxAbove > 1.5 || KINDS[e.kind].barrier;
+  }
+
+  /** heights along an edge, flat across each end's junction trim */
+  private profile(e: RoadEdge) {
+    const A = this.nodes[e.a], B = this.nodes[e.b];
+    const ta = A.trim, tb = B.trim, span = Math.max(1, e.length - ta - tb);
+    for (const p of e.pts) {
+      const t = clamp((p.s - ta) / span, 0, 1);
+      const ease = smoothstep(0, 0.12, t) * smoothstep(0, 0.12, 1 - t);
+      p.h = A.h + (B.h - A.h) * smoothstep(0, 1, t) + e.arch * Math.sin(Math.PI * t) * ease;
+    }
   }
 
   private nodesRaw(i: number) {
@@ -182,15 +203,25 @@ export class RoadNetwork {
     const lim = yRef + 1.3;
     let roadH = -1e9, roadE = -1, swH = -1e9, swE = -1;
     if (segs) {
+      // Per edge, only the nearest segment counts: a neighbouring segment's clamped end point is
+      // also "on the road" near a joint, and taking the max of those turned every slope into a
+      // staircase of sample heights (the bridge wobble). Different edges (overpasses) still compete.
+      const near = this.nearTmp; near.length = 0;
       for (const s of segs) {
         const r = distToSegment(x, z, s.ax, s.az, s.bx, s.bz);
         if (r.d >= s.hw + s.sw) continue;
-        const hRoad = s.ha + (s.hb - s.ha) * r.t;
-        if (r.d < s.hw) {
-          const h = hRoad + ROAD_Y;
+        let k = 0;
+        while (k < near.length && near[k].e !== s.e) k++;
+        if (k === near.length) near.push({ e: s.e, d: r.d, h: s.ha + (s.hb - s.ha) * r.t, s });
+        else if (r.d < near[k].d) { near[k].d = r.d; near[k].h = s.ha + (s.hb - s.ha) * r.t; near[k].s = s; }
+      }
+      for (const n of near) {
+        const s = n.s;
+        if (n.d < s.hw) {
+          const h = n.h + ROAD_Y;
           if (h <= lim && h > roadH) { roadH = h; roadE = s.e; }
         } else if (s.sw > 0) {
-          const h = hRoad + SIDEWALK_Y;
+          const h = n.h + SIDEWALK_Y;
           if (h <= lim && h > swH) { swH = h; swE = s.e; }
         }
       }
