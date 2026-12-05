@@ -5,7 +5,7 @@ import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { SKY_UNIFORMS } from '../rendering/Sky';
 import { Input } from '../input/Input';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
-import { CarVisual } from '../vehicles/CarModel';
+import { CarVisual, configureHeadlight } from '../vehicles/CarModel';
 import { ChaseCamera } from '../camera/ChaseCamera';
 import { AudioSystem } from '../audio/AudioSystem';
 import { Minimap } from '../ui/Minimap';
@@ -20,7 +20,7 @@ import type { ParkedCar } from '../world/World';
 import type { Col } from '../physics/Colliders';
 import { WeaponFX } from '../weapons/WeaponFX';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
-import { WEAPON_CONFIG, COMBAT_CONFIG } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
@@ -132,10 +132,8 @@ export class Game {
     this.weapons.onCarHit = (t, dmg) => this.hitCar(t, dmg);
     for (const p of this.world.parked) this.parkedByCol.set(p.col, p);
     this.spawn();
-    this.env.setQuality(this.quality);
-    CULL_SCALE.v = QUALITY_PRESETS[this.quality].propsDistance / 650;
+    this.applyQuality(false);
     this.env.setTime('golden', true);
-    this.traffic.setDensity(QUALITY_PRESETS[this.quality].traffic);
     progress(1, 'Welcome to Leonida');
     this.setupMenu();
     // warm up shaders
@@ -188,6 +186,16 @@ export class Game {
     this.toastTimer = 1.8;
   }
 
+  /** apply the current graphics preset to every system that scales with it */
+  applyQuality(live: boolean) {
+    const q = QUALITY_PRESETS[this.quality];
+    this.env.setQuality(this.quality);
+    CULL_SCALE.v = q.propsDistance / 650;
+    this.traffic.setDensity(q.traffic);
+    if (live) this.world.palms.traverse((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).count = Math.floor(m.userData.full * q.vegetation); });
+    if (this.visual.headlight) configureHeadlight(this.visual.headlight, this.visual.shape, q.headlightShadows);
+  }
+
   setupMenu() {
     const pause = $('pause');
     const mark = () => {
@@ -204,10 +212,7 @@ export class Game {
       if (b.dataset.q) {
         this.quality = b.dataset.q as Quality;
         localStorage.setItem('heatwave.quality', this.quality);
-        this.env.setQuality(this.quality);
-        CULL_SCALE.v = QUALITY_PRESETS[this.quality].propsDistance / 650;
-        this.traffic.setDensity(QUALITY_PRESETS[this.quality].traffic);
-        this.world.palms.traverse((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).count = Math.floor(m.userData.full * QUALITY_PRESETS[this.quality].vegetation); });
+        this.applyQuality(true);
       }
       if (b.dataset.t) this.env.setTime(b.dataset.t as TimeOfDay);
       if (b.dataset.u) this.units = b.dataset.u as 'mph' | 'kmh';
@@ -682,7 +687,7 @@ export class Game {
     v.lightMat.uniforms.uHead.value = lightsOn ? 1 : 0;
     v.lightMat.uniforms.uBrake.value = c.braking || (c.gear === 0 && c.brake > 0) ? 1 : 0;
     v.lightMat.uniforms.uRev.value = c.reversing ? 1 : 0;
-    if (v.headlight) v.headlight.intensity = lightsOn ? 260 : 0;
+    if (v.headlight) v.headlight.intensity = lightsOn ? (v.headlight.userData.intensity ?? NIGHT_LIGHT.headlightIntensity) : 0;
     const tl = (v as any).tailLight as THREE.PointLight;
     if (tl) tl.intensity = (c.braking ? 6 : 0) + (lightsOn ? 1.5 : 0);
   }

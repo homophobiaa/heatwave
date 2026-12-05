@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
+import { NIGHT_LIGHT } from '../config';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -304,10 +305,10 @@ export class CarVisual {
     if (!spot) { this.addHeadlights(); return; }
     const S = this.shape;
     spot.position.set(0, S.nose + 0.1, S.length / 2 - 0.2);
-    spot.target.position.set(0, 0, S.length / 2 + 25);
     this.body.add(spot, spot.target);
     this.headlight = spot;
     other.headlight = undefined;
+    configureHeadlight(spot, S, spot.castShadow);
     if (tail) {
       tail.position.set(0, S.tail, -S.length / 2 - 0.5);
       this.body.add(tail);
@@ -318,16 +319,67 @@ export class CarVisual {
 
   addHeadlights() {
     const S = this.shape;
-    const spot = new THREE.SpotLight(0xfff1dd, 0, 70, 0.55, 0.5, 1.4);
+    const N = NIGHT_LIGHT;
+    // physically based falloff (decay 2); beam shape set by configureHeadlight
+    const spot = new THREE.SpotLight(0xfff1dd, 0, N.headlightRange, N.headlightAngle, N.headlightPenumbra, 2);
     spot.position.set(0, S.nose + 0.1, S.length / 2 - 0.2);
-    spot.target.position.set(0, 0, S.length / 2 + 25);
     this.body.add(spot, spot.target);
     this.headlight = spot;
+    configureHeadlight(spot, S, false);
     const tail = new THREE.PointLight(0xff1010, 0, 7, 2);
     tail.position.set(0, S.tail, -S.length / 2 - 0.5);
     this.body.add(tail);
     (this as any).tailLight = tail;
   }
+}
+
+let cookie: THREE.Texture | null = null;
+/**
+ * Low-beam pattern projected by the headlight: brightest in a band just below the horizon,
+ * fading towards the bumper (so the road right in front is not a blown-out disc despite the
+ * inverse-square falloff) and a cut-off above the horizon, slightly darker at the sides.
+ */
+function lowBeamCookie() {
+  if (cookie) return cookie;
+  const n = 128, c = document.createElement('canvas');
+  c.width = c.height = n;
+  const x = c.getContext('2d')!;
+  const img = x.createImageData(n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = ((i + 0.5) / n) * 2 - 1;
+    const up = 1 - (j + 0.5) / n; // 0 = bottom of the beam, 1 = top
+    const below = Math.max(0, 0.5 - up) / 0.5;
+    let b = up > 0.53 ? 0.05 + 0.3 * Math.max(0, 0.56 - up) / 0.03 : Math.pow(1 - below, 2.6);
+    b *= 1 - 0.4 * u * u;
+    const o = (j * n + i) * 4;
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = Math.round(255 * Math.min(1, Math.max(0, b)));
+    img.data[o + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  cookie = new THREE.CanvasTexture(c);
+  return cookie;
+}
+
+/**
+ * Shape the player's headlight. shaped = projected low-beam pattern with shadows (High/Ultra);
+ * otherwise a narrow soft cone aimed down the road (projected patterns need a shadow map).
+ */
+export function configureHeadlight(spot: THREE.SpotLight, S: CarShape, shaped: boolean) {
+  const N = NIGHT_LIGHT;
+  spot.castShadow = shaped;
+  spot.map = shaped ? lowBeamCookie() : null;
+  if (shaped) {
+    spot.angle = N.beamAngle; spot.penumbra = 0.5;
+    spot.shadow.mapSize.set(N.beamShadowSize, N.beamShadowSize);
+    spot.shadow.bias = -0.0006;
+    spot.shadow.camera.near = 0.4;
+    spot.target.position.set(0, S.nose + 0.1, S.length / 2 + 45); // level: the pattern does the aiming
+  } else {
+    spot.angle = N.headlightAngle; spot.penumbra = N.headlightPenumbra;
+    spot.target.position.set(0, 0.15, S.length / 2 + N.headlightAim);
+  }
+  spot.distance = N.headlightRange;
+  spot.userData.intensity = shaped ? N.beamIntensity : N.headlightIntensity;
 }
 
 /**

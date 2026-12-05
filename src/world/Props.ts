@@ -7,8 +7,31 @@ import { StaticColliders } from '../physics/Colliders';
 import { shoreEast, MARINA, landSD, terrainHeight } from './geo';
 import type { Spots } from './Buildings';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
-import { createBillboardAtlas, createRadialTexture } from '../rendering/Atlases';
+import { createBillboardAtlas } from '../rendering/Atlases';
 import { chunkedInstances } from '../utils/chunked';
+import { NIGHT_LIGHT } from '../config';
+
+/** an overhead lamp's ground illuminance (cos^3 law), normalised to reach exactly zero at the edge */
+function lampFalloffTexture(size = 128) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(size, size);
+  const h = NIGHT_LIGHT.lampHeight / (NIGHT_LIGHT.lampPoolSize / 2); // lamp height in pool radii
+  const edge = Math.pow(1 + 1 / (h * h), -1.5);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1;
+    const r = Math.hypot(dx, dy);
+    const f = r >= 1 ? 0 : Math.max(0, (Math.pow(1 + (r * r) / (h * h), -1.5) - edge) / (1 - edge));
+    const v = Math.round(255 * f);
+    const o = (y * size + x) * 4;
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = v; img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
 
 type Inst = { x: number; y: number; z: number; ang: number; s?: number; color?: number };
 
@@ -144,13 +167,21 @@ export class Props {
     };
     this.lampHeads = instanced(new THREE.BoxGeometry(0.5, 0.12, 0.9), headMat, heads, false);
     this.group.add(this.lampHeads);
-    const poolMat = new THREE.MeshBasicMaterial({ map: createRadialTexture('rgba(255,190,120,0.55)', 'rgba(255,160,90,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    // Light pools are real light, not a glowing sheet: the blend multiplies what is already on
+    // the ground (result = ground * (1 + light)), so bright paint and dark asphalt respond like
+    // lit surfaces, and the falloff (an overhead lamp's cos^3 / r^2) reaches zero at the edge.
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: lampFalloffTexture(), transparent: true, depthWrite: false, toneMapped: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+    });
     poolMat.onBeforeCompile = (sh) => {
       sh.uniforms.uNight = GLOBAL_UNIFORMS.uNight;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= uNight * 2.6;');
+      sh.uniforms.uPool = { value: NIGHT_LIGHT.lampPool };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uPool;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(1.0, 0.78, 0.55) * diffuseColor.r * uNight * uPool;');
     };
-    const poolGeo = new THREE.PlaneGeometry(22, 22).rotateX(-Math.PI / 2);
+    const poolGeo = new THREE.PlaneGeometry(NIGHT_LIGHT.lampPoolSize, NIGHT_LIGHT.lampPoolSize).rotateX(-Math.PI / 2);
     this.lightPools = instanced(poolGeo, poolMat, pools, false);
     this.lightPools.renderOrder = 3;
     this.group.add(this.lightPools);

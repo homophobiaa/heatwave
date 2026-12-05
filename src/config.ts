@@ -75,6 +75,23 @@ export const CAR_CONFIG = {
   sandDrag: 3.0,
 };
 
+/** Night lighting on the ground: street lamp pools and the player's headlights. */
+export const NIGHT_LIGHT = {
+  lampPool: 22, // how strongly a street lamp lights the ground under it (multiplies the ground's own brightness)
+  lampPoolSize: 34, // m across the pool decal (falloff reaches zero at its edge)
+  lampHeight: 8, // m, sets the falloff shape (cos^3 law)
+  // simple beam (Low/Medium): narrow soft cone aimed slightly down
+  headlightIntensity: 1400, // candela-ish (decay 2 = inverse square)
+  headlightRange: 110, // m
+  headlightAngle: 0.32, // rad half-angle of the beam
+  headlightPenumbra: 0.75, // soft beam edge
+  headlightAim: 45, // m ahead where the beam centre meets the road
+  // shaped low beam (High/Ultra): projected beam pattern with headlight shadows
+  beamIntensity: 2600,
+  beamAngle: 0.55,
+  beamShadowSize: 1024,
+};
+
 /**
  * Tyre smoke. Tyres heat up while their tread scrubs over the road and smoke harder the hotter
  * they are: a short slide gives wisps, a held burnout or donut builds a thick lingering cloud.
@@ -155,11 +172,13 @@ export type Quality ='low' | 'medium' | 'high' | 'ultra';
 export const QUALITY_PRESETS: Record<Quality, {
   pixelRatio: number; shadows: boolean; shadowSize: number; shadowRange: number;
   bloom: boolean; msaa: number; drawDistance: number; vegetation: number; traffic: number; propsDistance: number;
+  /** shaped low-beam headlight that casts shadows */
+  headlightShadows: boolean;
 }> = {
-  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250 },
-  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400 },
-  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650 },
-  ultra: { pixelRatio: 1.5, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000 },
+  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250, headlightShadows: false },
+  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400, headlightShadows: false },
+  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650, headlightShadows: true },
+  ultra: { pixelRatio: 1.5, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true },
 };
 
 export const PALETTE = {
