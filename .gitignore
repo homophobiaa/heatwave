@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+
+# build output & caches
+dist/
+.vite/
+*.tsbuildinfo
+coverage/
+
+# local configuration & credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code / local tooling (conversation, settings, launch config)
+.claude/
+CLAUDE.local.md
+
+# editors & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# logs & temp files
+*.log
+npm-debug.log*
+*.tmp
+*.swp
