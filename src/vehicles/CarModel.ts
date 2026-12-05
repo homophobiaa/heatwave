@@ -316,6 +316,27 @@ export class CarVisual {
     this.root.add(blob);
   }
 
+  /**
+   * Move the head/tail lights from another visual onto this one, so taking a new car
+   * never adds lights to the scene (a changing light count recompiles every shader).
+   */
+  takeLightsFrom(other: CarVisual) {
+    const spot = other.headlight, tail = (other as any).tailLight as THREE.PointLight | undefined;
+    if (!spot) { this.addHeadlights(); return; }
+    const S = this.shape;
+    spot.position.set(0, S.nose + 0.1, S.length / 2 - 0.2);
+    spot.target.position.set(0, 0, S.length / 2 + 25);
+    this.body.add(spot, spot.target);
+    this.headlight = spot;
+    other.headlight = undefined;
+    if (tail) {
+      tail.position.set(0, S.tail, -S.length / 2 - 0.5);
+      this.body.add(tail);
+      (this as any).tailLight = tail;
+      (other as any).tailLight = undefined;
+    }
+  }
+
   addHeadlights() {
     const S = this.shape;
     const spot = new THREE.SpotLight(0xfff1dd, 0, 70, 0.55, 0.5, 1.4);

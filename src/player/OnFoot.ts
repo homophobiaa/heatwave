@@ -6,7 +6,7 @@ import { terrainHeight, WATER_LEVEL } from '../world/geo';
 import { buildGun, MUZZLE } from '../weapons/GunModel';
 import type { WeaponId } from '../config';
 
-export interface Obb { x: number; z: number; hx: number; hz: number; ang: number; y0: number; y1: number }
+export interface Obb { x: number; z: number; hx: number; hz: number; ang: number; y0: number; y1: number; ref?: unknown }
 
 const G = 9.81;
 

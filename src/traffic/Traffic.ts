@@ -21,6 +21,7 @@ interface Car {
   // combat: health, burning fuse before exploding, wreck flag, airborne flip, panicked driving
   hp: number; fuse: number; burnt: boolean; burnT: number;
   vy: number; groundY: number; roll: number; rollV: number; panic: number;
+  color: number;
   // turning through intersection
   turn: { p0: THREE.Vector3; p1: THREE.Vector3; p2: THREE.Vector3; t: number; len: number; next: RoadEdge; ndir: 1 | -1; nlane: number } | null;
 }
@@ -33,6 +34,9 @@ const CHARRED_DETAIL = new THREE.Color(0x2a2624);
 
 export interface TrafficHit { car: Car; t: number }
 export interface Explosion { x: number; y: number; z: number }
+
+/** a traffic car the player can take over */
+export interface TrafficCarInfo { shape: string; color: number; x: number; y: number; z: number; heading: number; speed: number; hp: number }
 
 /** Lightweight lane-following civilian traffic, rendered with instancing */
 export class Traffic {
@@ -97,8 +101,9 @@ export class Traffic {
         active: true, e, dir, lane, d: dir === 1 ? s : e.length - s, speed: k.speed * 0.8, target: k.speed,
         x: p.x, y: p.h, z: p.z, heading: 0, variant, slot, crashed: 0, vx: 0, vz: 0, spin: 0, wheel: 0, turn: null,
         hp: COMBAT_CONFIG.carHealth, fuse: 0, burnt: false, burnT: 0, vy: 0, groundY: p.h, roll: 0, rollV: 0, panic: 0,
+        color: r.chance(0.08) ? 0xffd23f : r.pick(PALETTE.carPaints),
       };
-      this.bodies[variant].setColorAt(slot, new THREE.Color(r.chance(0.08) ? 0xffd23f : r.pick(PALETTE.carPaints)));
+      this.bodies[variant].setColorAt(slot, new THREE.Color(car.color));
       this.details[variant].setColorAt(slot, WHITE);
       this.colorsDirty = true;
       this.cars.push(car);
@@ -346,12 +351,14 @@ export class Traffic {
     this.details[c.variant].setColorAt(c.slot, CHARRED_DETAIL);
     this.colorsDirty = true;
     this.explosions.push({ x: c.x, y: c.y, z: c.z });
-    // shockwave: shove and damage nearby cars (chain reactions)
-    const R = COMBAT_CONFIG.explosionRadius;
+  }
+
+  /** explosion shockwave from anywhere: shove and damage nearby cars (chain reactions) */
+  blast(x: number, z: number, R: number) {
     for (const o of this.cars) {
-      if (o === c || !o.active || o.burnt) continue;
-      const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1;
-      if (d > R) continue;
+      if (!o.active || o.burnt) continue;
+      const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
+      if (d > R || d < 0.5) continue; // d < 0.5: the exploding car itself
       const k = 1 - d / R;
       if (o.crashed <= 0) { o.crashed = 3; o.vx = Math.sin(o.heading) * o.speed; o.vz = Math.cos(o.heading) * o.speed; o.turn = null; o.groundY = o.y; }
       o.vx += (dx / d) * 9 * k; o.vz += (dz / d) * 9 * k;
@@ -359,6 +366,25 @@ export class Traffic {
       this.damage(o, COMBAT_CONFIG.explosionDamage * k, dx / d, dz / d);
       if (o.fuse > 0) o.fuse = Math.min(o.fuse, 0.4 + Math.random() * 0.6);
     }
+    this.panic(x, z, COMBAT_CONFIG.panicRadius * 1.5);
+  }
+
+  /** nearest drivable traffic car (not wrecked or burning) within range */
+  nearest(x: number, z: number, range: number) {
+    let best: Car | null = null, bd = range;
+    for (const c of this.cars) {
+      if (!c.active || c.burnt || c.fuse > 0 || Math.abs(c.roll) > 0.3) continue;
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best ? { car: best, d: bd } : null;
+  }
+
+  /** remove a traffic car because the player has taken it; returns what the player needs to rebuild it */
+  take(c: Car): TrafficCarInfo {
+    const info = { shape: VARIANTS[c.variant], color: c.color, x: c.x, y: c.y, z: c.z, heading: c.heading, speed: c.crashed > 0 ? 0 : c.speed, hp: c.hp };
+    this.despawn(c);
+    return info;
   }
 
   /** fire, smoke and smoulder from damaged cars */

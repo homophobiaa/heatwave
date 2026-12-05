@@ -111,6 +111,9 @@ export class Weapons {
     return c.spread * (this.aimHeld ? 1 : 1.8) + this.bloom + (moving ? c.spread * 0.8 : 0);
   }
 
+  /** a bullet hit a car that is not traffic: an obstacle's ref, or a static 'car' collider */
+  onCarHit?: (target: unknown, damage: number, dx: number, dz: number) => void;
+
   private moving = false;
   setMoving(m: boolean) { this.moving = m; }
 
@@ -139,6 +142,7 @@ export class Weapons {
       const hx = this.dir.x, hz = this.dir.z, hl = Math.hypot(hx, hz) || 1;
       if (hit.ped !== undefined) { this.life.knock(hit.ped, hx / hl, hz / hl, c.force); anyHit = true; }
       if (hit.car) { this.traffic.damage(hit.car, c.damage, hx / hl, hz / hl); anyHit = true; }
+      if (hit.obj !== undefined) { this.onCarHit?.(hit.obj, c.damage, hx / hl, hz / hl); anyHit = true; }
       if (hit.kind === 'metal' && k < 2) this.audio.ping();
     }
     if (anyHit) this.hitMarker = 0.18;
@@ -156,33 +160,33 @@ export class Weapons {
   /** nearest hit along the ray: pedestrians, traffic, parked/static colliders, other cars, ground and water */
   private trace(o: THREE.Vector3, d: THREE.Vector3, range: number, obstacles: Obb[]) {
     let t = range, kind: HitKind = 'none';
-    let ped: number | undefined, car: TrafficHit['car'] | undefined;
+    let ped: number | undefined, car: TrafficHit['car'] | undefined, obj: unknown;
     // static world (buildings, poles, parked cars)
     const f = this.col.raycast(o.x, o.y, o.z, o.x + d.x * range, o.y + d.y * range, o.z + d.z * range, 0);
-    if (f < 1) { t = f * range; kind = this.lastTag(o, d, t) === 'car' ? 'metal' : 'wall'; }
+    if (f < 1) { t = f * range; const cc = this.carCollider(o, d, t); kind = cc ? 'metal' : 'wall'; obj = cc ?? undefined; }
     // the player's own car and cars left behind
     for (const b of obstacles) {
       const tb = rayObb(o, d, b, t);
-      if (tb < t) { t = tb; kind = 'metal'; }
+      if (tb < t) { t = tb; kind = 'metal'; obj = b.ref; }
     }
     const g = this.ground(o, d, t);
     if (g.t < t) { t = g.t; kind = g.water ? 'water' : 'ground'; }
     const tr = this.traffic.hitTest(o.x, o.y, o.z, d.x, d.y, d.z, t);
-    if (tr && tr.t < t) { t = tr.t; kind = 'metal'; car = tr.car; }
+    if (tr && tr.t < t) { t = tr.t; kind = 'metal'; car = tr.car; obj = undefined; }
     const ph = this.life.hitTest(o.x, o.y, o.z, d.x, d.y, d.z, t);
-    if (ph && ph.t < t) { t = ph.t; kind = 'flesh'; ped = ph.i; car = undefined; }
-    return { t, kind, ped, car };
+    if (ph && ph.t < t) { t = ph.t; kind = 'flesh'; ped = ph.i; car = undefined; obj = undefined; }
+    return { t, kind, ped, car, obj };
   }
 
-  /** tag of the static collider nearest to a hit point (parked cars ring like metal) */
-  private lastTag(o: THREE.Vector3, d: THREE.Vector3, t: number) {
+  /** the 'car' static collider (parked car or wreck) at a hit point, if any */
+  private carCollider(o: THREE.Vector3, d: THREE.Vector3, t: number) {
     const x = o.x + d.x * t, z = o.z + d.z * t;
     const near = this.col.query(x - 0.5, x + 0.5, z - 0.5, z + 0.5);
     for (const c of near) if (c.tag === 'car') {
       const dx = x - c.x, dz = z - c.z;
-      if (c.type === 0 ? Math.abs(dx * c.c - dz * c.s) < c.hx + 0.3 && Math.abs(dx * c.s + dz * c.c) < c.hz + 0.3 : dx * dx + dz * dz < (c.r + 0.3) ** 2) return 'car';
+      if (c.type === 0 ? Math.abs(dx * c.c - dz * c.s) < c.hx + 0.3 && Math.abs(dx * c.s + dz * c.c) < c.hz + 0.3 : dx * dx + dz * dz < (c.r + 0.3) ** 2) return c;
     }
-    return 'building';
+    return null;
   }
 
   /** march along the ray against roads, sidewalks, terrain and water */

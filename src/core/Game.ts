@@ -21,6 +21,11 @@ import type { Col } from '../physics/Colliders';
 import { WeaponFX } from '../weapons/WeaponFX';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
 import { WEAPON_CONFIG, COMBAT_CONFIG } from '../config';
+import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
+
+/** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
+interface LooseCar { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col; st: CarState }
+type CarTarget = { kind: 'own' } | { kind: 'parked'; p: ParkedCar } | { kind: 'abandoned'; i: number } | { kind: 'traffic'; c: NonNullable<ReturnType<Traffic['nearest']>>['car'] };
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -66,8 +71,13 @@ export class Game {
   weapons!: Weapons;
   private padWas: boolean[] = [];
   private hudWeapon = '';
-  /** cars the player has left behind (full visuals kept in the scene) */
-  private abandoned: { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col }[] = [];
+  /** cars the player has left behind or that were damaged (full visuals kept in the scene) */
+  private abandoned: LooseCar[] = [];
+  /** health/fire/wreck state of the car the player owns right now */
+  ownSt: CarState = newCarState();
+  /** explosions of non-traffic cars this frame */
+  private booms: { x: number; y: number; z: number }[] = [];
+  private parkedByCol = new Map<Col, ParkedCar>();
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
@@ -117,6 +127,8 @@ export class Game {
     this.scene.add(this.foot.visual.root);
     this.scene.add(this.fx.group);
     this.weapons = new Weapons(this.world.colliders, this.world.net, this.world.life, this.traffic, this.fx, this.audio);
+    this.weapons.onCarHit = (t, dmg) => this.hitCar(t, dmg);
+    for (const p of this.world.parked) this.parkedByCol.set(p.col, p);
     this.spawn();
     this.env.setQuality(this.quality);
     CULL_SCALE.v = QUALITY_PRESETS[this.quality].propsDistance / 650;
@@ -248,25 +260,69 @@ export class Game {
     return this.onFoot ? { x: this.foot.x, y: this.foot.y, z: this.foot.z } : { x: this.car.ix, y: this.car.iy, z: this.car.iz };
   }
 
-  /** nearest enterable car to the player on foot */
-  private nearestCar(): { kind: 'own' } | { kind: 'parked'; p: ParkedCar } | { kind: 'abandoned'; i: number } | null {
+  /** nearest enterable car to the player on foot: own, left behind, parked or traffic (carjack) */
+  private nearestCar(): CarTarget | null {
     const f = this.foot;
-    let best: { kind: 'own' } | { kind: 'parked'; p: ParkedCar } | { kind: 'abandoned'; i: number } | null = null;
+    let best: CarTarget | null = null;
     let bd = 3.6;
     const dOwn = Math.hypot(this.car.x - f.x, this.car.z - f.z);
-    if (dOwn < bd) { bd = dOwn; best = { kind: 'own' }; }
+    if (dOwn < bd && !this.ownSt.burnt) { bd = dOwn; best = { kind: 'own' }; }
     this.abandoned.forEach((a, i) => {
+      if (a.st.burnt) return;
       const d = Math.hypot(a.x - f.x, a.z - f.z);
       if (d < bd) { bd = d; best = { kind: 'abandoned', i }; }
     });
     const p = this.world.nearestParked(f.x, f.z, bd);
-    if (p) best = { kind: 'parked', p };
+    if (p) { bd = Math.hypot(p.x - f.x, p.z - f.z); best = { kind: 'parked', p }; }
+    const t = this.traffic.nearest(f.x, f.z, bd);
+    if (t) best = { kind: 'traffic', c: t.car };
     return best;
   }
 
-  toggleVehicle() {
+  /** park the current car where it is as a loose car (keeps its damage state) */
+  private leaveCurrentCar() {
+    const c = this.car, S = this.visual.shape;
+    const col = this.world.colliders.addBox(c.x, c.z, S.width / 2, S.length / 2, c.heading, c.y - 0.5, c.y + 1.6, 'car');
+    this.visual.lightMat.uniforms.uHead.value = 0;
+    this.visual.lightMat.uniforms.uBrake.value = 0;
+    this.visual.lightMat.uniforms.uRev.value = 0;
+    this.abandoned.push({ visual: this.visual, x: c.x, z: c.z, h: c.y, ang: c.heading, col, st: this.ownSt });
+  }
+
+  /** turn a parked (instanced) car into a full loose car so it can burn and explode */
+  private promoteParked(p: ParkedCar) {
+    this.world.takeParked(p);
+    const S = new CarVisual(p.shape, p.color, 1.0);
+    const col = this.world.colliders.addBox(p.x, p.z, S.shape.width / 2, S.shape.length / 2, p.ang, p.h - 0.5, p.h + 1.6, 'car');
+    S.lightMat.uniforms.uHead.value = 0;
+    S.root.position.set(p.x, p.h, p.z);
+    S.root.rotation.y = p.ang;
+    this.scene.add(S.root);
+    this.parkedByCol.delete(p.col);
+    const loose: LooseCar = { visual: S, x: p.x, z: p.z, h: p.h, ang: p.ang, col, st: newCarState() };
+    this.abandoned.push(loose);
+    return loose;
+  }
+
+  /** a bullet hit a non-traffic car */
+  private hitCar(target: unknown, dmg: number) {
+    let st: CarState | null = null;
+    if (target === 'own') st = this.ownSt;
+    else if (this.abandoned.includes(target as LooseCar)) st = (target as LooseCar).st;
+    else {
+      const loose = this.abandoned.find((a) => a.col === target);
+      if (loose) st = loose.st;
+      else {
+        const p = this.parkedByCol.get(target as Col);
+        if (p && !p.taken) st = this.promoteParked(p).st;
+      }
+    }
+    if (st) damageCar(st, dmg);
+  }
+
+  toggleVehicle(force = false) {
     if (!this.onFoot) {
-      if (this.car.speed > 7) { this.toast('SLOW DOWN TO EXIT'); return; }
+      if (this.car.speed > 7 && !force) { this.toast('SLOW DOWN TO EXIT'); return; }
       // step out on the driver's (left) side, or the right if blocked
       const c = this.car;
       const lx = Math.cos(c.heading), lz = -Math.sin(c.heading);
@@ -289,33 +345,38 @@ export class Game {
     }
     const target = this.nearestCar();
     if (!target) return;
-    if (target.kind === 'parked' || target.kind === 'abandoned') {
-      // leave the current car where it is as a static parked car
-      const c = this.car;
-      const col = this.world.colliders.addBox(c.x, c.z, c.C.halfWidth, c.C.halfLength, c.heading, c.y - 0.5, c.y + 1.6, 'car');
-      const old = { visual: this.visual, x: c.x, z: c.z, h: c.y, ang: c.heading, col };
-      if (this.visual.headlight) this.visual.headlight.intensity = 0;
-      this.visual.lightMat.uniforms.uHead.value = 0;
-      this.visual.lightMat.uniforms.uBrake.value = 0;
+    if (target.kind !== 'own') {
+      const prev = this.visual;
+      this.leaveCurrentCar();
       let pose: { x: number; z: number; h: number; ang: number };
       if (target.kind === 'parked') {
         const p = target.p;
         this.world.takeParked(p);
+        this.parkedByCol.delete(p.col);
         this.visual = new CarVisual(p.shape, p.color, 1.0);
-        this.visual.addHeadlights();
         this.scene.add(this.visual.root);
+        this.ownSt = newCarState();
         pose = p;
-      } else {
+      } else if (target.kind === 'abandoned') {
         const a = this.abandoned.splice(target.i, 1)[0];
         this.world.colliders.disable(a.col);
         this.visual = a.visual;
+        this.ownSt = a.st;
         pose = a;
+      } else {
+        // carjack: the traffic car becomes a full physics car
+        const info = this.traffic.take(target.c);
+        this.visual = new CarVisual(info.shape, info.color, 1.0);
+        this.scene.add(this.visual.root);
+        this.ownSt = newCarState(info.hp);
+        pose = { x: info.x, z: info.z, h: info.y, ang: info.heading };
+        this.world.life.panic(info.x, info.z, 20);
       }
-      this.abandoned.push(old);
+      this.visual.takeLightsFrom(prev);
       this.car.place(pose.x, pose.z, pose.ang);
       this.car.y = pose.h;
       this.car.savePrev(); this.car.interp(1);
-      this.toast('NEW RIDE');
+      this.toast(target.kind === 'traffic' ? 'CARJACKED' : 'NEW RIDE');
     }
     this.onFoot = false;
     this.foot.visual.root.visible = false;
@@ -380,7 +441,7 @@ export class Game {
     }
 
     // fixed-step physics
-    const drive = this.started && !this.onFoot ? inp.drive() : { throttle: 0, brake: 0, steer: 0, handbrake: true };
+    const drive = this.started && !this.onFoot && !this.ownSt.burnt ? inp.drive() : { throttle: 0, brake: 0, steer: 0, handbrake: true };
     const step = 1 / PHYSICS_HZ;
     this.acc += dt;
     let n = 0;
@@ -401,9 +462,10 @@ export class Game {
         if (Math.abs(gp.axes[1] ?? 0) > 0.15) fwd = -(gp.axes[1] ?? 0);
         if (Math.abs(gp.axes[0] ?? 0) > 0.15) right = gp.axes[0] ?? 0;
       }
-      const c = this.car, C = c.C;
-      const obstacles = [{ x: c.x, z: c.z, hx: C.halfWidth, hz: C.halfLength, ang: c.heading, y0: c.y, y1: c.y + 1.3 },
-        ...this.abandoned.map((a) => ({ x: a.x, z: a.z, hx: 1, hz: 2.3, ang: a.ang, y0: a.h, y1: a.h + 1.4 }))];
+      const c = this.car;
+      const OS = this.visual.shape;
+      const obstacles = [{ x: c.x, z: c.z, hx: OS.width / 2, hz: OS.length / 2, ang: c.heading, y0: c.y, y1: c.y + 1.3, ref: 'own' as unknown },
+        ...this.abandoned.map((a) => ({ x: a.x, z: a.z, hx: a.visual.shape.width / 2, hz: a.visual.shape.length / 2, ang: a.ang, y0: a.h, y1: a.h + 1.4, ref: a as unknown }))];
       const sprint = inp.down('ShiftLeft', 'ShiftRight') || !!gp?.buttons[0]?.pressed;
       const jump = inp.hit('Space') || !!gp?.buttons[2]?.pressed;
       this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);
@@ -414,6 +476,7 @@ export class Game {
     // traffic + signals
     this.signalClock += dt;
     this.traffic.update(dt, this.car, this.signalPhase, this.onFoot ? this.foot : undefined);
+    this.updateCarDamage(dt);
     this.explosions();
     this.traffic.effects(this.fx, dt);
     this.fx.update(dt);
@@ -475,28 +538,57 @@ export class Game {
     v.aimPitch = Math.asin(Math.max(-1, Math.min(1, d.y))) + 0.04;
   }
 
-  /** explosions raised by traffic this frame: effects, sound, shockwave */
+  /** fire, flips and explosions of the player's car and loose cars */
+  private updateCarDamage(dt: number) {
+    const c = this.car;
+    if (updateCarState(this.ownSt, dt)) {
+      charVisual(this.visual);
+      this.booms.push({ x: c.x, y: c.y, z: c.z });
+      if (!this.onFoot) { this.toggleVehicle(true); this.toast('WASTED RIDE'); }
+    }
+    if (this.ownSt.fuse > 0 || this.ownSt.burnt || this.ownSt.hp < 45) carEffects(this.fx, this.ownSt, this.visual, c.ix, c.iy, c.iz, c.ih, dt);
+    for (const a of this.abandoned) {
+      const st = a.st;
+      if (updateCarState(st, dt)) { charVisual(a.visual); this.booms.push({ x: a.x, y: a.h, z: a.z }); }
+      if (st.burnt || st.lift > 0 || st.roll !== 0) poseWreck(a.visual, st, a.x, a.h, a.z, a.ang);
+      if (st.fuse > 0 || st.burnt || st.hp < 45) carEffects(this.fx, st, a.visual, a.x, a.h, a.z, a.ang, dt);
+    }
+  }
+
+  /** every explosion this frame (traffic and loose cars): effects, sound, shockwave, chain reactions */
   private explosions() {
     const P = this.focus();
-    for (const e of this.traffic.explosions) {
-      const p = new THREE.Vector3(e.x, e.y, e.z);
-      this.fx.explosion(p);
+    const all = [...this.traffic.explosions, ...this.booms];
+    this.traffic.explosions.length = 0;
+    this.booms.length = 0;
+    const R = COMBAT_CONFIG.explosionRadius;
+    for (const e of all) {
+      this.fx.explosion(new THREE.Vector3(e.x, e.y, e.z));
       const d = Math.hypot(e.x - P.x, e.z - P.z);
       this.audio.explosion(d);
-      this.world.life.blast(e.x, e.z, COMBAT_CONFIG.explosionRadius);
-      this.traffic.panic(e.x, e.z, COMBAT_CONFIG.panicRadius * 1.5);
-      const k = Math.max(0, 1 - d / 60);
-      this.chase.trauma = Math.min(1, this.chase.trauma + k * 0.9);
-      // shove the player's car if it is close
-      const R = COMBAT_CONFIG.explosionRadius;
+      this.world.life.blast(e.x, e.z, R);
+      this.traffic.blast(e.x, e.z, R);
+      this.chase.trauma = Math.min(1, this.chase.trauma + Math.max(0, 1 - d / 60) * 0.9);
+      const hurt = (st: CarState, x: number, z: number) => {
+        const dd = Math.hypot(x - e.x, z - e.z);
+        if (dd < 0.5 || dd > R) return; // 0.5: the exploding car itself
+        damageCar(st, COMBAT_CONFIG.explosionDamage * (1 - dd / R));
+        hurryFuse(st);
+      };
+      // the player's car: damage, and a shove while driving
+      hurt(this.ownSt, this.car.x, this.car.z);
       const dc = Math.hypot(this.car.x - e.x, this.car.z - e.z);
-      if (!this.onFoot && dc < R) {
+      if (!this.onFoot && dc < R && dc > 0.5) {
         const f = (1 - dc / R) * 8;
-        this.car.vx += ((this.car.x - e.x) / (dc || 1)) * f;
-        this.car.vz += ((this.car.z - e.z) / (dc || 1)) * f;
+        this.car.vx += ((this.car.x - e.x) / dc) * f;
+        this.car.vz += ((this.car.z - e.z) / dc) * f;
+      }
+      for (const a of [...this.abandoned]) hurt(a.st, a.x, a.z);
+      for (const p of this.world.parked) {
+        if (p.taken || Math.abs(p.x - e.x) > R || Math.abs(p.z - e.z) > R) continue;
+        if (Math.hypot(p.x - e.x, p.z - e.z) < R) hurt(this.promoteParked(p).st, p.x, p.z);
       }
     }
-    this.traffic.explosions.length = 0;
   }
 
   private setHint(foot: boolean) {
@@ -575,6 +667,10 @@ export class Game {
       w.pivot.position.y = c.C.wheelRadius + (c.airborne ? -0.06 : 0);
       void i;
     });
+    if (this.ownSt.burnt) {
+      poseWreck(v, this.ownSt, c.ix, c.iy, c.iz, c.ih);
+      return;
+    }
     const night = GLOBAL_UNIFORMS.uNight.value;
     const lightsOn = this.headlights || night > 0.5;
     v.lightMat.uniforms.uHead.value = lightsOn ? 1 : 0;
