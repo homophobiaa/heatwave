@@ -1,0 +1,290 @@
+import * as THREE from 'three';
+import { RoadNetwork } from '../world/roads/RoadNetwork';
+import { KINDS, type RoadEdge } from '../world/roads/roadTypes';
+import { buildCarGeometry, SHAPES } from '../vehicles/CarModel';
+import { mergeGeos } from '../world/World';
+import { RNG, clamp } from '../utils/math';
+import { PALETTE } from '../config';
+import type { VehiclePhysics } from '../vehicles/VehiclePhysics';
+import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
+
+interface Car {
+  active: boolean;
+  e: RoadEdge; dir: 1 | -1; lane: number; d: number;
+  speed: number; target: number;
+  x: number; y: number; z: number; heading: number;
+  variant: number; slot: number;
+  // knocked state
+  crashed: number; vx: number; vz: number; spin: number;
+  wheel: number;
+  // turning through intersection
+  turn: { p0: THREE.Vector3; p1: THREE.Vector3; p2: THREE.Vector3; t: number; len: number; next: RoadEdge; ndir: 1 | -1; nlane: number } | null;
+}
+
+const VARIANTS = ['sedan', 'suv', 'compact', 'coupe', 'sedan', 'suv'];
+const PER_VARIANT = 20;
+
+/** Lightweight lane-following civilian traffic, rendered with instancing */
+export class Traffic {
+  cars: Car[] = [];
+  private bodies: THREE.InstancedMesh[] = [];
+  private details: THREE.InstancedMesh[] = [];
+  private wheels: THREE.InstancedMesh[] = [];
+  private rng = new RNG(2024);
+  private density = 30;
+  private shapes = VARIANTS.map((v) => SHAPES[v]);
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private free: number[][] = [];
+
+  constructor(private net: RoadNetwork, scene: THREE.Scene) {
+    const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
+    const detail = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3 });
+    detail.onBeforeCompile = (sh) => {
+      sh.uniforms.uNight = GLOBAL_UNIFORMS.uNight;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          if (vColor.r > 0.9 && vColor.g > 0.9 && vColor.b > 0.9) totalEmissiveRadiance += vec3(3.0, 2.8, 2.4) * uNight;
+          else if (vColor.r > 0.9 && vColor.g < 0.1) totalEmissiveRadiance += vec3(2.0, 0.05, 0.03) * (0.15 + uNight);`);
+    };
+    const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 });
+    VARIANTS.forEach((v, i) => {
+      const g = buildCarGeometry(SHAPES[v], 0.55);
+      // glass dark colour baked into detail
+      const glass = g.glass.clone();
+      const cnt = glass.getAttribute('position').count;
+      const col = new Float32Array(cnt * 3).fill(0.05);
+      glass.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const det = mergeGeos([glass, g.trim, g.lights]);
+      const b = new THREE.InstancedMesh(g.body, paint, PER_VARIANT);
+      const d = new THREE.InstancedMesh(det, detail, PER_VARIANT);
+      const w = new THREE.InstancedMesh(g.wheel, wheelMat, PER_VARIANT * 4);
+      for (const im of [b, d, w]) { im.count = 0; im.castShadow = true; im.frustumCulled = false; scene.add(im); }
+      this.bodies.push(b); this.details.push(d); this.wheels.push(w);
+      this.free.push(Array.from({ length: PER_VARIANT }, (_, k) => PER_VARIANT - 1 - k));
+    });
+  }
+
+  setDensity(n: number) { this.density = n; }
+
+  private spawn(px: number, pz: number) {
+    const r = this.rng;
+    // random edge near the player but not too close
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const e = this.net.edges[r.int(0, this.net.edges.length - 1)];
+      const s = r.range(0, e.length);
+      const p = this.net.pointAt(e, s);
+      const dist = Math.hypot(p.x - px, p.z - pz);
+      if (dist < 140 || dist > 420) continue;
+      const variant = r.int(0, VARIANTS.length - 1);
+      const slot = this.free[variant].pop();
+      if (slot === undefined) continue;
+      const dir: 1 | -1 = r.chance(0.5) ? 1 : -1;
+      const k = KINDS[e.kind];
+      const lane = r.int(0, k.lanes - 1);
+      const car: Car = {
+        active: true, e, dir, lane, d: dir === 1 ? s : e.length - s, speed: k.speed * 0.8, target: k.speed,
+        x: p.x, y: p.h, z: p.z, heading: 0, variant, slot, crashed: 0, vx: 0, vz: 0, spin: 0, wheel: 0, turn: null,
+      };
+      this.bodies[variant].setColorAt(slot, new THREE.Color(r.chance(0.08) ? 0xffd23f : r.pick(PALETTE.carPaints)));
+      this.cars.push(car);
+      return;
+    }
+  }
+
+  private despawn(c: Car) {
+    c.active = false;
+    this.free[c.variant].push(c.slot);
+  }
+
+  private chooseNext(c: Car) {
+    const endNode = c.dir === 1 ? c.e.b : c.e.a;
+    const node = this.net.nodes[endNode];
+    const opts = node.edges.filter((id) => id !== c.e.id);
+    if (!opts.length) return { e: c.e, dir: (-c.dir) as 1 | -1 };
+    const ne = this.net.edges[opts[this.rng.int(0, opts.length - 1)]];
+    return { e: ne, dir: (ne.a === endNode ? 1 : -1) as 1 | -1 };
+  }
+
+  update(dt: number, player: VehiclePhysics, phase: (n: number) => number) {
+    const px = player.x, pz = player.z;
+    this.cars = this.cars.filter((c) => c.active);
+    if (this.cars.length < this.density) this.spawn(px, pz);
+    for (const c of this.cars) {
+      const dist = Math.hypot(c.x - px, c.z - pz);
+      if (dist > 480) { this.despawn(c); continue; }
+      if (c.crashed > 0) {
+        c.crashed -= dt;
+        c.x += c.vx * dt; c.z += c.vz * dt;
+        c.vx *= 1 - dt * 1.6; c.vz *= 1 - dt * 1.6;
+        c.heading += c.spin * dt; c.spin *= 1 - dt * 2;
+        if (c.crashed <= 0 && dist > 120) this.despawn(c);
+        if (c.crashed <= 0) c.crashed = 0.5;
+        continue;
+      }
+      // desired speed: slow for cars ahead and red lights
+      let target = KINDS[c.e.kind].speed;
+      const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+      let gap = 1e9;
+      for (const o of this.cars) {
+        if (o === c || !o.active) continue;
+        const dx = o.x - c.x, dz = o.z - c.z;
+        const ahead = dx * fx + dz * fz;
+        if (ahead <= 0 || ahead > 40) continue;
+        const lat = Math.abs(dx * fz - dz * fx);
+        if (lat < 2.2 && Math.abs(o.y - c.y) < 3) gap = Math.min(gap, ahead);
+      }
+      {
+        const dx = px - c.x, dz = pz - c.z;
+        const ahead = dx * fx + dz * fz;
+        const lat = Math.abs(dx * fz - dz * fx);
+        if (ahead > 0 && ahead < 40 && lat < 2.6 && Math.abs(player.y - c.y) < 3) gap = Math.min(gap, ahead);
+      }
+      if (gap < 40) target = Math.min(target, Math.max(0, (gap - 7) * 0.7));
+      if (!c.turn) {
+        const remain = c.e.length - c.d;
+        const endNode = c.dir === 1 ? c.e.b : c.e.a;
+        const node = this.net.nodes[endNode];
+        if (node.signal && remain < node.trim + 18) {
+          // which axis is this edge?
+          const ph = phase(endNode);
+          const idx = node.edges.indexOf(c.e.id);
+          const axis = this.axisOf(endNode, idx);
+          const green = (axis === 0 && ph === 0) || (axis === 1 && ph === 2);
+          const yellow = (axis === 0 && ph === 1) || (axis === 1 && ph === 3);
+          const stopAt = remain - node.trim - 4;
+          if (!green && !(yellow && stopAt < 6)) target = Math.min(target, Math.max(0, stopAt) * 0.6);
+        }
+      }
+      c.speed += clamp(target - c.speed, -9 * dt, 3.5 * dt);
+      c.speed = Math.max(0, c.speed);
+      // advance
+      if (c.turn) {
+        const T = c.turn;
+        T.t += (c.speed * dt) / Math.max(T.len, 0.1);
+        if (T.t >= 1) {
+          c.e = T.next; c.dir = T.ndir; c.lane = T.nlane;
+          c.d = this.net.nodes[c.dir === 1 ? c.e.a : c.e.b].trim;
+          c.turn = null;
+        } else {
+          const t = T.t, it = 1 - t;
+          const x = it * it * T.p0.x + 2 * it * t * T.p1.x + t * t * T.p2.x;
+          const z = it * it * T.p0.z + 2 * it * t * T.p1.z + t * t * T.p2.z;
+          const y = it * T.p0.y + t * T.p2.y;
+          const tx = 2 * it * (T.p1.x - T.p0.x) + 2 * t * (T.p2.x - T.p1.x);
+          const tz = 2 * it * (T.p1.z - T.p0.z) + 2 * t * (T.p2.z - T.p1.z);
+          c.x = x; c.z = z; c.y = y; c.heading = Math.atan2(tx, tz);
+        }
+      }
+      if (!c.turn) {
+        c.d += c.speed * dt;
+        const endNode = c.dir === 1 ? c.e.b : c.e.a;
+        const trim = this.net.nodes[endNode].trim;
+        if (c.d >= c.e.length - trim) {
+          const nx = this.chooseNext(c);
+          const k = KINDS[nx.e.kind];
+          const nlane = Math.min(c.lane, k.lanes - 1);
+          const startTrim = this.net.nodes[nx.dir === 1 ? nx.e.a : nx.e.b].trim;
+          const a = this.net.lanePos(c.e, c.dir, c.lane, c.e.length - trim);
+          const b = this.net.lanePos(nx.e, nx.dir, nlane, startTrim);
+          const p0 = new THREE.Vector3(a.x, a.h, a.z), p2 = new THREE.Vector3(b.x, b.h, b.z);
+          // control point: intersection of the two tangents (fallback midpoint)
+          const den = a.tx * b.tz - a.tz * b.tx;
+          let p1 = p0.clone().lerp(p2, 0.5);
+          if (Math.abs(den) > 0.15) {
+            const t = ((b.x - a.x) * b.tz - (b.z - a.z) * b.tx) / den;
+            if (t > 0 && t < 40) p1 = new THREE.Vector3(a.x + a.tx * t, (a.h + b.h) / 2, a.z + a.tz * t);
+          }
+          const len = p0.distanceTo(p1) + p1.distanceTo(p2);
+          if (len < 0.5 || trim === 0) {
+            c.e = nx.e; c.dir = nx.dir; c.lane = nlane; c.d = startTrim;
+          } else c.turn = { p0, p1, p2, t: 0, len, next: nx.e, ndir: nx.dir, nlane };
+        } else {
+          const p = this.net.lanePos(c.e, c.dir, c.lane, c.d);
+          c.x = p.x; c.z = p.z; c.y = p.h; c.heading = Math.atan2(p.tx, p.tz);
+        }
+      }
+      c.wheel += (c.speed / 0.34) * dt;
+      // collision with player (simple circle push)
+      const dx = c.x - px, dz = c.z - pz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < 9 && Math.abs(player.y - c.y) < 2) {
+        const d = Math.sqrt(d2) || 1;
+        const nx = dx / d, nz = dz / d;
+        const rel = (player.vx - Math.sin(c.heading) * c.speed) * nx + (player.vz - Math.cos(c.heading) * c.speed) * nz;
+        if (rel > 0) {
+          // player loses some momentum, traffic car is shoved
+          const j = rel * 0.55;
+          player.vx -= nx * j; player.vz -= nz * j;
+          player.impact = Math.max(player.impact, rel);
+          player.impactTag = 'car';
+          c.crashed = 4 + Math.random() * 3;
+          c.vx = Math.sin(c.heading) * c.speed + nx * rel * 1.1;
+          c.vz = Math.cos(c.heading) * c.speed + nz * rel * 1.1;
+          c.spin = (Math.random() - 0.5) * rel * 0.5;
+          c.turn = null;
+        }
+        const push = 3 - d;
+        player.x -= nx * push * 0.5; player.z -= nz * push * 0.5;
+      }
+    }
+    this.render();
+  }
+
+  private axisCache = new Map<number, number[]>();
+  private axisOf(node: number, idx: number) {
+    let axes = this.axisCache.get(node);
+    if (!axes) {
+      const n = this.net.nodes[node];
+      let ref = 0;
+      axes = n.edges.map((ei, i) => {
+        const p = this.net.endInfo(this.net.edges[ei], node, n.trim);
+        const a = Math.atan2(p.tx, p.tz);
+        if (i === 0) ref = a;
+        let d = Math.abs(((a - ref) % Math.PI + Math.PI) % Math.PI);
+        d = Math.min(d, Math.PI - d);
+        return d < Math.PI / 4 ? 0 : 1;
+      });
+      this.axisCache.set(node, axes);
+    }
+    return axes[idx] ?? 0;
+  }
+
+  private render() {
+    const counts = VARIANTS.map(() => 0);
+    const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    // instanced meshes are indexed by slot; we write all slots and hide inactive ones by scale 0
+    const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let v = 0; v < VARIANTS.length; v++) {
+      for (let s = 0; s < PER_VARIANT; s++) {
+        this.bodies[v].setMatrixAt(s, hidden); this.details[v].setMatrixAt(s, hidden);
+        for (let w = 0; w < 4; w++) this.wheels[v].setMatrixAt(s * 4 + w, hidden);
+      }
+    }
+    const wm = new THREE.Matrix4(), rot = new THREE.Matrix4();
+    for (const c of this.cars) {
+      if (!c.active) continue;
+      const S = this.shapes[c.variant];
+      this.q.setFromAxisAngle(up, c.heading);
+      this.m.compose(new THREE.Vector3(c.x, c.y, c.z), this.q, one);
+      this.bodies[c.variant].setMatrixAt(c.slot, this.m);
+      this.details[c.variant].setMatrixAt(c.slot, this.m);
+      let w = 0;
+      for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) {
+        wm.makeTranslation(sx * S.track / 2, S.wheelR, z);
+        rot.makeRotationX(c.wheel);
+        wm.multiply(rot);
+        wm.premultiply(this.m);
+        this.wheels[c.variant].setMatrixAt(c.slot * 4 + w++, wm);
+      }
+      counts[c.variant] = Math.max(counts[c.variant], c.slot + 1);
+    }
+    for (let v = 0; v < VARIANTS.length; v++) {
+      this.bodies[v].count = counts[v]; this.details[v].count = counts[v]; this.wheels[v].count = counts[v] * 4;
+      this.bodies[v].instanceMatrix.needsUpdate = true;
+      this.details[v].instanceMatrix.needsUpdate = true;
+      this.wheels[v].instanceMatrix.needsUpdate = true;
+      const ic = this.bodies[v].instanceColor; if (ic) ic.needsUpdate = true;
+    }
+  }
+}

@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+import { RoadNetwork } from './roads/RoadNetwork';
+import { buildRoadMeshes } from './roads/RoadMesh';
+import { StaticColliders } from '../physics/Colliders';
+import { createTerrain, createWater } from './Terrain';
+import { BuildingSystem, type Spots } from './Buildings';
+import { Props } from './Props';
+import { createPalms, createBushes } from './Vegetation';
+import { buildCarGeometry, SHAPES } from '../vehicles/CarModel';
+import { RNG } from '../utils/math';
+import { PALETTE } from '../config';
+import { KINDS } from './roads/roadTypes';
+import { chunkedInstances, type InstSpec } from '../utils/chunked';
+import type { Col } from '../physics/Colliders';
+import { Detail } from './Detail';
+import { Life } from './Life';
+
+export interface ParkedCar { x: number; z: number; h: number; ang: number; shape: string; color: number; parts: InstSpec[]; col: Col; taken: boolean }
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+export class World {
+  group = new THREE.Group();
+  net!: RoadNetwork;
+  colliders = new StaticColliders();
+  props!: Props;
+  palms!: THREE.Group;
+  buildingCount = 0;
+  life!: Life;
+  parked: ParkedCar[] = [];
+
+  /** nearest untaken parked car within range */
+  nearestParked(x: number, z: number, range: number) {
+    let best: ParkedCar | null = null, bd = range;
+    for (const p of this.parked) {
+      if (p.taken) continue;
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+
+  /** remove a parked car from the world (player is taking it) */
+  takeParked(p: ParkedCar) {
+    p.taken = true;
+    this.colliders.disable(p.col);
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const part of p.parts) {
+      if (!part.ref) continue;
+      part.ref.mesh.setMatrixAt(part.ref.index, zero);
+      part.ref.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  async build(progress: (p: number, msg: string) => void, vegetation: number) {
+    progress(0.05, 'Surveying Leonida');
+    await tick();
+    this.net = new RoadNetwork();
+    progress(0.12, 'Paving roads');
+    await tick();
+    const roads = buildRoadMeshes(this.net, this.colliders);
+    this.group.add(roads.roadMesh, roads.walkMesh, roads.concreteMesh);
+    progress(0.25, 'Shaping coastline');
+    await tick();
+    this.group.add(createTerrain());
+    this.group.add(createWater());
+    // world edge walls
+    for (const [x, z, hx, hz] of [[0, -1790, 1800, 5], [0, 1790, 1800, 5], [-1790, 0, 5, 1800], [1790, 0, 5, 1800]]) this.colliders.addBox(x, z, hx, hz, 0, -50, 200, 'wall');
+    const spots: Spots = { palms: [], bushes: [], seating: [], parked: [], ac: [], hedges: [] };
+    progress(0.35, 'Raising Art Deco hotels');
+    await tick();
+    // props first (lamps/palms colliders keep lots clear of furniture)
+    this.props = new Props(this.net, this.colliders, spots);
+    const bs = new BuildingSystem(this.net, this.colliders, spots);
+    bs.generate();
+    this.buildingCount = bs.count;
+    this.group.add(bs.group);
+    progress(0.6, 'Lighting neon');
+    await tick();
+    this.props.build();
+    this.group.add(this.props.group);
+    progress(0.72, 'Planting palms');
+    await tick();
+    this.group.add(new Detail(this.net, this.colliders, spots).build().group);
+    this.life = new Life(this.net).build();
+    this.group.add(this.life.group);
+    this.addStreetParking(spots);
+    this.palms = createPalms(spots.palms, vegetation);
+    this.group.add(this.palms);
+    this.group.add(createBushes(spots.bushes, spots.hedges));
+    progress(0.85, 'Parking supercars');
+    await tick();
+    this.group.add(this.createParkedCars(spots.parked));
+    progress(0.95, 'Polishing chrome');
+    await tick();
+  }
+
+  private addStreetParking(spots: Spots) {
+    const r = new RNG(42);
+    for (const e of this.net.edges) {
+      if (e.kind !== 'oceandrive' && e.kind !== 'street') continue;
+      const k = KINDS[e.kind];
+      const tA = this.net.nodes[e.a].trim + 8, tB = this.net.nodes[e.b].trim + 8;
+      for (let s = tA; s < e.length - tB; s += 7.8) {
+        if (!r.chance(e.kind === 'oceandrive' ? 0.55 : 0.25)) continue;
+        const p = this.net.pointAt(e, s);
+        const sd = r.pick([-1, 1]);
+        const off = k.median / 2 + k.lanes * k.laneW + k.shoulder * 0.5 + 0.2;
+        const x = p.x - p.tz * off * sd, z = p.z + p.tx * off * sd;
+        const ang = Math.atan2(p.tx * sd, p.tz * sd);
+        spots.parked.push({ x, z, ang, h: p.h + 0.05 });
+      }
+    }
+  }
+
+  private createParkedCars(list: { x: number; z: number; ang: number; h: number }[]) {
+    const g = new THREE.Group();
+    const r = new RNG(7);
+    const shapes = ['sedan', 'suv', 'compact', 'coupe', 'supercar'];
+    const groups: { x: number; z: number; ang: number; h: number }[][] = shapes.map(() => []);
+    for (const p of list) groups[r.int(0, shapes.length - 1)].push(p);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.5 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x0c1218, roughness: 0.05, metalness: 0.6 });
+    const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+    const wheelM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.4 });
+    shapes.forEach((name, si) => {
+      const list2 = groups[si];
+      if (!list2.length) return;
+      const cg = buildCarGeometry(SHAPES[name], 0.6);
+      // bake wheels into one geometry
+      const wheels = new THREE.BufferGeometry();
+      const S = cg.shape;
+      const parts: THREE.BufferGeometry[] = [];
+      for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) parts.push(cg.wheel.clone().applyMatrix4(new THREE.Matrix4().makeTranslation(sx * S.track / 2, S.wheelR, z)));
+      const merged = mergeGeos(parts);
+      void wheels;
+      const cols: Col[] = [];
+      const specs = list2.map((p) => {
+        q.setFromAxisAngle(up, p.ang);
+        cols.push(this.colliders.addBox(p.x, p.z, S.width / 2, S.length / 2, p.ang, p.h - 0.5, p.h + 1.6, 'car'));
+        return { matrix: new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.h, p.z), q.clone(), new THREE.Vector3(1, 1, 1)), color: new THREE.Color(name === 'supercar' ? r.pick([0xff2d7a, 0x2ee6d6, 0xffb020, 0xffffff, 0x111111]) : r.pick(PALETTE.carPaints)) } as InstSpec;
+      });
+      const glassS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
+      const trimS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
+      const wheelS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
+      g.add(chunkedInstances(cg.body, paint, specs, { maxDist: 650 }));
+      g.add(chunkedInstances(cg.glass, glass, glassS, { cast: false, maxDist: 650 }));
+      g.add(chunkedInstances(mergeGeos([cg.trim, cg.lights]), trim, trimS, { cast: false, maxDist: 400 }));
+      g.add(chunkedInstances(merged, wheelM, wheelS, { cast: false, maxDist: 400 }));
+      list2.forEach((p, i) => {
+        this.parked.push({ x: p.x, z: p.z, h: p.h, ang: p.ang, shape: name, color: specs[i].color!.getHex(), parts: [specs[i], glassS[i], trimS[i], wheelS[i]], col: cols[i], taken: false });
+      });
+    });
+    return g;
+  }
+}
+
+export function mergeGeos(geos: THREE.BufferGeometry[]) {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
+  let off = 0;
+  for (const g of geos) {
+    const p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      if (c) col.push(c.getX(i), c.getY(i), c.getZ(i)); else col.push(1, 1, 1);
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + off);
+    else for (let i = 0; i < p.count; i++) idx.push(i + off);
+    off += p.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setIndex(off > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  return out;
+}
