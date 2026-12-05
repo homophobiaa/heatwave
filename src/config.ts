@@ -75,6 +75,34 @@ export const CAR_CONFIG = {
   sandDrag: 3.0,
 };
 
+/**
+ * Tyre smoke. Tyres heat up while their tread scrubs over the road and smoke harder the hotter
+ * they are: a short slide gives wisps, a held burnout or donut builds a thick lingering cloud.
+ */
+export const TYRE_SMOKE = {
+  amount: 1, // overall smoke multiplier (0 = off, 2 = very heavy); the pause menu sets this
+  maxParticles: 1400,
+  minSlip: 2.5, // m/s of tread scrub below which tyres do not smoke
+  fullSlip: 10, // m/s of scrub for full burn
+  heatUp: 0.33, // heat gained per second at full scrub (heat is 0..1): ~3 s to a full burnout
+  coolDown: 0.45, // heat lost per second while gripping
+  coldBurn: 0.18, // how much a cold tyre smokes relative to a fully hot one
+  rate: 28, // puffs per second per rear wheel at full burn and amount 1
+  life: [1.6, 3.4] as [number, number], // seconds a puff lives (hotter = longer)
+  startSize: 0.5, // m, puff diameter at the tyre
+  growSize: 3.8, // m the puff grows towards over its life
+  rise: 0.45, // m/s buoyancy
+  drag: 1.4, // how quickly puffs lose the car's speed
+  inherit: 0.3, // share of the car's velocity a new puff keeps
+  throwBack: 3.5, // m/s a spinning wheel throws smoke backwards
+  wind: [0.55, 0, 0.25] as [number, number, number], // m/s drift
+  opacity: 0.4,
+  albedo: 0xe6e9ef, // smoke colour (lit by sun and sky)
+  nightGlow: 0.22, // extra ambient on smoke after dark (city lights), so night burnouts stay visible
+  lightTint: 0.45, // how much of the sun/sky colour the smoke takes on (0 = neutral grey light, 1 = full)
+  dust: 0xb59f80, // colour of dust kicked up off-road
+};
+
 export const CAMERA_CONFIG = {
   modes: [
     { name: 'Standard', distance: 6.4, height: 1.95, lookHeight: 1.05 },

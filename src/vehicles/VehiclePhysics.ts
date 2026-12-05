@@ -34,6 +34,7 @@ export class VehiclePhysics {
   airborne = false;
   airTime = 0;
   rearSlip = 0; frontSlip = 0; wheelspinAmt = 0;
+  rearSlipSpeed = 0; // m/s the rear tread scrubs over the ground
   surface: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
   impact = 0; // last impact strength (consumed by effects)
   impactTag = '';
@@ -408,6 +409,10 @@ export class VehiclePhysics {
     const vLatFa = this.vx * lx2 + this.vz * lz2 + this.yawRate * a;
     const frontSpin = (vLongF * Math.cos(this.steer) + vLatFa * Math.sin(this.steer)) / C.wheelRadius;
     this.wheelRot[0] += frontSpin * dt; this.wheelRot[1] += frontSpin * dt;
+    // how fast the rear tread scrubs over the road (wheelspin, locked wheels, sideways slide): drives tyre smoke
+    const rearSurf = (fwdSpin * lock + spinBoost) * C.wheelRadius;
+    const vLatRa = this.vx * lx2 + this.vz * lz2 - this.yawRate * C.cgToRear;
+    this.rearSlipSpeed = onGround ? Math.hypot(rearSurf - vLongF, vLatRa) : 0;
     this.wheelRot[2] += (fwdSpin * lock + spinBoost) * dt; this.wheelRot[3] += (fwdSpin * lock + spinBoost) * dt;
   }
 

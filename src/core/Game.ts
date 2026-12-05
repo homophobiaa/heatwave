@@ -99,13 +99,15 @@ export class Game {
   async load(progress: (p: number, m: string) => void) {
     const saved = ((localStorage.getItem('heatwave.quality') ?? localStorage.getItem('leonida.quality')) as Quality) || 'high';
     this.quality = QUALITY_PRESETS[saved] ? saved : 'high';
+    const smokeSaved = localStorage.getItem('heatwave.smoke');
+    if (smokeSaved !== null && isFinite(+smokeSaved)) this.smoke.amount = +smokeSaved;
     await this.world.build(progress, QUALITY_PRESETS[this.quality].vegetation);
     this.scene.add(this.world.group);
     this.car = new VehiclePhysics(this.world.net, this.world.colliders);
     this.visual = new CarVisual('supercar', 0xff2d7a);
     this.visual.addHeadlights();
     this.scene.add(this.visual.root);
-    this.scene.add(this.smoke.points, this.skids.mesh);
+    this.scene.add(this.smoke.mesh, this.skids.mesh);
     this.chase = new ChaseCamera(this.camera, this.world.colliders);
     const base = createBaseMap(this.world.net, this.world.colliders);
     this.minimap = new Minimap($('minimap') as HTMLCanvasElement, base);
@@ -192,6 +194,7 @@ export class Game {
       document.querySelectorAll('#opt-quality button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.q === this.quality));
       document.querySelectorAll('#opt-time button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === this.env.time));
       document.querySelectorAll('#opt-units button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.u === this.units));
+      document.querySelectorAll('#opt-smoke button').forEach((b) => b.classList.toggle('on', +((b as HTMLElement).dataset.s ?? -1) === this.smoke.amount));
       $('opt-mute').textContent = this.audio.muted ? 'Unmute' : 'Mute';
     };
     pause.addEventListener('click', (e) => {
@@ -208,6 +211,7 @@ export class Game {
       }
       if (b.dataset.t) this.env.setTime(b.dataset.t as TimeOfDay);
       if (b.dataset.u) this.units = b.dataset.u as 'mph' | 'kmh';
+      if (b.dataset.s) { this.smoke.amount = +b.dataset.s; localStorage.setItem('heatwave.smoke', b.dataset.s); }
       if (b.id === 'opt-mute') { this.audio.muted = !this.audio.muted; this.audio.applyVolume(); }
       mark();
     });
@@ -507,6 +511,8 @@ export class Game {
       slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),
       gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.down('KeyH'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt,
     });
+    this.camera.updateMatrixWorld();
+    this.smoke.prepare(this.camera, this.env.lightDir, this.env.sun, this.env.hemi, (this.visual as any).tailLight as THREE.PointLight | undefined);
     this.env.render();
     inp.endFrame();
   }
@@ -692,11 +698,15 @@ export class Game {
       const sx = side ? 1 : -1;
       const lx = Math.cos(c.heading) * sx * 0.82, lz = -Math.sin(c.heading) * sx * 0.82;
       const p = new THREE.Vector3(c.x - Math.sin(c.heading) * hl + lx, c.y, c.z - Math.cos(c.heading) * hl + lz);
+      const paved = c.surface.type === 'road' || c.surface.type === 'paved' || c.surface.type === 'sidewalk';
       if (sliding || spin || (c.brake > 0.8 && c.speed > 12 && c.surface.type === 'road')) {
         const amt = Math.min(1, (slip - 0.15) * 2 + c.wheelspinAmt);
-        if (c.surface.type === 'road' || c.surface.type === 'paved') this.skids.add(side, p, right, Math.max(0.4, amt));
-        if (Math.random() < 0.45 * Math.max(0.2, amt)) this.smoke.emit(p.x, p.y + 0.2, p.z, c.vx, c.vz, Math.max(0.3, amt) * (c.surface.type === 'sand' ? 1.5 : 1));
+        if (paved) this.skids.add(side, p, right, Math.max(0.4, amt));
       } else this.skids.lift(side);
+      // smoke follows how hard the tread scrubs and how hot the tyre has got
+      const water = c.surface.type === 'water' || c.inWater > 0;
+      this.smoke.tyre(side, p.x, p.y, p.z, c.vx, c.vz, -Math.sin(c.heading), -Math.cos(c.heading),
+        this.onFoot || water || c.airborne ? 0 : c.rearSlipSpeed, c.wheelspinAmt, !paved, dt);
     }
     this.smoke.update(dt);
   }
