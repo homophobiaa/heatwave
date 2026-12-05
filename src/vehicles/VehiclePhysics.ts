@@ -41,6 +41,7 @@ export class VehiclePhysics {
   reversing = false;
   braking = false;
   powerBrake = false; // throttle + brake held together
+  private pbTime = 0; // seconds the power-brake has been held
   landed = 0;
   private contacts: Contact[] = [];
   private prevGround = 0;
@@ -71,6 +72,7 @@ export class VehiclePhysics {
     this.prevGround = s.h;
     this.gear = 1; this.rpm = this.C.idleRpm;
     this.inWater = 0;
+    this.pbTime = 0;
     this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
     this.savePrev(); this.interp(1);
   }
@@ -182,6 +184,10 @@ export class VehiclePhysics {
     const pb = this.gear > 0 && onGround && inp.throttle > 0.5 && inp.brake > 0.5 && this.vLong > -1;
     this.powerBrake = pb;
     if (pb) this.driftTimer = Math.max(this.driftTimer, 0.5);
+    // spin-up: the tail starts swinging gently and builds to full donut speed
+    this.pbTime = pb ? this.pbTime + dt : 0;
+    const pbU = clamp(this.pbTime / C.powerBrakeSpinUp, 0, 1);
+    const pbRamp = pbU * pbU * (3 - 2 * pbU);
     // wheelspin: excess drive beyond traction
     const spinExcess = Math.max(0, Math.abs(driveF) - maxTraction);
     this.wheelspinAmt = onGround ? (pb ? 1 : clamp(spinExcess / (maxTraction * 0.6 + 1), 0, 1)) : 0;
@@ -236,7 +242,7 @@ export class VehiclePhysics {
       const k = driftMode ? 1 - this.throttle * C.driftThrottleHold : 1;
       rearMu *= 1 + Math.min(0.6, (Math.abs(slipR) - 0.5) * 1.1) * k;
     }
-    if (pb) rearMu *= C.powerBrakeRearGrip;
+    if (pb) rearMu *= 1 - (1 - C.powerBrakeRearGrip) * pbRamp;
     let FyR = tyre(slipR, C.rearPeakSlip) * rearMu;
 
     // ---------- longitudinal ----------
@@ -272,7 +278,7 @@ export class VehiclePhysics {
       if (Math.abs(this.yawRate) > lim) this.yawRate += (Math.sign(this.yawRate) * lim - this.yawRate) * Math.min(1, dt * 10);
     }
     // drift-angle limiter: progressively resist spinning out (~35 degrees normally, deeper in a deliberate drift)
-    if (onGround && speed > 5) {
+    if (onGround && speed > 5 && !pb) {
       const beta = Math.abs(Math.atan2(this.vLat, Math.max(this.vLong, 0)));
       const start = driftMode ? C.driftMaxAngle : 0.6;
       // only resist rotation that deepens the slide, never the recovery
@@ -283,9 +289,14 @@ export class VehiclePhysics {
     }
     // power-brake at low speed: steer swings the tail out around the front axle
     // (pivot there: the front axle's lateral velocity stays ~0 while the rear slides)
+    // at any speed, the rotation builds up with the spin-up instead of snapping round
+    if (pb) {
+      const lim = C.powerBrakeYaw * (0.25 + 0.75 * pbRamp) + 0.15;
+      if (Math.abs(this.yawRate) > lim) this.yawRate += (Math.sign(this.yawRate) * lim - this.yawRate) * Math.min(1, dt * 8);
+    }
     const pbW = pb ? clamp(1 - speed / C.powerBrakePivotSpeed, 0, 1) : 0;
     if (pbW > 0) {
-      const tYaw = inp.steer * C.powerBrakeYaw;
+      const tYaw = inp.steer * C.powerBrakeYaw * pbRamp;
       this.yawRate += (tYaw - this.yawRate) * Math.min(1, dt * 3 * pbW);
       const vLatNow = this.vx * rx + this.vz * rz;
       const dLat = (-this.yawRate * a - vLatNow) * Math.min(1, dt * 8 * pbW);

@@ -65,6 +65,7 @@ export const CAR_CONFIG = {
   driftMaxAngle: 0.7, // rad of body slip (~40 deg) before a deliberate drift starts resisting further rotation
   powerBrakeRearGrip: 0.3, // rear lateral grip while throttle + brake spin the rear wheels
   powerBrakeYaw: 1.9, // rad/s the tail swings at full lock during a low-speed power-brake
+  powerBrakeSpinUp: 1.3, // s for a power-brake to build up from a gentle swing to full donut speed
   powerBrakeCreep: 2.2, // m/s forward creep at full lock during a power-brake
   powerBrakePivotSpeed: 9, // m/s above which the power-brake is pure tyre physics (no pivot assist)
 
