@@ -1,16 +1,43 @@
-# Heatwave
+<h1 align="center">HEATWAVE</h1>
 
-An experimental open-world browser game inspired by GTA VI, built with Three.js.
+<p align="center">
+  An experimental GTA VI-inspired open-world browser game featuring immersive driving, cinematic visuals and a vibrant tropical city.<br/>
+  Built with Three.js, TypeScript and Vite. Fully procedural: no external assets, no backend.
+</p>
 
-Cruise a sun-drenched, neon-lit Vice City in a procedural supercar: Art Deco hotels on Ocean Drive, a glass downtown, causeway bridges over turquoise water, an elevated Turnpike and winding suburban streets. Everything — cars, palms, buildings, sky, ocean, audio — is generated procedurally at load time, so there are no external assets, API keys or backend.
+<p align="center">
+  <a href="https://github.com/homophobiaa/heatwave/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/homophobiaa/heatwave/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-0.170-black">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6">
+  <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-blue">
+</p>
+
+<p align="center"><img src="docs/screenshots/01-ocean-drive-golden-hour.jpg" alt="Driving down Ocean Drive at golden hour" width="100%"></p>
+
+Heatwave is an experiment in how far AI coding agents and browser-based 3D can be pushed: a sun-soaked, neon-lit Vice City you can drive, drift and walk around, generated entirely in code. It is a tech demo that aims to be genuinely fun, not a commercial game.
+
+> **Status:** early and actively developed. Everything below is implemented and was exercised in a browser, but most testing so far was scripted rather than by hand. See [Development status](docs/DEVELOPMENT_STATUS.md) for what is verified and what is not.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Downtown](docs/screenshots/02-downtown-afternoon.jpg) **Downtown**: glass towers, planted-median boulevard, planters | ![Causeway](docs/screenshots/03-causeway-sunset.jpg) **Causeway at sunset**: arched bridge over the bay |
+| ![Night](docs/screenshots/04-ocean-drive-night.jpg) **Ocean Drive at night**: neon signs, lit windows, headlights | ![Drift](docs/screenshots/05-handbrake-drift.jpg) **Handbrake drift**: smoke and skid marks on the Turnpike |
+| ![On foot](docs/screenshots/06-on-foot-ocean-drive.jpg) **On foot**: get out of any car and walk | ![Map](docs/screenshots/07-world-map-gps.jpg) **Full map with GPS**: set a waypoint, follow the route |
+
+All screenshots are real frames captured from the game (the HUD is not shown in them).
+
+## Quick start
 
 ```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # type-check + production build in dist/
+git clone https://github.com/homophobiaa/heatwave.git
+cd heatwave
+npm ci
+npm run dev        # http://localhost:5173
 ```
 
-Requires Node 18+ and a browser with WebGL2.
+`npm run build` type-checks and produces a static build in `dist/` (host it anywhere). Requires Node 18+ and a browser with WebGL2. There is nothing to configure: no API keys, accounts or servers.
 
 ## Controls
 
@@ -25,7 +52,7 @@ Requires Node 18+ and a browser with WebGL2.
 | V | Look behind |
 | H | Horn |
 | L | Headlights |
-| T | Cycle time of day (golden hour → sunset → night → afternoon) |
+| T | Cycle time of day (golden hour, sunset, night, afternoon) |
 | R | Reset onto the nearest road |
 | F | Get out of / into a car (any parked car works) |
 | Shift | Sprint on foot |
@@ -34,49 +61,38 @@ Requires Node 18+ and a browser with WebGL2.
 
 Gamepad: RT/LT throttle and brake, left stick steer, A/RB handbrake, right stick look, Y get in/out, Back opens the map.
 
-## What's in the world
+## What's in it
 
-The map is roughly 3.6 km across, with a rounded outer coastline surrounded by open ocean.
+- **A compact city** (about 42 km of road, 1,276 buildings): Ocean Drive's Art Deco hotels with neon, Collins Avenue condos, a glass downtown with working traffic lights, two causeway bridges, an elevated Turnpike loop with ramps, winding Coral Heights suburbs, a marina, and open ocean all around.
+- **Arcade-simulation driving**: weight transfer, a tyre model with slip curves, automatic gearbox, speed-sensitive steering, handbrake drifting with stability assists, tyre smoke and skid marks.
+- **A cinematic chase camera** that frames your drift angle, widens with speed, avoids walls and supports free-look.
+- **Four times of day** with real-time shadows, bloom, animated ocean, and lit windows and neon at night.
+- **A living street**: lane-following traffic that obeys signals, about 950 pedestrians who dodge your car, beach crowds, seagulls and about 570 parked cars you can get into.
+- **On-foot play**: step out of any car, walk, sprint, jump, and take a different car.
+- **A GTA-style map**: building footprints, street names, hover info and GPS routing over the real road graph, mirrored on the minimap.
+- **Synthesized audio**: V8 engine, tyres, wind, ocean and city ambience, all generated with Web Audio.
 
-- **Ocean Drive / Vice Beach** – Art Deco hotels with neon, café seating, a palm promenade and beach with lifeguard towers.
-- **Collins Avenue** – balconied condo towers.
-- **Downtown** – glass skyscrapers, signalised grid, planted-median boulevards, construction cranes.
-- **MacArthur & Venetian causeways** – arched bridges over the bay.
-- **Leonida Turnpike** – elevated six-lane loop with on/off ramps.
-- **Coral Heights** – winding residential streets, houses with pools and driveways.
-- **Bayside Marina, Palm Island, Edgewater, Little Havana, Sunset Shores** – docks and yachts, luxury homes, strip malls and outer beaches.
+Not implemented yet: weapons, police, missions. See the [roadmap](docs/ROADMAP.md).
 
-Plus civilian traffic that obeys signals, pedestrians who dodge your car, beach-goers, seagulls, and a GPS that routes over the real road graph.
+## Documentation
 
-## Code layout
+| Doc | Purpose |
+| --- | --- |
+| [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | Creative direction and design: the authoritative reference |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is organised |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Why things are the way they are, and what was rejected |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | What's done, what's next, what's only an idea |
+| [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md) | Current state and handoff notes |
+| [docs/ASSET_CREDITS.md](docs/ASSET_CREDITS.md) | Third-party licences |
+| [CHANGELOG.md](CHANGELOG.md) | Milestone history |
+| [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) | Instructions for AI coding agents |
 
-```
-src/config.ts              tuning: car handling, camera, quality presets, palette
-src/core/Game.ts           main loop (fixed 120 Hz physics), modes, HUD wiring
-src/vehicles/              VehiclePhysics (tyres, weight transfer, gearbox), CarModel, tyre effects
-src/player/OnFoot.ts       on-foot character controller
-src/camera/ChaseCamera.ts  chase camera and on-foot camera
-src/world/                 coastline, terrain & ocean, buildings, props, vegetation, pedestrians, world assembly
-src/world/roads/           road graph data, network queries, road mesh generation
-src/traffic/Traffic.ts     instanced lane-following traffic
-src/rendering/             sky, lighting and post-processing, facade shader, sign atlases
-src/audio/AudioSystem.ts   synthesized engine, tyres, wind, ocean, horn, impacts
-src/ui/                    minimap, full-screen map and GPS routing
-src/physics/Colliders.ts   static collision grid shared by cars, camera and pedestrians
-```
+Tuning values (handling, camera, quality presets) live in [`src/config.ts`](src/config.ts). In development, run `htest()` in the browser console for scripted handling tests.
 
-Handling, camera and graphics-quality values all live in [`src/config.ts`](src/config.ts). In development (`npm run dev`) you can run `htest()` in the browser console to execute scripted handling tests (acceleration, slalom, lane change, drift, braking).
+## Contributing and AI-assisted development
 
-## Not implemented yet
-
-Weapons, police, missions and wanted levels, additional drivable vehicle handling classes (every car currently drives like the supercar), and indoor spaces.
+Heatwave is developed largely with AI coding agents. Agents and humans should read [AGENTS.md](AGENTS.md) first. Issues and ideas are welcome.
 
 ## License and credits
 
-Heatwave is released under the [GNU General Public License v3.0](LICENSE).
-
-- [Three.js](https://threejs.org/) — MIT License
-- [Oswald](https://fontsource.org/fonts/oswald) and [Inter](https://fontsource.org/fonts/inter) fonts via Fontsource — SIL Open Font License 1.1
-- [Vite](https://vitejs.dev/) and [TypeScript](https://www.typescriptlang.org/) — build tooling (MIT / Apache-2.0)
-
-All models, textures, sounds and map data are original and generated procedurally; no assets from any commercial game are included. "Leonida" and "Vice City" are used only as fictional setting names. Heatwave is an independent fan-inspired project and is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.
+Released under the [GNU General Public License v3.0](LICENSE). Three.js (MIT), the Oswald and Inter fonts (SIL OFL 1.1) and the build tooling are credited in [docs/ASSET_CREDITS.md](docs/ASSET_CREDITS.md). All models, textures, sounds and map data are original and procedurally generated; nothing from any commercial game is included. "Leonida" and "Vice City" are used only as fictional setting names. Heatwave is an independent fan-inspired project and is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.
