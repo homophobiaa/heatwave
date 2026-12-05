@@ -4,27 +4,29 @@ A living handoff. Keep it current and short; history belongs in [CHANGELOG](../C
 
 ## Current state
 
-Playable, public, and documented. Launching shows a Heatwave title over the Ocean Drive scene; clicking starts a drive in a pink supercar on Ocean Drive at golden hour. The full feature set is listed in [GAME_DESIGN](GAME_DESIGN.md) section 6. The code is ~7,100 lines of TypeScript ([ARCHITECTURE](ARCHITECTURE.md)). `main` is pushed to https://github.com/homophobiaa/heatwave; CI runs `npm ci`, `npm run typecheck` and `npm run build`.
+Playable, public, and documented. Launching shows a Heatwave title over the Ocean Drive scene; clicking starts a drive in a pink supercar on Ocean Drive at golden hour. On foot the player now has three guns. The full feature set is listed in [GAME_DESIGN](GAME_DESIGN.md) section 6. The code is ~8,200 lines of TypeScript ([ARCHITECTURE](ARCHITECTURE.md)). `main` is pushed to https://github.com/homophobiaa/heatwave; CI runs `npm ci`, `npm run typecheck` and `npm run build`.
 
 ## Most recently completed
 
-1. Project named Heatwave, published to GitHub with a layered commit history.
-2. Repository configured (description, topics, Issues and Discussions), README with real screenshots, CI workflow, agent instructions (`AGENTS.md`, `CLAUDE.md`) and the `docs/` set.
+1. **Weapons** (arcade scope, chosen by the agent since the owner left scope open): pistol, micro SMG and pump shotgun on foot; aim, hip fire, reload, recoil, spread; muzzle flash light, tracers, impacts; pedestrians knocked down and fleeing; traffic that panics, burns and explodes with chain reactions; traffic stops for the walker; crosshair and ammo HUD; synthesized gun sounds. Code in `src/weapons/`, tunables in `WEAPON_CONFIG`/`COMBAT_CONFIG`.
+2. Project named Heatwave, published to GitHub with a layered commit history; repository, CI, agent instructions and the `docs/` set.
 3. Before that: compact-world pass, full map with GPS, on-foot play and car swapping, detail pass, handling and camera polish.
 
 ## Current priorities
 
-See [ROADMAP](ROADMAP.md) near-term list: hand-test feel, weapons, reactions to the on-foot player, billboards, per-vehicle handling, day/night cycle.
+See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), weapon follow-ups, pedestrians reacting to the walker, billboards, per-vehicle handling, day/night cycle.
 
 ## Unfinished implementation work
 
-- **Weapons**: requested ("add guns"), not started. No code exists.
-- Nothing else is partially implemented in code.
+- Nothing is partially implemented in code.
 
 ## Known bugs and limitations
 
 - Highway billboards and overhead signs look blank/dark from behind (single-sided faces); seen in the drift screenshot.
-- Traffic does not avoid or react to the on-foot player; pedestrians only react to the car, not the walker.
+- Pedestrians react to the car and to gunfire, but not to the walker bumping into them. Traffic stops for the walker but does not steer around them.
+- Guns: no shooting from cars; parked cars and your own car only spark when shot (they cannot burn); beach-goers cannot be hit; no bullet decals. A burning car's fire and smoke share pooled particles, so many simultaneous wrecks thin each other out.
+- Explosions very close to the camera at night still bloom out most of the frame for a moment (by design it is a flash, but it may be too much).
+- Traffic cars knocked off their lane (crashes, explosion shoves) stay where they stop until they despawn out of sight.
 - Every car handles like the supercar, and uses its collision box.
 - Time of day changes only on request (T or pause menu).
 - Taking a parked car leaves your previous car parked in place; the list of abandoned cars is unbounded in memory (tiny, but not capped).
@@ -33,14 +35,17 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel, weapons, reactions to 
 ## Technical debt
 
 - No unit tests; verification relies on `htest()`, scripted browser runs and screenshots.
-- `Game.ts` (≈525 lines) mixes loop, modes, HUD, enter/exit and GPS; fine for now, split when it grows.
+- `Game.ts` (≈640 lines) mixes loop, modes, HUD, enter/exit, GPS and weapon wiring; it is now worth splitting (HUD and on-foot/weapon input are the natural pieces).
 - Magic numbers remain in some generators (`Buildings.ts`, `Props.ts`, `Detail.ts`); only handling, camera and quality are centralised in `config.ts`.
 - Some early commits do not build on their own (the history is layered by subsystem, not reconstructed per feature); only later commits build.
 - Source of truth for "what is on the map" is split between `roadData.ts` and generators; there is no editor.
 
 ## Testing results (what was actually run)
 
-- **Type-check and production build**: pass (`npm run typecheck`, `npm run build`). Bundle ~716 kB (202 kB gzip).
+- **Type-check and production build**: pass (`npm run typecheck`, `npm run build`). Bundle ~748 kB (212 kB gzip).
+- **Weapons (scripted, in the in-app browser with the render loop paused and frames stepped by `game.frame`)**: aimed pistol shot knocks a pedestrian down, it lies ~7 s, gets up and flees for 10 s; 12 of 14 nearby pedestrians panicked from one shotgun blast; ten SMG hits wreck a moving car, which burns 2.6 s, explodes, flips (once landed on its roof), stays charred and burning; hip fire raises the gun and fires within ~5 frames; magazine empties into an automatic reload; getting back in the car hides the weapon HUD. Screenshots inspected at golden hour and night (muzzle light, fire, smoke column, explosion). No console errors. `htest()` numbers unchanged after the change (same as below).
+- **Weapons performance**: about 441 draw calls / 2.34 M triangles driving, 456 / 2.31 M on foot armed, 453 / 2.21 M with a burning wreck (scene pass, same preview browser). Effects add ~3 draw calls.
+- **Weapons not tested**: real mouse and gamepad aiming feel, sound by ear, many simultaneous wrecks, long sessions.
 - **Scripted handling (`htest()`)**: 0–60 mph in about 4.2 s, 0–100 mph in about 7.5 s, ~164 mph after 20 s, 30 m/s to stop in about 2.7 s; a quick lane change at ~134 mph and a 67 mph slalom stay under 0.15 rear slip; handbrake drifts and donuts reach 0.8–1.1 slip and recover within a couple of seconds.
 - **Graph check**: all 147 road nodes are in one connected component (247 edges, ~42 km); GPS routing works between Ocean Drive and Downtown (about 1.2 mi via the Venetian Causeway).
 - **Interaction checks (scripted)**: exited the car, sprinted along Ocean Drive, entered a parked sedan and drove off; opened the map, hovered, zoomed, set a waypoint and saw the route on the minimap.
@@ -50,14 +55,14 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel, weapons, reactions to 
 
 ## Recommended next steps
 
-1. Play it by hand for ten minutes and write down what feels wrong; retune from that.
-2. Decide the weapons scope (suggested: a couple of fun guns with hit effects, ragdolling pedestrians and traffic reactions, without a combat system).
-3. Quick wins: double-sided billboards, traffic/pedestrian reaction to the walker, automatic day/night.
+1. Play it by hand for ten minutes (driving and shooting) and write down what feels wrong; retune from that.
+2. Weapon follow-ups if wanted: drive-by shooting, destroyable parked cars, a wanted level with police.
+3. Quick wins: double-sided billboards, pedestrians reacting to the walker, automatic day/night; split `Game.ts`.
 4. Consider optional static hosting so the demo can be shared by link.
 
 ## Unresolved questions
 
-- Weapon scope and tone: arcade fun, or something closer to GTA combat?
+- Is the arcade weapon scope right (knock-downs instead of deaths, no health, no police), or should it move closer to GTA combat?
 - Should in-world "Leonida" place names stay, or move to a Heatwave-specific fiction?
 - Is `GPL-3.0-only` (set in `package.json`) intended, or `GPL-3.0-or-later`?
 - Target hardware for performance work.

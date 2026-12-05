@@ -74,8 +74,12 @@ Implemented today **[Implemented]**:
 
 - Free-roam driving in a supercar from spawn on Ocean Drive; no objectives required.
 - Get out of the car (F) and walk, sprint (Shift) and jump (Space); get into your car or **any parked car** (the car you leave stays where you left it).
-- Civilian traffic obeys signals and slows for obstacles; shoving it makes cars crash and spin.
+- Civilian traffic obeys signals and slows for obstacles (including the player on foot); shoving it makes cars crash and spin.
 - Pedestrians walk sidewalks and dive out of the way of a fast car; a very fast hit knocks them down for a few seconds.
+- **Weapons (on foot)**: unarmed, pistol, micro SMG, pump shotgun (1–4 or wheel). Hold right mouse to aim over the shoulder, left mouse to shoot (hip fire works too), R to reload; reserve ammo is infinite. Arcade hitscan with spread that grows with sustained fire.
+  - Pedestrians hit are knocked over backwards, lie down for a few seconds, then get up and run. Gunfire makes everyone within ~45 m flee and drivers floor it through red lights.
+  - Cars take damage, smoke when badly hit, catch fire when wrecked, then explode after a couple of seconds: they flip into the air, land charred (sometimes on the roof) and keep burning. The blast knocks down pedestrians, shoves and damages nearby cars (chain reactions) and pushes the player's car.
+  - No health, wanted level or police yet: the player cannot be hurt.
 - Four times of day, switchable on demand (T or pause menu); no automatic day/night cycle yet.
 - Full-screen map (M/Tab) with pan, zoom, hover info and street names; click to set a waypoint and get a GPS route over the real roads, shown on the minimap with distance remaining.
 - Reset to the nearest road (R); drowning is handled by auto-reset.
@@ -96,7 +100,7 @@ These are statements the owner has actually made (distinct from agent assumption
 - The world must not feel empty: **"better small than empty"**.
 - The map should behave like a real GTA map: detailed, responsive and functional.
 - You should be able to leave the car.
-- Weapons are wanted (**[Approved]**, not yet built).
+- Weapons are wanted (**[Implemented]**: arcade scope, see section 6).
 - Enthusiasm for the agent testing the game by itself in the browser and for results that look far beyond a typical AI-generated browser game.
 - The project should be a maintained repository with persistent context for future AI sessions.
 
@@ -112,7 +116,7 @@ See [DECISIONS.md](DECISIONS.md). Highlights: procedural assets only; custom arc
 
 ## 11. Approved but not built
 
-- **Weapons ("add guns")**: requested by the owner. Not started. Scope is open; it should fit the tech-demo direction (fun and spectacular over deep combat systems).
+- Nothing at the moment. Weapons were built with an arcade scope (section 6); police, wanted levels and player health remain ideas.
 
 ## 12. Ideas (not commitments)
 

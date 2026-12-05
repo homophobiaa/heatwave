@@ -52,7 +52,7 @@ Significant technical and creative decisions, with reasons, so they are not undo
 
 **Pedestrians and traffic are deliberately simple.** The brief made pedestrians low priority; they follow sidewalks or lanes and react only to a fast car.
 
-**Weapons are approved but unbuilt** (Owner: "add guns"). The request arrived while repository work was starting and was paused, not rejected.
+**Weapons are arcade, not a combat system** (Owner: "add guns"; scope chosen by the agent, open to revision). Hitscan rays from the camera through the crosshair, infinite reserve ammo with magazines, three guns (pistol, SMG, shotgun), on foot only. Pedestrians are knocked down and get up again rather than dying, so the city does not fill with bodies and the tone stays light. Cars burn, then explode and flip, with chain reactions, because that is the spectacular part. No player health, wanted level or police yet. All combat effects share two pooled particle systems, one line mesh and one point light that stays in the scene (adding/removing lights would recompile shaders).
 
 ## Project and process
 

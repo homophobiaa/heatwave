@@ -4,6 +4,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Weapons
+- On foot: unarmed, pistol, micro SMG and pump shotgun (1–4 or the mouse wheel; LB/RB on a gamepad). Right mouse aims over the shoulder with a tighter FOV; left mouse fires (hip fire raises the gun first); R reloads; infinite reserve ammo.
+- Hitscan through the crosshair with spread bloom, recoil, camera shake, muzzle flash light, tracers and surface-specific impacts (sparks, dust, water splashes). Synthesized gunshots with a street echo, reload clicks and metal pings.
+- Pedestrians hit are knocked over and get back up after a few seconds; gunfire makes nearby people run and drivers speed off through red lights.
+- Traffic cars take damage, smoke, catch fire and explode: they flip, land charred and keep burning, and the blast knocks people down and sets off nearby cars.
+- Traffic now stops for the player on foot. Procedural gun models in the character's hand with an aim pose; a crosshair and weapon/ammo HUD.
+
 ### Repository and tooling
 - Named the project Heatwave and published it on GitHub (GPL-3.0), with a layered commit history built on the initial commit.
 - Added CI (Node 20: `npm ci`, typecheck, production build), `AGENTS.md` and `CLAUDE.md` for AI coding agents, a README with real screenshots, and the `docs/` set (design, architecture, decisions, roadmap, status, asset credits).

@@ -56,10 +56,14 @@ npm run dev        # http://localhost:5173
 | R | Reset onto the nearest road |
 | F | Get out of / into a car (any parked car works) |
 | Shift | Sprint on foot |
+| 1–4 / mouse wheel | On foot: unarmed, pistol, micro SMG, pump shotgun |
+| Right mouse | Aim (over-the-shoulder) |
+| Left mouse | Shoot (also from the hip) |
+| R (armed, on foot) | Reload |
 | M / Tab | Full-screen map: drag to pan, scroll to zoom, click to set a GPS waypoint, right-click to clear |
 | Esc | Pause menu (graphics, time of day, volume, units) |
 
-Gamepad: RT/LT throttle and brake, left stick steer, A/RB handbrake, right stick look, Y get in/out, Back opens the map.
+Gamepad: RT/LT throttle and brake, left stick steer, A/RB handbrake, right stick look, Y get in/out, Back opens the map. On foot: LT aim, RT shoot, LB/RB switch weapon.
 
 ## What's in it
 
@@ -69,10 +73,11 @@ Gamepad: RT/LT throttle and brake, left stick steer, A/RB handbrake, right stick
 - **Four times of day** with real-time shadows, bloom, animated ocean, and lit windows and neon at night.
 - **A living street**: lane-following traffic that obeys signals, about 950 pedestrians who dodge your car, beach crowds, seagulls and about 570 parked cars you can get into.
 - **On-foot play**: step out of any car, walk, sprint, jump, and take a different car.
+- **Arcade guns**: a pistol, a micro SMG and a pump shotgun with muzzle flashes, tracers and impacts. Shot pedestrians are knocked down and the crowd scatters; shot cars smoke, catch fire and explode, flipping into the air and setting off their neighbours.
 - **A GTA-style map**: building footprints, street names, hover info and GPS routing over the real road graph, mirrored on the minimap.
 - **Synthesized audio**: V8 engine, tyres, wind, ocean and city ambience, all generated with Web Audio.
 
-Not implemented yet: weapons, police, missions. See the [roadmap](docs/ROADMAP.md).
+Not implemented yet: police, missions. See the [roadmap](docs/ROADMAP.md).
 
 ## Documentation
 

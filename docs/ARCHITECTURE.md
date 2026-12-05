@@ -1,6 +1,6 @@
 # Heatwave — Architecture
 
-How the code is organised today (about 7,100 lines of strict TypeScript across 35 files, plus HTML/CSS). Read this instead of opening every file.
+How the code is organised today (about 8,200 lines of strict TypeScript across 38 files, plus HTML/CSS). Read this instead of opening every file.
 
 ## Overview
 
@@ -18,7 +18,11 @@ src/core/Game.ts           main loop, modes (drive/on foot/map), HUD, menus, ent
 src/input/Input.ts         keyboard, mouse look, gamepad; edge-triggered presses
 src/camera/ChaseCamera.ts  chase camera + on-foot camera
 src/vehicles/              VehiclePhysics, CarModel (procedural cars), Effects (smoke, skids)
-src/player/OnFoot.ts       character visual + controller
+src/player/OnFoot.ts       character visual (walk cycle, aim pose, held gun) + controller
+src/weapons/
+  Weapons.ts               weapon state, firing, hitscan against peds/traffic/colliders/ground
+  WeaponFX.ts              pooled particles (additive + alpha), tracers, shared flash light
+  GunModel.ts              procedural pistol, SMG and shotgun meshes with muzzle offsets
 src/physics/Colliders.ts   static 2.5D collision grid (OBB + circle) and raycast
 src/world/
   geo.ts                   coastline, terrain height, sand/urban factors, districts
@@ -30,7 +34,7 @@ src/world/
   Detail.ts                planters, shade trees, shore palms, beachwalk, cranes
   Life.ts                  pedestrians, beach-goers, seagulls
   roads/                   roadTypes, roadData (hand-authored graph), RoadNetwork, RoadMesh
-src/traffic/Traffic.ts     instanced lane-following traffic
+src/traffic/Traffic.ts     instanced lane-following traffic; damage, fire, explosions, panic
 src/rendering/             Environment (lighting, time of day, post), Sky, FacadeMaterial, Atlases, shaderChunks
 src/audio/AudioSystem.ts   Web Audio synthesis
 src/ui/                    Minimap, WorldMap (base map, Router, BigMap)
@@ -43,7 +47,7 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 
 `World.build()` order: `RoadNetwork` → road/sidewalk/bridge meshes → terrain and water → boundary colliders → `Props` + `BuildingSystem.generate()` (buildings reserve space first) → props build → `Detail` → `Life` → palms and bushes → parked cars. Then `Game` creates the car, camera, traffic, base map, router and big map, sets quality and time of day, and compiles shaders.
 
-`Game.frame(dt)` per frame: input → mode toggles (map, vehicle, camera, lights, time) → fixed-step physics (120 Hz, up to 12 steps, with `savePrev()`/`interp(alpha)` for render smoothing) → on-foot update → traffic and signals → pedestrians (centred on the player or car) → impact effects → visual sync → effects → camera → distance culling → environment (sun shadow follows focus) → HUD → audio → render. `frame()` is public so scripted tests can step the game deterministically.
+`Game.frame(dt)` per frame: input → mode toggles (map, vehicle, camera, lights, time) → fixed-step physics (120 Hz, up to 12 steps, with `savePrev()`/`interp(alpha)` for render smoothing) → on-foot weapons and movement → traffic and signals → explosions, fire and combat effects → pedestrians (centred on the player or car) → impact effects → visual sync → effects → camera → distance culling → environment (sun shadow follows focus) → HUD → audio → render. `frame()` is public so scripted tests can step the game deterministically.
 
 ## Rendering
 
@@ -70,11 +74,17 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - Buildings are placed along road edges per zone rules (`BuildingSystem.zoneFor`), rejected if they overlap land limits, roads or earlier lots, and register colliders. Spots for palms, seating, parked cars and rooftop units are collected and consumed by later systems.
 - The map is a closed, connected graph (147 nodes, 247 edges in the last check).
 
+## Weapons
+
+- `Weapons.update` runs only on foot. A shot casts rays from the camera through the crosshair (starting level with the player so nothing behind them is hit), with a spread cone that grows with sustained fire. Each ray takes the nearest of: static colliders (`StaticColliders.raycast`; parked cars ring as metal), the player's own and abandoned cars, the ground and water (a stepped march with bisection over `RoadNetwork.surfaceAt`), traffic (`Traffic.hitTest`, a box in each car's frame), and pedestrians (`Life.hitTest`, cylinders; lying bodies as spheres). Tracers and flashes start at the gun's muzzle, which follows the character's arm.
+- Reactions live with their owners: `Life.knock/panic/blast` (knock-down with a slide and fall, then get up and run), `Traffic.damage/panic` and a private explode step that flips the car, chars its instance colour, shoves and damages neighbours and queues an explosion that `Game` turns into effects, sound, shake and a pedestrian blast.
+- Tunables: `WEAPON_CONFIG` and `COMBAT_CONFIG` in `config.ts`.
+
 ## Input, camera, audio, UI
 
-- `Input` tracks held keys and edge presses, clears on blur, blocks browser scrolling, reads the gamepad, and exposes mouse deltas (pointer lock on click).
-- `ChaseCamera`: critically-damped yaw spring blending heading and velocity, distance and height by speed, raycast collision, shake and FOV; plus `updateFoot` for the on-foot orbit camera.
-- `AudioSystem`: synthesized V8 (oscillator harmonics through distortion and filters), tyre squeal, wind, ocean, city noise, horn and impacts. Engine fades out while you are on foot.
+- `Input` tracks held keys and edge presses (mouse buttons as `Mouse0`/`Mouse2`), clears on blur, blocks browser scrolling, counts wheel notches, reads the gamepad, and exposes mouse deltas (pointer lock on click).
+- `ChaseCamera`: critically-damped yaw spring blending heading and velocity, distance and height by speed, raycast collision, shake and FOV; plus `updateFoot` for the on-foot orbit camera, which pulls in over the right shoulder and narrows the FOV while aiming and takes recoil and explosion shake.
+- `AudioSystem`: synthesized V8 (oscillator harmonics through distortion and filters), tyre squeal, wind, ocean, city noise, horn, impacts, gunshots (crack, thump and a slapback echo), reload clicks, metal pings and explosions. Engine fades out while you are on foot.
 - UI: `Minimap` and `BigMap` both draw a base map rendered once at startup (`createBaseMap`, 4096² canvas: land/water, building footprints from colliders, roads). `Router` runs Dijkstra on the road graph; the route and waypoint appear on both maps. The HUD is plain DOM/CSS.
 
 ## Assets
@@ -89,8 +99,8 @@ Nothing external. Geometry, textures (canvas-generated sign atlases and frond te
 
 - No unit or integration tests beyond `htest()`; CI runs typecheck and build only.
 - One handling model for all cars; collision box uses the supercar's dimensions.
-- Traffic and pedestrians do not react to the player on foot.
-- Single JS bundle (about 716 kB, 202 kB gzipped); world generation and the map base render at startup block the main thread for a few seconds (not profiled precisely).
+- Pedestrians do not react to the walker except through gunfire; parked cars cannot be destroyed.
+- Single JS bundle (about 748 kB, 212 kB gzipped); world generation and the map base render at startup block the main thread for a few seconds (not profiled precisely).
 - Collision is 2.5D (boxes and circles with height ranges); no true 3D mesh collision.
 - Billboard and highway-sign faces are single-sided and look blank from behind.
 - Performance has only been measured in a throttled preview browser, not across hardware.
