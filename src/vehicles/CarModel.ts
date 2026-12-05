@@ -176,11 +176,21 @@ export function buildCarGeometry(S: CarShape, detail = 1): CarGeometry {
     trim.setColor(0x8a8e93);
     for (const sx of [-0.35, 0.35]) trim.geometry(ex, new THREE.Matrix4().makeTranslation(sx, S.sill + 0.14, -hl + 0.02));
   }
-  // wheel arch liners (dark half-cylinders inside body)
+  // wheel arch liners: a short dark upper half-shell over each wheel (not one tube across the car)
   trim.setColor(0x050506);
-  for (const za of [S.frontAxle, S.rearAxle]) {
-    const g = new THREE.CylinderGeometry(S.wheelR + 0.06, S.wheelR + 0.06, S.width * 0.98, 18, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2);
-    trim.geometry(g, new THREE.Matrix4().makeTranslation(0, S.wheelR, za));
+  {
+    const lw = 0.42;
+    const g = new THREE.CylinderGeometry(S.wheelR + 0.07, S.wheelR + 0.07, lw, 18, 1, true, 0, Math.PI).rotateZ(Math.PI / 2);
+    // render the inside of the shell too: flip a copy
+    const inner = g.clone();
+    const ix = inner.index!.array as Uint16Array | Uint32Array;
+    for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = t; }
+    const n = inner.getAttribute('normal');
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+    for (const za of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) {
+      const m = new THREE.Matrix4().makeTranslation(sx * (S.track / 2 - 0.02), S.wheelR, za);
+      trim.geometry(g, m); trim.geometry(inner, m);
+    }
   }
   // rear spoiler for the supercar
   if (S.fastback > 1.0) {
@@ -208,38 +218,7 @@ export function buildCarGeometry(S: CarShape, detail = 1): CarGeometry {
 
   // wheel geometry (tyre + rim), axis along X
   const wheel = new GeoBuilder();
-  const R = S.wheelR, tw = 0.27;
-  if (detail < 1) {
-    wheel.setColor(0x151517);
-    wheel.geometry(new THREE.CylinderGeometry(R, R, tw, 12, 1, false).rotateZ(Math.PI / 2), new THREE.Matrix4());
-    wheel.setColor(0xaeb3b9);
-    wheel.geometry(new THREE.CylinderGeometry(R * 0.68, R * 0.68, tw + 0.02, 10, 1, false).rotateZ(Math.PI / 2), new THREE.Matrix4());
-    return { body: body.build(), glass: glass.build(), trim: trim.build(), lights: lights.build(), wheel: wheel.build(), shape: S };
-  }
-  const tyre = new THREE.CylinderGeometry(R, R, tw, 24, 1, false).rotateZ(Math.PI / 2);
-  wheel.setColor(0x151517);
-  wheel.geometry(tyre, new THREE.Matrix4());
-  const sidewall = new THREE.TorusGeometry(R * 0.86, R * 0.14, 6, 24).rotateY(Math.PI / 2);
-  for (const sx of [-1, 1]) wheel.geometry(sidewall, new THREE.Matrix4().makeTranslation(sx * tw * 0.42, 0, 0));
-  wheel.setColor(0xb7bcc2);
-  const rimR = R * 0.72;
-  const disc = new THREE.CylinderGeometry(rimR * 0.3, rimR * 0.3, tw * 0.9, 12).rotateZ(Math.PI / 2);
-  wheel.geometry(disc, new THREE.Matrix4());
-  const spokes = 5;
-  for (const sx of [-1, 1]) {
-    for (let i = 0; i < spokes; i++) {
-      const a = (i / spokes) * Math.PI * 2;
-      const sp = new THREE.BoxGeometry(0.05, rimR * 0.95, 0.09);
-      const m = new THREE.Matrix4().makeRotationX(a).multiply(new THREE.Matrix4().makeTranslation(0, rimR * 0.5, 0));
-      m.premultiply(new THREE.Matrix4().makeTranslation(sx * tw * 0.36, 0, 0));
-      wheel.geometry(sp, m);
-    }
-    const ringG = new THREE.TorusGeometry(rimR, 0.03, 4, 24).rotateY(Math.PI / 2);
-    wheel.geometry(ringG, new THREE.Matrix4().makeTranslation(sx * tw * 0.4, 0, 0));
-  }
-  wheel.setColor(0x222226);
-  const barrel = new THREE.CylinderGeometry(rimR * 0.96, rimR * 0.96, tw * 0.7, 18, 1, true).rotateZ(Math.PI / 2);
-  wheel.geometry(barrel, new THREE.Matrix4());
+  buildWheel(wheel, S.wheelR, detail >= 1);
 
   return { body: body.build(), glass: glass.build(), trim: trim.build(), lights: lights.build(), wheel: wheel.build(), shape: S };
 }
@@ -348,5 +327,67 @@ export class CarVisual {
     tail.position.set(0, S.tail, -S.length / 2 - 0.5);
     this.body.add(tail);
     (this as any).tailLight = tail;
+  }
+}
+
+/**
+ * Tyre with a rounded shoulder profile and sidewall, a dished multi-spoke rim and a hub.
+ * Axis along X, centred at the origin. The spokes make rotation readable at any detail.
+ */
+function buildWheel(b: GeoBuilder, R: number, hi: boolean) {
+  const tw = 0.27, rimR = R * 0.68;
+  const seg = hi ? 32 : 12;
+  // tyre: lathe of the cross-section (radius, axial position), revolved around the axle
+  const h = tw / 2;
+  const prof = [
+    [rimR * 1.02, -h + 0.02], [R * 0.86, -h], [R * 0.95, -h + 0.012], [R * 0.995, -h + 0.04], [R, -h + 0.075],
+    [R, h - 0.075], [R * 0.995, h - 0.04], [R * 0.95, h - 0.012], [R * 0.86, h], [rimR * 1.02, h - 0.02],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const tyre = new THREE.LatheGeometry(prof, seg).rotateZ(Math.PI / 2);
+  b.setColor(0x121214);
+  b.geometry(tyre, new THREE.Matrix4());
+  // tread blocks: thin raised ribs across the contact patch
+  b.setColor(0x0b0b0c);
+  const ribs = hi ? 28 : 0;
+  const rib = new THREE.BoxGeometry(tw - 0.1, 0.012, hi ? 0.035 : 0.05);
+  for (let i = 0; i < ribs; i++) {
+    const a = (i / ribs) * Math.PI * 2;
+    b.geometry(rib, new THREE.Matrix4().makeRotationX(a).multiply(new THREE.Matrix4().makeTranslation(0, R + 0.002, 0)));
+  }
+  // rim barrel (dark, recessed) and outer lip on both faces
+  b.setColor(0x2a2b2f);
+  b.geometry(new THREE.CylinderGeometry(rimR, rimR, tw * 0.8, seg, 1, true).rotateZ(Math.PI / 2), new THREE.Matrix4());
+  b.setColor(0xc4c9cf);
+  for (const sx of [-1, 1]) {
+    const face = sx * tw * 0.36;
+    b.geometry(new THREE.TorusGeometry(rimR, 0.022, hi ? 4 : 3, seg).rotateY(Math.PI / 2), new THREE.Matrix4().makeTranslation(face, 0, 0));
+    // dished face: a shallow cone from the lip to the hub
+    const dish = new THREE.CylinderGeometry(rimR * 0.3, rimR * 0.98, 0.04, seg, 1, true).rotateZ(-sx * Math.PI / 2);
+    b.setColor(0x55585e);
+    b.geometry(dish, new THREE.Matrix4().makeTranslation(face - sx * 0.03, 0, 0));
+    // spokes: twin bars, bright, from hub to lip
+    b.setColor(0xd2d6db);
+    const spokes = hi ? 6 : 5;
+    for (let i = 0; i < spokes; i++) {
+      const a = (i / spokes) * Math.PI * 2;
+      for (const off of hi ? [-0.035, 0.035] : [0]) {
+        const sp = new THREE.BoxGeometry(0.035, rimR * 0.78, hi ? 0.03 : 0.06);
+        const m = new THREE.Matrix4().makeTranslation(face, 0, 0)
+          .multiply(new THREE.Matrix4().makeRotationX(a))
+          .multiply(new THREE.Matrix4().makeTranslation(0, rimR * 0.55, off));
+        b.geometry(sp, m);
+      }
+    }
+    // hub cap and lug nuts
+    b.setColor(0x8d9298);
+    b.geometry(new THREE.CylinderGeometry(rimR * 0.22, rimR * 0.26, 0.05, hi ? 12 : 6).rotateZ(Math.PI / 2), new THREE.Matrix4().makeTranslation(face, 0, 0));
+    if (hi) {
+      b.setColor(0x3a3c40);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        b.geometry(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6).rotateZ(Math.PI / 2),
+          new THREE.Matrix4().makeTranslation(face + sx * 0.02, Math.cos(a) * rimR * 0.15, Math.sin(a) * rimR * 0.15));
+      }
+    }
   }
 }
