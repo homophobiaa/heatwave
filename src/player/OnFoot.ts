@@ -4,11 +4,9 @@ import type { RoadNetwork, SurfaceInfo } from '../world/roads/RoadNetwork';
 import type { StaticColliders, Contact } from '../physics/Colliders';
 import { terrainHeight, WATER_LEVEL } from '../world/geo';
 import { buildGun, MUZZLE } from '../weapons/GunModel';
-import type { WeaponId } from '../config';
+import { FOOT_CONFIG, type WeaponId } from '../config';
 
 export interface Obb { x: number; z: number; hx: number; hz: number; ang: number; y0: number; y1: number; ref?: unknown }
-
-const G = 9.81;
 
 /** Simple articulated character built from boxes, with a procedural walk/run cycle */
 export class CharacterVisual {
@@ -89,7 +87,8 @@ export class CharacterVisual {
     return out.copy(MUZZLE[this.weapon!]).applyMatrix4(g.matrixWorld);
   }
 
-  animate(dt: number, speed: number, airborne: boolean) {
+  /** jump state for the animation: vertical speed while airborne, and a 0..1 landing squash */
+  animate(dt: number, speed: number, airborne: boolean, vy = 0, land = 0) {
     const run = clamp(speed / 6.5, 0, 1);
     const amp = speed < 0.15 ? 0 : 0.45 + run * 0.45;
     this.cycle += dt * (speed < 0.15 ? 0 : 3.2 + speed * 1.15);
@@ -98,9 +97,21 @@ export class CharacterVisual {
     const set = (g: THREE.Group, v: number) => { g.rotation.x += (v - g.rotation.x) * k; };
     // arms: smoothed walk swing, then blended into the aim pose
     const w = this.walk;
-    const armT = airborne ? [-2.4, -2.4] : [-s * amp * 0.9, s * amp * 0.9];
-    if (airborne) { set(this.legL, -0.5); set(this.legR, 0.3); }
-    else { set(this.legL, s * amp); set(this.legR, -s * amp); }
+    // airborne: push-off pose on the way up (lead leg tucked, trailing leg back, arms driving
+    // forward), legs reaching down and arms out for balance on the way down
+    const up = clamp(vy / FOOT_CONFIG.jumpSpeed, 0, 1), down = clamp(-vy / 6, 0, 1);
+    const armT = airborne
+      ? [-0.9 * up - 0.35 * down - 0.2, -0.5 * up - 0.35 * down - 0.2]
+      : [-s * amp * 0.9, s * amp * 0.9];
+    const ka = airborne ? 1 - Math.exp(-dt * 18) : k;
+    if (airborne) {
+      this.legL.rotation.x += (-0.75 * up - 0.25 * down - 0.1 - this.legL.rotation.x) * ka;
+      this.legR.rotation.x += (0.45 * up + 0.05 * down - this.legR.rotation.x) * ka;
+    } else { set(this.legL, s * amp * (1 - land)); set(this.legR, -s * amp * (1 - land)); }
+    // arms spread a little sideways in the air
+    const spread = airborne ? 0.25 + 0.2 * down : 0;
+    this.armL.rotation.z += (spread - this.armL.rotation.z) * ka;
+    this.armR.rotation.z += (-spread - this.armR.rotation.z) * ka;
     w.l += (armT[0] - w.l) * k; w.r += (armT[1] - w.r) * k;
     this.kick *= Math.exp(-dt * 14);
     const a = this.weapon ? this.aim : 0;
@@ -113,8 +124,9 @@ export class CharacterVisual {
     this.armL.rotation.x = w.l * (1 - a * two) + (raise + 0.12) * a * two;
     this.armL.rotation.y = -0.62 * a * two;
     // bob and lean
-    this.hips.position.y = 0.95 + (speed > 0.15 && !airborne ? Math.abs(Math.cos(this.cycle)) * 0.05 * (0.5 + run) : 0);
-    this.hips.rotation.x += (run * 0.18 - this.hips.rotation.x) * k;
+    // landing squash dips the hips and leans forward
+    this.hips.position.y = 0.95 + (speed > 0.15 && !airborne ? Math.abs(Math.cos(this.cycle)) * 0.05 * (0.5 + run) : 0) - land * 0.16;
+    this.hips.rotation.x += (run * 0.18 + land * 0.25 + (airborne ? 0.1 : 0) - this.hips.rotation.x) * k;
     this.torso.rotation.y = Math.sin(this.cycle) * 0.08 * run * (1 - this.aim);
   }
 }
@@ -126,6 +138,18 @@ export class OnFoot {
   vx = 0; vz = 0; vy = 0;
   airborne = false;
   visual = new CharacterVisual();
+  /** seconds since leaving the ground without jumping (coyote time) */
+  private sinceGround = 0;
+  /** seconds a jump press stays queued (jump buffer) */
+  private jumpQueued = 0;
+  private prevJump = false;
+  private jumping = false;
+  /** 0..1 landing squash, decays after touchdown */
+  land = 0;
+  /** seconds of reduced control after a hard landing */
+  private recover = 0;
+  /** vertical speed at the last touchdown (for effects/camera) */
+  landedSpeed = 0;
   private contacts: Contact[] = [];
   private surf: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
 
@@ -138,6 +162,7 @@ export class OnFoot {
     this.y = this.net.surfaceAt(x, z, yHint + 0.5, this.surf).h;
     this.vx = this.vz = this.vy = 0;
     this.airborne = false;
+    this.jumping = false; this.jumpQueued = 0; this.land = 0; this.recover = 0; this.sinceGround = 0;
   }
 
   /** move: input relative to camera yaw */
@@ -149,9 +174,12 @@ export class OnFoot {
     let mx = fx * inp.fwd + rx * inp.right, mz = fz * inp.fwd + rz * inp.right;
     const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
-    const maxSpeed = inp.aim ? 2.2 : inp.sprint ? 6.8 : 2.4;
+    const F = FOOT_CONFIG;
+    this.recover = Math.max(0, this.recover - dt);
+    const maxSpeed = (inp.aim ? F.aimSpeed : inp.sprint ? F.runSpeed : F.walkSpeed) * (this.recover > 0 ? 0.45 : 1);
     const tvx = mx * maxSpeed, tvz = mz * maxSpeed;
-    const accel = this.airborne ? 2 : 12;
+    // in the air the jump can be steered a little but keeps its take-off momentum
+    const accel = this.airborne ? F.airControl : 12;
     this.vx += (tvx - this.vx) * Math.min(1, dt * accel);
     this.vz += (tvz - this.vz) * Math.min(1, dt * accel);
     if (inp.aim) this.heading += wrapAngle(camYaw - this.heading) * damp(22, dt);
@@ -159,7 +187,19 @@ export class OnFoot {
       const target = Math.atan2(mx, mz);
       this.heading += wrapAngle(target - this.heading) * damp(12, dt);
     }
-    if (inp.jump && !this.airborne) { this.vy = 4.6; this.airborne = true; }
+    // jump: edge-triggered, buffered just before landing and allowed just after stepping off a ledge
+    if (inp.jump && !this.prevJump) this.jumpQueued = F.jumpBuffer;
+    this.prevJump = inp.jump;
+    this.jumpQueued = Math.max(0, this.jumpQueued - dt);
+    const canJump = !this.jumping && (!this.airborne || this.sinceGround < F.coyoteTime) && this.recover < 0.15 && !inp.aim;
+    if (this.jumpQueued > 0 && canJump) {
+      this.jumpQueued = 0;
+      this.vy = F.jumpSpeed;
+      // a running jump carries a little extra forward push
+      const sp = Math.hypot(this.vx, this.vz);
+      if (sp > 0.5) { const k = 1 + F.runJumpBoost * clamp(sp / F.runSpeed, 0, 1); this.vx *= k; this.vz *= k; }
+      this.airborne = true; this.jumping = true; this.land = 0;
+    }
 
     // horizontal move, blocked by deep water
     const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
@@ -173,9 +213,16 @@ export class OnFoot {
       const vn = this.vx * c.nx + this.vz * c.nz;
       if (vn < 0) { this.vx -= vn * c.nx; this.vz -= vn * c.nz; }
     }
-    // dynamic obstacles (cars)
+    // dynamic obstacles (cars); standing on a roof is handled as ground below
+    let roof = -Infinity;
     for (const o of obstacles) {
-      if (this.y + 1.6 < o.y0 || this.y > o.y1) continue;
+      if (this.y + 1.6 < o.y0) continue;
+      if (this.y > o.y1 - 0.25) {
+        const c = Math.cos(o.ang), s = Math.sin(o.ang);
+        const dx = this.x - o.x, dz = this.z - o.z;
+        if (Math.abs(dx * c - dz * s) < o.hx && Math.abs(dx * s + dz * c) < o.hz) roof = Math.max(roof, o.y1);
+        continue;
+      }
       const c = Math.cos(o.ang), s = Math.sin(o.ang);
       const dx = this.x - o.x, dz = this.z - o.z;
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -190,19 +237,34 @@ export class OnFoot {
       }
     }
 
-    // vertical
-    const ground = this.net.surfaceAt(this.x, this.z, this.y + 0.1, this.surf).h;
-    this.vy -= G * dt;
+    // vertical: snappy arcade gravity, heavier on the way down so jumps do not float
+    const ground = Math.max(this.net.surfaceAt(this.x, this.z, this.y + 0.1, this.surf).h, roof);
+    const g = F.gravity * (this.vy < 0 || !this.jumping ? F.fallGravity : 1);
+    this.vy = Math.max(this.vy - g * dt, -F.maxFall);
     let ny = this.y + this.vy * dt;
     if (ny <= ground) {
+      // touchdown (or walking up a kerb/slope: climb steps smoothly)
       ny = ground > this.y + 0.45 ? Math.min(ground, this.y + dt * 4) : ground;
-      this.vy = 0; this.airborne = false;
-    } else if (ny > ground + 0.08) this.airborne = true;
-    else if (!this.airborne) { ny = ground; this.vy = 0; }
+      if (this.airborne) {
+        const impact = -this.vy;
+        this.landedSpeed = impact;
+        this.land = clamp(impact / 9, 0.25, 1);
+        if (impact > F.hardLanding) this.recover = clamp((impact - F.hardLanding) * 0.06, 0.1, 0.5);
+      }
+      this.vy = 0; this.airborne = false; this.jumping = false; this.sinceGround = 0;
+    } else if (!this.airborne && ny - ground < F.stepDown) {
+      // walking down a kerb or slope: stay on the ground instead of flickering airborne
+      ny = ground; this.vy = 0; this.sinceGround = 0;
+    } else {
+      if (!this.airborne) this.sinceGround = 0;
+      this.airborne = true;
+      this.sinceGround += dt;
+    }
     this.y = Math.max(ny, WATER_LEVEL - 1.2);
+    this.land = Math.max(0, this.land - dt * 3.2);
 
     this.visual.root.position.set(this.x, this.y, this.z);
     this.visual.root.rotation.y = this.heading;
-    this.visual.animate(dt, Math.hypot(this.vx, this.vz), this.airborne);
+    this.visual.animate(dt, Math.hypot(this.vx, this.vz), this.airborne, this.vy, this.land);
   }
 }

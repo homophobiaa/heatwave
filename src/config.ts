@@ -124,6 +124,23 @@ export const TYRE_SMOKE = {
   dust: 0xb59f80, // colour of dust kicked up off-road
 };
 
+/** On-foot movement and jumping. */
+export const FOOT_CONFIG = {
+  walkSpeed: 2.4, // m/s
+  runSpeed: 6.8,
+  aimSpeed: 2.2,
+  jumpSpeed: 6.6, // m/s take-off; with the gravity below a ~0.9 m hop lasting ~0.5 s
+  gravity: 24, // m/s^2 going up (real 9.8 feels floaty for a game character)
+  fallGravity: 1.35, // multiplier on the way down and when stepping off ledges
+  maxFall: 30,
+  airControl: 3.5, // how quickly the jump can be steered in the air (ground is 12)
+  runJumpBoost: 0.08, // extra forward push for a running jump
+  coyoteTime: 0.1, // s after stepping off an edge in which a jump still works
+  jumpBuffer: 0.15, // s a jump press is remembered before landing
+  stepDown: 0.4, // m drop the walker sticks to without going airborne (kerbs, slopes)
+  hardLanding: 9, // m/s impact above which landing costs a moment of control
+};
+
 export const CAMERA_CONFIG = {
   modes: [
     { name: 'Standard', distance: 6.4, height: 1.95, lookHeight: 1.05 },

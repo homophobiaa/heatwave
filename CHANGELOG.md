@@ -7,6 +7,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 ### Fixes pass
 - Night streets: lamp light now brightens the road surface it falls on instead of laying a flat, almost solid disc on it; headlights no longer burn a hot spot just ahead of the bumper. On High and Ultra the low beam has a projected beam pattern and casts shadows.
 - Bridges, ramps and junctions are smooth: no more wobbling or stepping at bridge entrances and exits.
+- On-foot jumping is snappier and more reliable: a quick ~0.9 m hop with heavier fall (about half a second in the air instead of a floaty second), one jump per press with a short input buffer and a grace moment after stepping off a ledge, steerable but committed air control, a landing dip and a brief stumble after big drops, no more flickering airborne pose on kerbs, and you can land and stand on car roofs. Tunables in `FOOT_CONFIG`.
 - Handling is more consistent: drift assists ease in and out instead of switching on and off, braking uses up tyre grip realistically (front-biased) so a brake in a corner no longer slowly spins the car, an unloaded axle no longer loses half its grip, and centring the wheel lets a slide gather itself up smoothly. Drifting with countersteer and throttle, burnouts and donuts behave as before.
 
 ### Wheels and drifting
