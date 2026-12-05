@@ -1,0 +1,378 @@
+import { CAR_CONFIG } from '../config';
+import { clamp, moveTowards, wrapAngle } from '../utils/math';
+import type { RoadNetwork, SurfaceInfo } from '../world/roads/RoadNetwork';
+import type { StaticColliders, Contact } from '../physics/Colliders';
+import { WATER_LEVEL } from '../world/geo';
+
+export interface DriveInput { throttle: number; brake: number; steer: number; handbrake: boolean }
+
+const G = 9.81;
+
+/**
+ * Arcade-simulation hybrid: bicycle-model tyre forces with weight transfer,
+ * combined slip on the driven axle, drift assists, and a simple suspension.
+ */
+export class VehiclePhysics {
+  C = CAR_CONFIG;
+  x = 0; y = 0; z = 0;
+  heading = 0; // forward = (sin h, cos h)
+  vx = 0; vz = 0; vy = 0;
+  yawRate = 0;
+  steer = 0; // actual wheel angle
+  steerInput = 0;
+  throttle = 0; brake = 0;
+  gear = 1; // 0 = reverse, 1.. = forward
+  rpm = 950;
+  shiftTimer = 0;
+  wheelSpin = 0; // rad/s of driven wheels (visual)
+  frontSpin = 0;
+  wheelRot = [0, 0, 0, 0];
+  vLong = 0; vLat = 0;
+  accelLong = 0; accelLat = 0;
+  pitch = 0; roll = 0; pitchVel = 0; rollVel = 0;
+  groundPitch = 0; groundRoll = 0;
+  airborne = false;
+  airTime = 0;
+  rearSlip = 0; frontSlip = 0; wheelspinAmt = 0;
+  surface: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
+  impact = 0; // last impact strength (consumed by effects)
+  impactTag = '';
+  inWater = 0;
+  reversing = false;
+  braking = false;
+  landed = 0;
+  private contacts: Contact[] = [];
+  private prevGround = 0;
+  private driftTimer = 0;
+  // render interpolation
+  px = 0; py = 0; pz = 0; ph = 0;
+  ix = 0; iy = 0; iz = 0; ih = 0;
+  savePrev() { this.px = this.x; this.py = this.y; this.pz = this.z; this.ph = this.heading; }
+  interp(a: number) {
+    this.ix = this.px + (this.x - this.px) * a;
+    this.iy = this.py + (this.y - this.py) * a;
+    this.iz = this.pz + (this.z - this.pz) * a;
+    this.ih = this.ph + wrapAngle(this.heading - this.ph) * a;
+  }
+  private sTmp: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
+
+  constructor(private net: RoadNetwork, private col: StaticColliders) {}
+
+  get speed() { return Math.hypot(this.vx, this.vz); }
+  get fwdX() { return Math.sin(this.heading); }
+  get fwdZ() { return Math.cos(this.heading); }
+
+  place(x: number, z: number, heading: number) {
+    this.x = x; this.z = z; this.heading = heading;
+    this.vx = this.vz = this.vy = 0; this.yawRate = 0;
+    const s = this.net.surfaceAt(x, z, 50);
+    this.y = s.h;
+    this.prevGround = s.h;
+    this.gear = 1; this.rpm = this.C.idleRpm;
+    this.inWater = 0;
+    this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
+    this.savePrev(); this.interp(1);
+  }
+
+  private groundAt(lx: number, lz: number, out: SurfaceInfo) {
+    const fx = this.fwdX, fz = this.fwdZ;
+    // local x = left (cos h, -sin h)
+    const wx = this.x + fx * lz + Math.cos(this.heading) * lx;
+    const wz = this.z + fz * lz - Math.sin(this.heading) * lx;
+    return this.net.surfaceAt(wx, wz, this.y + 0.3, out).h;
+  }
+
+  torqueAt(rpm: number) {
+    const C = this.C;
+    const t = clamp(rpm / C.redline, 0, 1.1);
+    // broad V8-ish curve peaking around 5500rpm
+    const curve = 0.55 + 0.75 * t - 0.42 * t * t * t * 1.15;
+    return C.maxTorque * clamp(curve, 0.35, 1.0);
+  }
+
+  step(dt: number, inp: DriveInput) {
+    const C = this.C;
+    const fx = this.fwdX, fz = this.fwdZ;
+    const rx = Math.cos(this.heading), rz = -Math.sin(this.heading); // local +x (left)
+    this.vLong = this.vx * fx + this.vz * fz;
+    this.vLat = this.vx * rx + this.vz * rz; // positive = sliding left
+    const speed = Math.hypot(this.vx, this.vz);
+    const absV = Math.abs(this.vLong);
+
+    // ---------- input shaping ----------
+    // Brake key: brake when moving forward; reverse when (nearly) stopped
+    let thr = inp.throttle, brk = inp.brake;
+    if (this.gear === 0) {
+      // in reverse: S accelerates backwards, W brakes
+      if (inp.throttle > 0.05) { thr = 0; brk = inp.throttle; if (this.vLong > -0.5) { this.gear = 1; } }
+      else { thr = inp.brake; brk = 0; }
+    } else if (inp.brake > 0.05 && this.vLong < 0.8 && inp.throttle < 0.05) {
+      this.gear = 0; thr = inp.brake; brk = 0;
+    }
+    this.throttle = moveTowards(this.throttle, thr, dt * (thr > this.throttle ? 4.5 : 8));
+    this.brake = moveTowards(this.brake, brk, dt * 9);
+    this.reversing = this.gear === 0 && this.vLong < -0.2;
+    this.braking = this.brake > 0.1;
+
+    // speed-sensitive steering
+    const maxSteer = C.maxSteerLow / (1 + absV * C.steerSpeedFalloff);
+    // allow countersteer up to the slip angle when sliding
+    const slipAngle = absV > 2 ? Math.atan2(this.vLat, absV) : 0;
+    let target = inp.steer * maxSteer;
+    if (this.vLong > 3) {
+      // counter-steer assist: when sliding, let steering reach past the slide angle
+      const assist = slipAngle * C.counterSteerAssist;
+      if (Math.sign(inp.steer) === Math.sign(assist) || inp.steer === 0) target += inp.steer === 0 ? assist * 0.5 : assist * Math.abs(inp.steer);
+    }
+    // slower wheel movement at speed so keyboard taps don't twitch the car on the highway
+    const speedK = 1 / (1 + absV * C.steerRateFalloff);
+    const rate = (Math.abs(target) > Math.abs(this.steer) && Math.sign(target) === Math.sign(this.steer || target) ? C.steerRate : C.steerReturnRate) * speedK;
+    this.steer = moveTowards(this.steer, clamp(target, -0.75, 0.75), rate * dt);
+
+    // ---------- surface ----------
+    let grip = 1, extraDrag = 0;
+    const st = this.surface.type;
+    if (st === 'grass') grip = C.offroadGrip;
+    else if (st === 'sand') { grip = C.sandGrip; extraDrag = C.sandDrag; }
+    else if (st === 'water') { grip = 0.3; extraDrag = 8; }
+
+    // ---------- loads with weight transfer ----------
+    const m = C.mass, a = C.cgToFront, b = C.cgToRear, Lw = a + b;
+    const wTrans = (C.cgHeight / Lw) * m * clamp(this.accelLong, -12, 12);
+    let Nf = (m * G * b) / Lw - wTrans;
+    let Nr = (m * G * a) / Lw + wTrans;
+    const down = C.downforce * absV * absV;
+    Nf += down * 0.45; Nr += down * 0.55;
+    Nf = Math.max(Nf, m * G * 0.15); Nr = Math.max(Nr, m * G * 0.15);
+    const onGround = !this.airborne;
+
+    // ---------- drivetrain ----------
+    const ratio = this.gear === 0 ? C.reverseGear : C.gears[this.gear - 1];
+    const wheelOmega = absV / C.wheelRadius;
+    let engineRpm = wheelOmega * ratio * C.finalDrive * 60 / (2 * Math.PI);
+    if (this.shiftTimer > 0) this.shiftTimer -= dt;
+    // automatic gearbox
+    if (this.gear > 0 && this.shiftTimer <= 0) {
+      if (engineRpm > C.shiftUpRpm && this.gear < C.gears.length && this.throttle > 0.1) { this.gear++; this.shiftTimer = C.shiftTime; }
+      else if (this.gear > 1) {
+        const lower = wheelOmega * C.gears[this.gear - 2] * C.finalDrive * 60 / (2 * Math.PI);
+        if (engineRpm < C.shiftDownRpm * (this.throttle > 0.5 ? 1.25 : 0.8) && lower < C.shiftUpRpm * 0.92) { this.gear--; this.shiftTimer = C.shiftTime * 0.7; }
+      }
+    }
+    const maxTraction = C.mu * grip * Nr;
+    let driveF = 0;
+    const cut = this.shiftTimer > 0 ? 0.15 : 1;
+    if (this.throttle > 0) {
+      const rpmForTorque = Math.max(engineRpm, 2400);
+      let torque = this.torqueAt(rpmForTorque) * this.throttle * cut;
+      if (engineRpm > C.revLimiter) torque = 0;
+      driveF = (torque * ratio * C.finalDrive * C.drivetrainEff) / C.wheelRadius;
+      if (this.gear === 0) driveF = -Math.min(driveF, 5200);
+    }
+    // light traction control: trims excess power at speed unless the driver is deliberately sliding
+    this.driftTimer = Math.max(0, this.driftTimer - dt);
+    if (inp.handbrake) this.driftTimer = 1.6;
+    const sliding = Math.abs(this.rearSlip) > 0.22;
+    if (absV > 7 && this.driftTimer <= 0 && !sliding && Math.abs(driveF) > maxTraction) {
+      driveF = Math.sign(driveF) * (maxTraction + (Math.abs(driveF) - maxTraction) * (1 - C.tractionControl));
+    }
+    // wheelspin: excess drive beyond traction
+    const spinExcess = Math.max(0, Math.abs(driveF) - maxTraction);
+    this.wheelspinAmt = onGround ? clamp(spinExcess / (maxTraction * 0.6 + 1), 0, 1) : 0;
+    driveF = clamp(driveF, -maxTraction, maxTraction);
+
+    // displayed rpm (with wheelspin flare & idle)
+    const spinRpm = this.wheelspinAmt * 2500 + (this.airborne ? this.throttle * 2000 : 0);
+    const targetRpm = clamp(Math.max(C.idleRpm + this.throttle * (absV < 3 ? 2600 : 0), engineRpm + spinRpm), C.idleRpm, C.revLimiter);
+    this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 12);
+
+    // brakes
+    let brakeF = 0;
+    if (this.brake > 0) brakeF = C.brakeForce * this.brake * grip;
+    const hb = inp.handbrake;
+
+    // ---------- tyre lateral forces ----------
+    const vEps = Math.max(absV, 2.5);
+    const sgn = this.vLong >= 0 ? 1 : -1;
+    // velocity at axles (lateral)
+    const vLatF = this.vLat + this.yawRate * a; // yaw rate positive = turning left (heading increases)
+    const vLatR = this.vLat - this.yawRate * b;
+    // note: local +x is left; positive yaw rotates fwd toward +x (left)
+    const slipF = Math.atan2(vLatF, vEps) - this.steer * sgn;
+    const slipR = Math.atan2(vLatR, vEps);
+    this.frontSlip = slipF;
+    this.rearSlip = slipR;
+    const tyre = (slip: number, peak: number) => {
+      const x = Math.abs(slip) / peak;
+      const f = x < 1 ? x * (1.5 - 0.5 * x * x) : 1 - C.slideFalloff * clamp((x - 1) / 4, 0, 1);
+      return -Math.sign(slip) * f;
+    };
+    let FyF = tyre(slipF, C.frontPeakSlip) * C.mu * grip * Nf;
+    let rearMu = C.mu * grip * Nr;
+    if (hb) rearMu *= C.handbrakeRearGrip;
+    // combined slip: longitudinal force eats lateral grip on driven axle
+    const longUse = clamp(Math.abs(driveF) / (maxTraction + 1), 0, 1);
+    rearMu *= 1 - C.powerOversteer * longUse * longUse * (absV > 4 ? 1 : 0) - this.wheelspinAmt * 0.25;
+    // drift sustain: once sliding, keep rear grip slightly lower so slides are holdable
+    // drift mode: entered with the handbrake (or a power slide at low speed), kept alive while sliding
+    if (this.throttle > 0.9 && absV < 20 && Math.abs(slipR) > 0.2) this.driftTimer = Math.max(this.driftTimer, 0.6);
+    if (this.driftTimer > 0 && Math.abs(slipR) > 0.25) this.driftTimer = Math.max(this.driftTimer, 0.5);
+    const driftMode = this.driftTimer > 0;
+    if (driftMode && Math.abs(slipR) > 0.2 && this.throttle > 0.3) rearMu *= 1 - C.driftSustain;
+    // stability assist: outside drift mode, rear tyres pull the car back in line before it snaps
+    const excess = Math.abs(slipR) - C.rearPeakSlip * 1.1;
+    if (!driftMode && !hb && excess > 0 && onGround) rearMu *= 1 + C.stabilityAssist * Math.min(excess * 4, 1);
+    // self-straightening past ~30 degrees so big slides stay catchable on a keyboard
+    if (!hb && Math.abs(slipR) > 0.5) rearMu *= 1 + Math.min(0.6, (Math.abs(slipR) - 0.5) * 1.1);
+    let FyR = tyre(slipR, C.rearPeakSlip) * rearMu;
+
+    // ---------- longitudinal ----------
+    let Fx = driveF;
+    // brake opposes motion
+    if (absV > 0.1) Fx -= Math.sign(this.vLong) * brakeF;
+    if (hb && absV > 0.1) Fx -= Math.sign(this.vLong) * C.handbrakeForce * 0.6;
+    // drag & rolling
+    Fx -= this.vLong * absV * C.drag + this.vLong * (C.rolling + extraDrag * 60);
+    // engine braking when off throttle
+    if (this.throttle < 0.05 && this.gear > 0) Fx -= this.vLong * 45;
+
+    if (!onGround) { FyF = 0; FyR = 0; Fx = -this.vLong * absV * C.drag; }
+
+    // world forces
+    const cosS = Math.cos(this.steer);
+    const FxW = fx * Fx + rx * (FyF * cosS + FyR);
+    const FzW = fz * Fx + rz * (FyF * cosS + FyR);
+    // yaw torque (positive = increase heading = turn left)
+    let torque = a * FyF * cosS - b * FyR;
+    this.vx += (FxW / m) * dt;
+    this.vz += (FzW / m) * dt;
+    this.yawRate += (torque / C.inertia) * dt;
+    // yaw damping & low speed kinematic blend
+    this.yawRate *= 1 - C.yawDamping * dt * (onGround ? 1 : 0.2);
+    // straight-line stability at speed when gripping (not while drifting)
+    if (onGround && Math.abs(slipR) < 0.12 && this.driftTimer <= 0) this.yawRate *= 1 - C.highSpeedYawDamp * absV * dt;
+    // grip-based yaw limit: outside drift mode the car can't rotate faster than its tyres can turn it
+    if (onGround && !driftMode && absV > 8) {
+      const lim = (C.mu * G * C.yawLimitGrip) / absV + 0.08;
+      if (Math.abs(this.yawRate) > lim) this.yawRate += (Math.sign(this.yawRate) * lim - this.yawRate) * Math.min(1, dt * 10);
+    }
+    // drift-angle limiter: progressively resist spinning out past ~35 degrees
+    if (onGround && absV > 5) {
+      const beta = Math.abs(Math.atan2(this.vLat, absV));
+      if (beta > 0.6) this.yawRate *= 1 - clamp((beta - 0.6) * 3.5, 0, 0.9) * dt * 6;
+    }
+    if (onGround && absV < C.lowSpeedBlend) {
+      const kin = (this.vLong * Math.tan(this.steer)) / Lw;
+      const w = 1 - absV / C.lowSpeedBlend;
+      this.yawRate += (kin - this.yawRate) * Math.min(1, w * dt * 12);
+      // kill lateral creep at low speed
+      const lat = this.vLat * Math.min(1, w * dt * 10);
+      this.vx -= rx * lat; this.vz -= rz * lat;
+    }
+    // stop fully when braking at very low speed
+    if (onGround && speed < 0.4 && this.throttle < 0.05 && (this.brake > 0 || hb)) { this.vx *= 0.8; this.vz *= 0.8; }
+    this.heading = wrapAngle(this.heading + this.yawRate * dt);
+
+    // accelerations (for weight transfer / camera / suspension)
+    const nvLong = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
+    const al = (nvLong - this.vLong) / dt;
+    this.accelLong += (al - this.accelLong) * Math.min(1, dt * 10);
+    const alat = this.yawRate * this.vLong;
+    this.accelLat += (alat - this.accelLat) * Math.min(1, dt * 10);
+
+    // ---------- integrate position ----------
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+
+    // ---------- collisions ----------
+    this.collide();
+
+    // ---------- vertical / suspension ----------
+    const S = this.sTmp;
+    const hl = C.halfLength * 0.62, hw = C.halfWidth * 0.8;
+    const hFL = this.groundAt(hw, hl, S), hFR = this.groundAt(-hw, hl, S);
+    const hRL = this.groundAt(hw, -hl, S), hRR = this.groundAt(-hw, -hl, S);
+    this.net.surfaceAt(this.x, this.z, this.y + 0.3, this.surface);
+    const ground = Math.max((hFL + hFR + hRL + hRR) / 4, this.surface.h - 0.15);
+    this.groundPitch = Math.atan2((hFL + hFR) / 2 - (hRL + hRR) / 2, hl * 2);
+    this.groundRoll = Math.atan2((hFL + hRL) / 2 - (hFR + hRR) / 2, hw * 2);
+    const yPrev = this.y;
+    // slope velocity of the ground under the car (ignore discontinuities such as curbs)
+    const dG = ground - this.prevGround;
+    const slopeVy = Math.abs(dG) < 0.06 ? dG / dt : 0;
+    this.prevGround = ground;
+    this.vy -= G * dt;
+    let ny = this.y + this.vy * dt;
+    if (ny <= ground + 0.02) {
+      if (this.airborne && this.vy < -4) { this.landed = Math.min(1, -this.vy / 12); this.pitchVel += this.vy * 0.05; }
+      // step up small edges smoothly, never launch from them
+      ny = ground > yPrev + 0.3 ? yPrev + Math.min(ground - yPrev, 6 * dt + 0.02) : ground;
+      if (ground - ny > 0.5) ny = ground;
+      this.vy = slopeVy;
+      this.airborne = false;
+      this.airTime = 0;
+    } else if (ny > ground + 0.15) {
+      this.airborne = true;
+      this.airTime += dt;
+    } else if (!this.airborne) {
+      // grounded but ground dropped slightly: follow it (stick to road over small dips)
+      ny = ground;
+      this.vy = slopeVy;
+    }
+    this.y = ny;
+    // water
+    if (this.y < WATER_LEVEL - 0.5) {
+      this.inWater += dt;
+      this.vx *= 1 - dt * 2.5; this.vz *= 1 - dt * 2.5;
+      this.vy = Math.max(this.vy, -1.2);
+    }
+
+    // ---------- body motion (visual suspension) ----------
+    const tPitch = clamp(-this.accelLong * 0.0075, -0.07, 0.07);
+    const tRoll = clamp(-this.accelLat * 0.0085, -0.085, 0.085);
+    const k = 70, c = 11;
+    this.pitchVel += ((tPitch - this.pitch) * k - this.pitchVel * c) * dt;
+    this.rollVel += ((tRoll - this.roll) * k - this.rollVel * c) * dt;
+    this.pitch += this.pitchVel * dt;
+    this.roll += this.rollVel * dt;
+
+    // ---------- wheels ----------
+    const fwdSpin = this.vLong / C.wheelRadius;
+    const spinBoost = this.wheelspinAmt * 40 * Math.sign(this.throttle) * (this.gear === 0 ? -1 : 1);
+    const lock = hb && onGround ? 0 : 1;
+    this.wheelRot[0] += fwdSpin * dt; this.wheelRot[1] += fwdSpin * dt;
+    this.wheelRot[2] += (fwdSpin * lock + spinBoost) * dt; this.wheelRot[3] += (fwdSpin * lock + spinBoost) * dt;
+  }
+
+  private collide() {
+    const C = this.C;
+    const cs = this.col.collideBox(this.x, this.z, C.halfWidth, C.halfLength, this.heading, this.y + 0.2, this.y + 1.3, this.contacts);
+    if (!cs.length) return;
+    const m = C.mass, I = C.inertia * 1.4;
+    for (const c of cs) {
+      // positional correction
+      this.x += c.nx * c.depth;
+      this.z += c.nz * c.depth;
+      const rx = c.px - this.x, rz = c.pz - this.z;
+      // velocity of contact point (yaw rate about +y, heading increase = rotate +z toward +x)
+      // angular velocity w about y: v = w × r -> (w*rz, -w*rx)
+      const vpx = this.vx + this.yawRate * rz, vpz = this.vz - this.yawRate * rx;
+      const vn = vpx * c.nx + vpz * c.nz;
+      if (vn >= 0) continue;
+      const rCrossN = rz * c.nx - rx * c.nz; // effective lever (consistent with above)
+      const e = 0.18;
+      const j = (-(1 + e) * vn) / (1 / m + (rCrossN * rCrossN) / I);
+      this.vx += (j * c.nx) / m;
+      this.vz += (j * c.nz) / m;
+      this.yawRate += (j * rCrossN) / I;
+      // friction along the wall
+      const tx = -c.nz, tz = c.nx;
+      const vt = vpx * tx + vpz * tz;
+      const jt = clamp(-vt / (1 / m + 1 / I), -j * 0.35, j * 0.35);
+      this.vx += (jt * tx) / m;
+      this.vz += (jt * tz) / m;
+      const strength = -vn;
+      if (strength > this.impact) { this.impact = strength; this.impactTag = c.tag; }
+    }
+  }
+}
