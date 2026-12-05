@@ -60,6 +60,13 @@ export const CAR_CONFIG = {
   counterSteerAssist: 0.9,
   yawDamping: 0.9,
   driftSustain: 0.14,
+  driftThrottleHold: 0.15, // how much throttle cancels the self-straightening in a deliberate drift (0..1)
+  driftLimitStiffness: 3.5, // how hard rotation past driftMaxAngle is resisted
+  driftMaxAngle: 0.7, // rad of body slip (~40 deg) before a deliberate drift starts resisting further rotation
+  powerBrakeRearGrip: 0.3, // rear lateral grip while throttle + brake spin the rear wheels
+  powerBrakeYaw: 1.9, // rad/s the tail swings at full lock during a low-speed power-brake
+  powerBrakeCreep: 2.2, // m/s forward creep at full lock during a power-brake
+  powerBrakePivotSpeed: 9, // m/s above which the power-brake is pure tyre physics (no pivot assist)
 
   offroadGrip: 0.72,
   sandGrip: 0.55,

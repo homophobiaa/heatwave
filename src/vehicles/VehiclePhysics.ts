@@ -40,6 +40,7 @@ export class VehiclePhysics {
   inWater = 0;
   reversing = false;
   braking = false;
+  powerBrake = false; // throttle + brake held together
   landed = 0;
   private contacts: Contact[] = [];
   private prevGround = 0;
@@ -176,9 +177,14 @@ export class VehiclePhysics {
     if (absV > 7 && this.driftTimer <= 0 && !sliding && Math.abs(driveF) > maxTraction) {
       driveF = Math.sign(driveF) * (maxTraction + (Math.abs(driveF) - maxTraction) * (1 - C.tractionControl));
     }
+    // power-brake (throttle + brake together): front brakes hold, the rear wheels overpower
+    // their brakes and spin, so the tail swings around the front axle
+    const pb = this.gear > 0 && onGround && inp.throttle > 0.5 && inp.brake > 0.5 && this.vLong > -1;
+    this.powerBrake = pb;
+    if (pb) this.driftTimer = Math.max(this.driftTimer, 0.5);
     // wheelspin: excess drive beyond traction
     const spinExcess = Math.max(0, Math.abs(driveF) - maxTraction);
-    this.wheelspinAmt = onGround ? clamp(spinExcess / (maxTraction * 0.6 + 1), 0, 1) : 0;
+    this.wheelspinAmt = onGround ? (pb ? 1 : clamp(spinExcess / (maxTraction * 0.6 + 1), 0, 1)) : 0;
     driveF = clamp(driveF, -maxTraction, maxTraction);
 
     // displayed rpm (with wheelspin flare & idle)
@@ -190,6 +196,8 @@ export class VehiclePhysics {
     let brakeF = 0;
     if (this.brake > 0) brakeF = C.brakeForce * this.brake * grip;
     const hb = inp.handbrake;
+    // power-brake: the spinning rear drives against the front brakes, so the car only creeps forward
+    if (pb) { driveF = 0; brakeF = 0; }
 
     // ---------- tyre lateral forces ----------
     const vEps = Math.max(absV, 2.5);
@@ -222,14 +230,21 @@ export class VehiclePhysics {
     // stability assist: outside drift mode, rear tyres pull the car back in line before it snaps
     const excess = Math.abs(slipR) - C.rearPeakSlip * 1.1;
     if (!driftMode && !hb && excess > 0 && onGround) rearMu *= 1 + C.stabilityAssist * Math.min(excess * 4, 1);
-    // self-straightening past ~30 degrees so big slides stay catchable on a keyboard
-    if (!hb && Math.abs(slipR) > 0.5) rearMu *= 1 + Math.min(0.6, (Math.abs(slipR) - 0.5) * 1.1);
+    // self-straightening past ~30 degrees so big slides stay catchable on a keyboard;
+    // in a deliberate drift the throttle holds the angle and lifting off lets the car straighten
+    if (!hb && Math.abs(slipR) > 0.5) {
+      const k = driftMode ? 1 - this.throttle * C.driftThrottleHold : 1;
+      rearMu *= 1 + Math.min(0.6, (Math.abs(slipR) - 0.5) * 1.1) * k;
+    }
+    if (pb) rearMu *= C.powerBrakeRearGrip;
     let FyR = tyre(slipR, C.rearPeakSlip) * rearMu;
 
     // ---------- longitudinal ----------
     let Fx = driveF;
     // brake opposes motion
     if (absV > 0.1) Fx -= Math.sign(this.vLong) * brakeF;
+    // power-brake: settle towards a slow creep (faster with more lock, as in a burnout donut)
+    if (pb) Fx += (C.powerBrakeCreep * Math.abs(inp.steer) - this.vLong) * m * 1.6;
     if (hb && absV > 0.1) Fx -= Math.sign(this.vLong) * C.handbrakeForce * 0.6;
     // drag & rolling
     Fx -= this.vLong * absV * C.drag + this.vLong * (C.rolling + extraDrag * 60);
@@ -256,14 +271,30 @@ export class VehiclePhysics {
       const lim = (C.mu * G * C.yawLimitGrip) / absV + 0.08;
       if (Math.abs(this.yawRate) > lim) this.yawRate += (Math.sign(this.yawRate) * lim - this.yawRate) * Math.min(1, dt * 10);
     }
-    // drift-angle limiter: progressively resist spinning out past ~35 degrees
-    if (onGround && absV > 5) {
-      const beta = Math.abs(Math.atan2(this.vLat, absV));
-      if (beta > 0.6) this.yawRate *= 1 - clamp((beta - 0.6) * 3.5, 0, 0.9) * dt * 6;
+    // drift-angle limiter: progressively resist spinning out (~35 degrees normally, deeper in a deliberate drift)
+    if (onGround && speed > 5) {
+      const beta = Math.abs(Math.atan2(this.vLat, Math.max(this.vLong, 0)));
+      const start = driftMode ? C.driftMaxAngle : 0.6;
+      // only resist rotation that deepens the slide, never the recovery
+      // (sliding left, vLat > 0, deepens when the nose keeps turning right, yawRate < 0)
+      const deepening = Math.sign(this.yawRate) !== Math.sign(this.vLat) || this.vLong < 0;
+      const stiff = driftMode ? C.driftLimitStiffness : 3.5;
+      if (beta > start && deepening) this.yawRate *= 1 - clamp((beta - start) * stiff, 0, 0.9) * dt * 6;
     }
-    if (onGround && absV < C.lowSpeedBlend) {
+    // power-brake at low speed: steer swings the tail out around the front axle
+    // (pivot there: the front axle's lateral velocity stays ~0 while the rear slides)
+    const pbW = pb ? clamp(1 - speed / C.powerBrakePivotSpeed, 0, 1) : 0;
+    if (pbW > 0) {
+      const tYaw = inp.steer * C.powerBrakeYaw;
+      this.yawRate += (tYaw - this.yawRate) * Math.min(1, dt * 3 * pbW);
+      const vLatNow = this.vx * rx + this.vz * rz;
+      const dLat = (-this.yawRate * a - vLatNow) * Math.min(1, dt * 8 * pbW);
+      this.vx += rx * dLat; this.vz += rz * dLat;
+    }
+    // low-speed kinematic steering: keyed to total speed so a deep slide is not mistaken for crawling
+    if (onGround && speed < C.lowSpeedBlend && !pb) {
       const kin = (this.vLong * Math.tan(this.steer)) / Lw;
-      const w = 1 - absV / C.lowSpeedBlend;
+      const w = 1 - speed / C.lowSpeedBlend;
       this.yawRate += (kin - this.yawRate) * Math.min(1, w * dt * 12);
       // kill lateral creep at low speed
       const lat = this.vLat * Math.min(1, w * dt * 10);
