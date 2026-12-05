@@ -69,7 +69,7 @@ Gamepad: RT/LT throttle and brake, left stick steer, A/RB handbrake, right stick
 ## What's in it
 
 - **A compact city** (about 42 km of road, 1,276 buildings): Ocean Drive's Art Deco hotels with neon, Collins Avenue condos, a glass downtown with working traffic lights, two causeway bridges, an elevated Turnpike loop with ramps, winding Coral Heights suburbs, a marina, and open ocean all around.
-- **Arcade-simulation driving**: weight transfer, a tyre model with slip curves, automatic gearbox, speed-sensitive steering, handbrake drifting with stability assists, tyre smoke and skid marks.
+- **Arcade-simulation driving**: weight transfer, a tyre model with slip curves, automatic gearbox, speed-sensitive steering, handbrake drifting with stability assists, lit tyre smoke that builds as the tyres heat up (adjustable in the pause menu) and skid marks.
 - **A cinematic chase camera** that frames your drift angle, widens with speed, avoids walls and supports free-look.
 - **Four times of day** with real-time shadows, bloom, animated ocean, and lit windows and neon at night.
 - **A living street**: lane-following traffic that obeys signals, about 950 pedestrians who dodge your car, beach crowds, seagulls and about 570 parked cars you can get into.

@@ -65,7 +65,7 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - Vertical motion follows the heightfield from `RoadNetwork.surfaceAt` (roads, sidewalks, bridges, terrain) with step-up and airborne states. Pitch/roll are a sprung visual only.
 - Collisions: `StaticColliders` is a 24 m grid of oriented boxes and circles with a vertical extent, tested with SAT and resolved with an impulse. Colliders can be disabled (taken parked cars).
 - `CarModel` builds five lofted body shapes (supercar, sedan, SUV, compact, coupe) from a parametric profile, plus glass, trim, lights and wheels. The player car (`CarVisual`) has working lights and rotating/steering wheels; parked cars and traffic reuse lower-detail geometry via instancing.
-- `Effects`: pooled tyre smoke particles and a ring-buffer skid-mark mesh.
+- `Effects`: tyre smoke (one instanced, depth-sorted billboard draw lit by the sun and sky; per-tyre heat from `VehiclePhysics.rearSlipSpeed`; amount from the pause menu) and a ring-buffer skid-mark mesh.
 - `CarDamage`: health, burn fuse and visual wreck flip for full-detail cars (the player's car and loose cars), charring a `CarVisual`, and their fire effects. `Game` owns the loose cars (`abandoned`): cars the player left and parked cars promoted on first damage. `CarVisual.takeLightsFrom` moves the head/tail lights to the newly entered car.
 
 ## World generation

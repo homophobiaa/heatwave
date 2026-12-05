@@ -9,6 +9,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Deliberate drifts can go deeper (about 70 degrees) and hold their angle with throttle; they no longer snap back towards 35 degrees or stop dead when sliding sideways.
 - Holding throttle and brake together is a power-brake: the tail swings around the front axle with spinning, smoking rear wheels, instead of the car turning on the spot around its centre. It spins up over about a second, and the front wheels now and then ease off the lock like a driver catching the car. The car orbits a small circle with the front wheels rolling, instead of pivoting on frozen front wheels.
 - Normal (non-drift) handling is unchanged.
+- New tyre smoke: lit, billowing puffs that take the time of day's light, sit softly on the road and drift with the wind. Tyres heat up while they scrub, so a slide gives wisps and a held burnout or donut builds a cloud over a few seconds. Off-road surfaces throw dust instead. A Tyre smoke setting (Off, Light, Normal, Heavy, Max) is in the pause menu; tunables are in `TYRE_SMOKE`.
 
 ### Every car drivable and destroyable
 - Carjack any traffic car with F; it becomes a full physics car with its own body shape and colour.
