@@ -1,0 +1,75 @@
+# Heatwave — Decisions
+
+Significant technical and creative decisions, with reasons, so they are not undone by accident. Each lists who decided: **Owner** (explicitly requested or confirmed) or **Agent** (chosen during implementation; open to revision, but ask first).
+
+## Direction
+
+**Heatwave is an experimental tech demo that should be fun, not a commercial game.** (Owner.) Explore what AI agents and browser 3D can do; prefer cool and ambitious over conventional studio requirements. It is still maintained long-term. See [GAME_DESIGN](GAME_DESIGN.md).
+
+**Atmosphere, then driving, then camera, then world, then everything else.** (Owner, original brief.) A beautiful world with excellent driving beats many mediocre features. Do not build missions, dialogue, inventories or multiplayer before the core is excellent.
+
+**Work autonomously and fast.** (Owner.) Do not ask approval for routine choices; time-boxed tasks are meant literally.
+
+**Compact beats empty.** (Owner: "better small than empty".) The world was trimmed: the empty western strip (Palmetto Flats) and its roads were removed, the mainland coast was rounded, ocean surrounds the city, and a few streets and shore palms were added. Do not enlarge the map with empty land; add density before area.
+
+## Technology
+
+**Three.js + TypeScript + Vite, frontend only.** (Owner, original brief.) No backend, API keys or accounts. The only persistence is `localStorage`.
+
+**Everything is procedural; no downloaded models, textures, HDRIs or audio.** (Agent.) The brief allowed procedural fallbacks. Procedural content keeps the repo small, licence-clean and independent of external hosts, and it let facades, palms and cars be tuned in code. External CC0 assets remain an option for specific upgrades (record any in [ASSET_CREDITS](ASSET_CREDITS.md)).
+
+**Custom arcade physics instead of Rapier.** (Agent.) The brief said "Rapier or another suitable engine if beneficial". A bicycle-model tyre solver with 2.5D box/circle colliders gives direct control over handling and costs far less than a rigid-body engine for a single car on flat-ish ground. Revisit only if real 3D collision or many dynamic bodies become important.
+
+**Fixed 120 Hz physics with render interpolation.** (Agent; the brief required frame-rate-independent handling.)
+
+**Hand-authored road graph, not procedural roads.** (Agent, from the brief's "designed intentionally, not a repetitive grid".) Roads are data in `roadData.ts`; everything (meshes, buildings, traffic, GPS) derives from the graph.
+
+**Facades are shader-drawn on merged meshes**, not textured per building. Window grids, frames and storefronts come from vertex attributes. This keeps draw calls low while giving architectural detail and night lighting.
+
+**Instancing with spatial chunks and distance culling** for repeated objects. Chunking matters because one giant instanced mesh defeats frustum and shadow culling (a measured 18 M triangles per frame before chunking, ~2 M after).
+
+**Environment reflections come from the procedural sky (PMREM)**, not a downloaded HDRI.
+
+**Audio is synthesized with Web Audio**, no samples. (The brief allowed either.)
+
+## Driving and camera
+
+**Assisted handling with an explicit drift mode.** (Agent, found through scripted tests.) A raw tyre model spun out on steering release and on quick lane changes at highway speed, which is unacceptable on a keyboard. Fixes: stability assist, grip-based yaw limit, traction control and slower steering at speed, all relaxed once the handbrake or a power-slide starts "drift mode". Rejected: a pure simulation feel.
+
+**Weight transfer and body motion are visual and force-level** (nose dive, squat, roll), not a full suspension simulation.
+
+**All cars share one handling model for now.** (Agent.) Body shapes differ; physics do not. Per-vehicle classes are on the [roadmap](ROADMAP.md), not forgotten.
+
+**Chase camera blends heading with velocity** so drifts show the car's angle; it is never rigidly attached. Rejected: fixed-offset cameras, aggressive shake.
+
+## World and gameplay
+
+**Leaving the car and swapping into any parked car** (Owner request: "why can't you get out of the car"). Implementation swaps the player car's visuals and pose rather than creating a second vehicle simulation; the car you leave stays parked.
+
+**The map and GPS follow the real road graph** (Owner request for a GTA-style, detailed, responsive map). Base map is rendered once to a canvas; routing is a small Dijkstra over 147 nodes.
+
+**Fictional naming.** Project brand is Heatwave; the fictional state and in-world place names (Leonida Bay, Leonida Turnpike, Vice City districts) stay. No Rockstar assets or music.
+
+**Pedestrians and traffic are deliberately simple.** The brief made pedestrians low priority; they follow sidewalks or lanes and react only to a fast car.
+
+**Weapons are approved but unbuilt** (Owner: "add guns"). The request arrived while repository work was starting and was paused, not rejected.
+
+## Project and process
+
+**Licence: GPL-3.0** (Owner chose it when creating the repository). `package.json` says `GPL-3.0-only`; confirm if `-or-later` was intended.
+
+**Layered commit history on top of GitHub's initial commit; never force-push.** (Owner: no single massive commit.) Early commits are grouped by subsystem and do not each build on their own. Published history is not rewritten.
+
+**Scripted verification through `window.game` and `game.frame()`.** (Agent.) Real key events in the preview pane are unreliable, so tests set inputs from code. State plainly when feel was not tested by hand.
+
+**Docs and agent files:** `AGENTS.md` holds shared agent rules; `CLAUDE.md` imports it. No conversation transcripts or personal information go into the repo.
+
+## Rejected or avoided approaches
+
+- Flat plane with scattered boxes, generic grid city, palms as spheres on sticks, rectangular-block cars, flat lighting (original brief).
+- A rigid camera, instantaneous steering, arcade movement with no inertia (original brief).
+- Downloading external asset packs or an HDRI for now (not needed; see above).
+- A full rigid-body physics engine (see above).
+- Deployment workflows, sync tooling and elaborate infrastructure (owner, repository setup brief).
+- Enlarging the map with empty land (owner: better small than empty).
+- Treating compilation as sufficient verification (owner, standing instruction).
