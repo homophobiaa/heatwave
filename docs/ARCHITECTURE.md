@@ -1,0 +1,96 @@
+# Heatwave — Architecture
+
+How the code is organised today (about 7,100 lines of strict TypeScript across 35 files, plus HTML/CSS). Read this instead of opening every file.
+
+## Overview
+
+Frontend only: a Vite-built static site. `index.html` holds the loading screen, HUD and pause menu markup; `src/main.ts` boots `Game`; `Game.load()` builds the world procedurally (a few seconds); `Game.loop()` runs forever. There is no server, network call or external asset. The only persisted data is the graphics quality in `localStorage` (`heatwave.quality`).
+
+World units are metres. **+X east, +Z south**. A car faces `(sin heading, cos heading)`. The y axis is up.
+
+## Project structure
+
+```
+index.html                 loading screen, HUD, pause menu markup
+src/main.ts                fonts, Game bootstrap, start-on-click; exposes window.game; dev-only htest()
+src/config.ts              ALL tuning: car, camera, quality presets, palette
+src/core/Game.ts           main loop, modes (drive/on foot/map), HUD, menus, enter/exit, GPS
+src/input/Input.ts         keyboard, mouse look, gamepad; edge-triggered presses
+src/camera/ChaseCamera.ts  chase camera + on-foot camera
+src/vehicles/              VehiclePhysics, CarModel (procedural cars), Effects (smoke, skids)
+src/player/OnFoot.ts       character visual + controller
+src/physics/Colliders.ts   static 2.5D collision grid (OBB + circle) and raycast
+src/world/
+  geo.ts                   coastline, terrain height, sand/urban factors, districts
+  Terrain.ts               terrain mesh/material, water shader, sea-floor depth texture
+  World.ts                 world assembly, parked-car registry (take over a parked car)
+  Buildings.ts             lot placement + procedural building generators
+  Props.ts                 lamps, signals, furniture, beach items, marina, billboards
+  Vegetation.ts            palms (sway shader), bushes, hedges
+  Detail.ts                planters, shade trees, shore palms, beachwalk, cranes
+  Life.ts                  pedestrians, beach-goers, seagulls
+  roads/                   roadTypes, roadData (hand-authored graph), RoadNetwork, RoadMesh
+src/traffic/Traffic.ts     instanced lane-following traffic
+src/rendering/             Environment (lighting, time of day, post), Sky, FacadeMaterial, Atlases, shaderChunks
+src/audio/AudioSystem.ts   Web Audio synthesis
+src/ui/                    Minimap, WorldMap (base map, Router, BigMap)
+src/utils/                 math/RNG/noise, GeoBuilder (geometry merging), chunked (instancing + culling)
+src/dev/handlingTest.ts    scripted handling tests (dev only)
+docs/                      design, architecture, decisions, roadmap, status, credits
+```
+
+## Startup and loop
+
+`World.build()` order: `RoadNetwork` → road/sidewalk/bridge meshes → terrain and water → boundary colliders → `Props` + `BuildingSystem.generate()` (buildings reserve space first) → props build → `Detail` → `Life` → palms and bushes → parked cars. Then `Game` creates the car, camera, traffic, base map, router and big map, sets quality and time of day, and compiles shaders.
+
+`Game.frame(dt)` per frame: input → mode toggles (map, vehicle, camera, lights, time) → fixed-step physics (120 Hz, up to 12 steps, with `savePrev()`/`interp(alpha)` for render smoothing) → on-foot update → traffic and signals → pedestrians (centred on the player or car) → impact effects → visual sync → effects → camera → distance culling → environment (sun shadow follows focus) → HUD → audio → render. `frame()` is public so scripted tests can step the game deterministically.
+
+## Rendering
+
+- `THREE.WebGLRenderer` with ACES tone mapping and sRGB output. Rendering goes through `EffectComposer`: `RenderPass` into a half-float render target (MSAA samples by quality) → `UnrealBloomPass` → a custom grade pass (saturation, split-tone, vignette, grain, chromatic aberration at high speed) → `OutputPass`.
+- `Environment`: one directional sun with a texel-snapped shadow camera following the player, a hemisphere light, `FogExp2`, and an environment map regenerated (PMREM) from the sky when the look changes. Four "looks" (afternoon, golden, sunset, night) blend smoothly; they drive sky, lights, fog, water colour and the `uNight` uniform that switches on window/neon/lamp emissives.
+- `Sky`: a shader dome (gradient, sun, clouds, stars, moon). `Terrain`: a 400×400 plane displaced by `terrainHeight`, shaded for grass/sand/paved/underwater. Water is a large `ShaderMaterial` that samples a 512² float depth texture of the sea floor for colour, foam and wave damping.
+- Roads: one shared material with per-vertex attributes (`aRoad`, `aEnds`); lane markings, wear, crosswalks and stop lines are drawn in the fragment shader. Intersections are convex-hull fans.
+- Buildings: one merged mesh per 450 m chunk using `FacadeMaterial`, which draws window grids, frames, storefronts and curtain walls procedurally from vertex attributes (`aWin`, `aWin2`, `aGlass`). Neon bars and sign atlases are separate merged meshes.
+- Repeated objects: `chunkedInstances` buckets instances into 260 m chunks (so frustum culling and shadow culling work per chunk) and `distanceCull` hides chunks beyond a quality-scaled distance. Palms use four variants with a vertex-shader sway.
+- Typical load in one test machine: about 2.3 M triangles and 450 draw calls per frame (see [DEVELOPMENT_STATUS](DEVELOPMENT_STATUS.md)).
+
+## Physics and vehicles
+
+- `VehiclePhysics` is a custom arcade-simulation model, not a physics engine: bicycle-model lateral tyre forces with a smooth slip curve, load transfer, downforce, combined slip on the driven axle, engine torque curve and automatic gearbox, brakes and handbrake, surface grip (road/grass/sand/water), kinematic steering blend at low speed, and assists (stability assist, grip-based yaw limit, traction control, drift mode). All tuning values are in `config.ts` (`CAR_CONFIG`).
+- Vertical motion follows the heightfield from `RoadNetwork.surfaceAt` (roads, sidewalks, bridges, terrain) with step-up and airborne states. Pitch/roll are a sprung visual only.
+- Collisions: `StaticColliders` is a 24 m grid of oriented boxes and circles with a vertical extent, tested with SAT and resolved with an impulse. Colliders can be disabled (taken parked cars).
+- `CarModel` builds five lofted body shapes (supercar, sedan, SUV, compact, coupe) from a parametric profile, plus glass, trim, lights and wheels. The player car (`CarVisual`) has working lights and rotating/steering wheels; parked cars and traffic reuse lower-detail geometry via instancing.
+- `Effects`: pooled tyre smoke particles and a ring-buffer skid-mark mesh.
+
+## World generation
+
+- `geo.ts` defines land as a signed distance field (island, rounded mainland, marina basin) that everything queries: terrain height, sand, districts, lot placement, maps.
+- Roads are **hand-authored data** (`roadData.ts`: nodes with heights, edges with kind, name and optional control points). `RoadNetwork` samples edges with Catmull-Rom splines, computes junction trims and hulls, and builds a spatial grid for `surfaceAt`, `nearest` and lane positions. `RoadMesh` turns chains of edges into ribbons, sidewalks, curbs, bridge decks, barriers and pillars and registers barrier colliders.
+- Buildings are placed along road edges per zone rules (`BuildingSystem.zoneFor`), rejected if they overlap land limits, roads or earlier lots, and register colliders. Spots for palms, seating, parked cars and rooftop units are collected and consumed by later systems.
+- The map is a closed, connected graph (147 nodes, 247 edges in the last check).
+
+## Input, camera, audio, UI
+
+- `Input` tracks held keys and edge presses, clears on blur, blocks browser scrolling, reads the gamepad, and exposes mouse deltas (pointer lock on click).
+- `ChaseCamera`: critically-damped yaw spring blending heading and velocity, distance and height by speed, raycast collision, shake and FOV; plus `updateFoot` for the on-foot orbit camera.
+- `AudioSystem`: synthesized V8 (oscillator harmonics through distortion and filters), tyre squeal, wind, ocean, city noise, horn and impacts. Engine fades out while you are on foot.
+- UI: `Minimap` and `BigMap` both draw a base map rendered once at startup (`createBaseMap`, 4096² canvas: land/water, building footprints from colliders, roads). `Router` runs Dijkstra on the road graph; the route and waypoint appear on both maps. The HUD is plain DOM/CSS.
+
+## Assets
+
+Nothing external. Geometry, textures (canvas-generated sign atlases and frond texture), shaders, sky and audio are produced at load time. Fonts (Oswald, Inter) come from npm via `@fontsource`. See [ASSET_CREDITS](ASSET_CREDITS.md).
+
+## Dependencies between systems
+
+`geo` ← `RoadNetwork` ← (`RoadMesh`, `Buildings`, `Props`, `Detail`, `Life`, `Traffic`, `VehiclePhysics`, `OnFoot`, `WorldMap`). `Colliders` is shared by buildings, props, vehicles, camera and the on-foot player. `World` composes the world and owns the parked-car registry; `Game` owns everything with per-frame behaviour. `Environment` depends on `Sky` and `Terrain` (water uniforms). `Traffic` imports `mergeGeos` from `World`.
+
+## Known technical limitations
+
+- No unit or integration tests beyond `htest()`; CI runs typecheck and build only.
+- One handling model for all cars; collision box uses the supercar's dimensions.
+- Traffic and pedestrians do not react to the player on foot.
+- Single JS bundle (about 716 kB, 202 kB gzipped); world generation and the map base render at startup block the main thread for a few seconds (not profiled precisely).
+- Collision is 2.5D (boxes and circles with height ranges); no true 3D mesh collision.
+- Billboard and highway-sign faces are single-sided and look blank from behind.
+- Performance has only been measured in a throttled preview browser, not across hardware.
