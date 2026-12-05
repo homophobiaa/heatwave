@@ -37,6 +37,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0614; c
   border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 50%; font-style: normal; }
 #rpmbar { width: 170px; height: 4px; background: rgba(255, 255, 255, 0.2); margin-top: 8px; margin-left: auto; }
 #rpmfill { height: 100%; width: 0; background: linear-gradient(90deg, #4ff2ff, #ff5fa2 75%, #ff2a2a); }
+#hud.foot #district { bottom: 200px; }
 #district { position: absolute; right: 44px; bottom: 150px; text-align: right; font-family: 'Oswald', sans-serif; opacity: 0; transition: opacity 0.9s ease, transform 0.9s ease; transform: translateY(8px); }
 #district.show { opacity: 1; transform: none; }
 #district-name { font-size: 40px; font-weight: 700; font-style: italic; text-shadow: 0 3px 0 rgba(0,0,0,0.45), 0 0 18px rgba(0,0,0,0.3);
@@ -48,6 +49,30 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0614; c
 #hint.gone { opacity: 0; }
 #toast { position: absolute; top: 40px; right: 44px; font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 0.15em; opacity: 0; transition: opacity 0.4s; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
 #toast.show { opacity: 1; }
+/* ───── weapons ───── */
+#xhair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; --g: 8px; transition: opacity 0.15s; }
+#xhair i { position: absolute; background: #fff; box-shadow: 0 0 2px rgba(0,0,0,0.9); }
+#xhair i:nth-child(1), #xhair i:nth-child(2) { width: 2px; height: 7px; left: -1px; }
+#xhair i:nth-child(3), #xhair i:nth-child(4) { width: 7px; height: 2px; top: -1px; }
+#xhair i:nth-child(1) { bottom: var(--g); } #xhair i:nth-child(2) { top: var(--g); }
+#xhair i:nth-child(3) { right: var(--g); } #xhair i:nth-child(4) { left: var(--g); }
+#xhair b { position: absolute; width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px #000; }
+#xhair.relaxed { opacity: 0.45; }
+#xhair.hit i { background: #ff4f8b; }
+#weapon { position: absolute; right: 40px; bottom: 34px; text-align: right; font-family: 'Oswald', sans-serif; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+#weapon-slots { display: flex; gap: 10px; justify-content: flex-end; font-size: 11px; letter-spacing: 0.2em; margin-bottom: 8px; }
+#weapon-slots span { opacity: 0.35; }
+#weapon-slots span.on { opacity: 1; color: #ff8fc4; }
+#weapon-name { font-size: 26px; font-weight: 700; font-style: italic; letter-spacing: 0.05em;
+  background: linear-gradient(180deg, #fff 30%, #ffd9ec); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 2px rgba(0,0,0,0.5)); }
+#weapon-ammo { margin-top: 2px; }
+#ammo-mag { font-size: 46px; font-weight: 700; font-style: italic; line-height: 1; }
+#ammo-mag.low { color: #ff5f7a; }
+#ammo-max { font-size: 16px; opacity: 0.7; margin-left: 6px; letter-spacing: 0.1em; }
+#weapon-reload { width: 150px; height: 3px; background: rgba(255,255,255,0.2); margin: 8px 0 0 auto; opacity: 0; transition: opacity 0.2s; }
+#weapon-reload.show { opacity: 1; }
+#weapon-reload div { height: 100%; width: 0; background: linear-gradient(90deg, #4ff2ff, #ff5fa2); }
+
 #fps { position: fixed; top: 6px; left: 8px; font: 11px monospace; color: rgba(255,255,255,0.5); z-index: 6; }
 
 /* ───── pause ───── */

@@ -1,0 +1,92 @@
+import * as THREE from 'three';
+import { GeoBuilder } from '../utils/GeoBuilder';
+import type { WeaponId } from '../config';
+
+/**
+ * Procedural guns built in hand space: grip at the origin, barrel along +Z, up = +Y.
+ * Each has a muzzle offset so flashes and tracers start at the barrel tip.
+ */
+const BLACK = 0x17181b, STEEL = 0x3a3d42, DARK = 0x0d0d0f, WOOD = 0x6b3d1f, CHROME = 0x9aa0a8;
+
+const ALL = [1, 1, 1, 1, 1, 1];
+function bx(b: GeoBuilder, x: number, y: number, z: number, w: number, h: number, d: number) { b.box(x, y, z, w, h, d, 0, ALL); }
+function barrel(b: GeoBuilder, x: number, y: number, z0: number, len: number, r: number, seg = 10) {
+  b.geometry(new THREE.CylinderGeometry(r, r, len, seg, 1, false), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(x, y, z0 + len / 2));
+}
+function tilted(b: GeoBuilder, x: number, y: number, z: number, w: number, h: number, d: number, tilt: number) {
+  b.geometry(new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().makeRotationX(tilt).setPosition(x, y, z));
+}
+
+function pistol(b: GeoBuilder) {
+  b.setColor(STEEL);
+  bx(b, 0, 0.075, 0.07, 0.032, 0.034, 0.2); // slide
+  b.setColor(DARK);
+  bx(b, 0, 0.094, 0.07, 0.034, 0.004, 0.16); // slide serrations / top rib
+  b.setColor(BLACK);
+  bx(b, 0, 0.045, 0.06, 0.03, 0.028, 0.17); // frame
+  tilted(b, 0, -0.02, -0.005, 0.03, 0.11, 0.045, 0.28); // grip, raked back
+  bx(b, 0, 0.017, 0.06, 0.008, 0.024, 0.006); // trigger
+  bx(b, 0, 0.006, 0.075, 0.03, 0.006, 0.05); // trigger guard bottom
+  b.setColor(CHROME);
+  barrel(b, 0, 0.075, 0.17, 0.012, 0.009);
+  b.setColor(DARK);
+  bx(b, 0, 0.098, 0.165, 0.006, 0.008, 0.008); // front sight
+}
+
+function smg(b: GeoBuilder) {
+  b.setColor(BLACK);
+  bx(b, 0, 0.07, 0.07, 0.045, 0.06, 0.26); // receiver
+  b.setColor(STEEL);
+  bx(b, 0, 0.105, 0.07, 0.03, 0.012, 0.22); // top rail
+  b.setColor(BLACK);
+  tilted(b, 0, -0.02, 0.0, 0.035, 0.11, 0.045, 0.2); // pistol grip
+  b.setColor(DARK);
+  bx(b, 0, -0.06, 0.12, 0.03, 0.16, 0.035); // long magazine in front of the grip
+  bx(b, 0, 0.015, 0.2, 0.03, 0.06, 0.03); // fore grip
+  b.setColor(STEEL);
+  barrel(b, 0, 0.07, 0.2, 0.1, 0.012);
+  b.setColor(DARK);
+  barrel(b, 0, 0.07, 0.27, 0.07, 0.018); // suppressor-style muzzle shroud
+  // folding wire stock
+  b.setColor(STEEL);
+  bx(b, 0.018, 0.07, -0.1, 0.006, 0.012, 0.16);
+  bx(b, -0.018, 0.07, -0.1, 0.006, 0.012, 0.16);
+  bx(b, 0, 0.055, -0.18, 0.042, 0.05, 0.01);
+}
+
+function shotgun(b: GeoBuilder) {
+  b.setColor(BLACK);
+  bx(b, 0, 0.06, 0.05, 0.04, 0.06, 0.17); // receiver
+  b.setColor(STEEL);
+  barrel(b, 0, 0.078, 0.13, 0.46, 0.014); // barrel
+  b.setColor(DARK);
+  barrel(b, 0, 0.05, 0.13, 0.38, 0.012); // magazine tube
+  b.setColor(WOOD);
+  bx(b, 0, 0.05, 0.3, 0.05, 0.045, 0.16); // pump
+  tilted(b, 0, -0.02, 0.0, 0.035, 0.1, 0.045, 0.3); // grip
+  // stock, angled down toward the shoulder
+  tilted(b, 0, 0.02, -0.2, 0.042, 0.07, 0.3, -0.12);
+  b.setColor(DARK);
+  bx(b, 0, 0.0, -0.36, 0.044, 0.1, 0.02); // butt pad
+  b.setColor(CHROME);
+  bx(b, 0, 0.094, 0.58, 0.006, 0.01, 0.01); // bead sight
+}
+
+export const MUZZLE: Record<WeaponId, THREE.Vector3> = {
+  pistol: new THREE.Vector3(0, 0.075, 0.2),
+  smg: new THREE.Vector3(0, 0.07, 0.35),
+  shotgun: new THREE.Vector3(0, 0.078, 0.6),
+};
+
+let shared: THREE.Material | null = null;
+
+export function buildGun(id: WeaponId) {
+  const b = new GeoBuilder();
+  ({ pistol, smg, shotgun })[id](b);
+  shared ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6 });
+  const mesh = new THREE.Mesh(b.build(), shared);
+  mesh.castShadow = true;
+  // slightly oversized so it reads at third-person distance (the character is stylised too)
+  mesh.scale.setScalar(1.3);
+  return mesh;
+}

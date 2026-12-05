@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA_CONFIG as CC } from '../config';
+import { CAMERA_CONFIG as CC, COMBAT_CONFIG } from '../config';
 import { clamp, damp, wrapAngle, noise2 } from '../utils/math';
 import type { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import type { StaticColliders } from '../physics/Colliders';
@@ -152,26 +152,44 @@ export class ChaseCamera {
     this.footYaw = heading; this.footPitch = 0.15; this.footInit = false;
   }
 
-  updateFoot(dt: number, p: { x: number; y: number; z: number; heading: number; speed: number }) {
+  /** weapon recoil: tip the view up */
+  recoil(pitch: number, shake: number) {
+    this.footPitch = clamp(this.footPitch - pitch, -0.35, 1.1);
+    this.trauma = Math.min(1, this.trauma + shake);
+  }
+
+  /** aim 0..1 pulls the camera in over the right shoulder and narrows the FOV */
+  updateFoot(dt: number, p: { x: number; y: number; z: number; heading: number; speed: number }, aim = 0) {
     this.footIdle += dt;
     // when moving without mouse input, drift the camera behind the character
-    if (this.footIdle > 1.2 && p.speed > 1) this.footYaw += wrapAngle(p.heading - this.footYaw) * damp(1.5, dt);
+    if (this.footIdle > 1.2 && p.speed > 1 && aim < 0.1) this.footYaw += wrapAngle(p.heading - this.footYaw) * damp(1.5, dt);
     const yaw = this.footYaw + (this.lookBack ? Math.PI : 0);
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     const rx = -Math.cos(yaw), rz = Math.sin(yaw);
-    const targetDist = 3.6 + Math.min(p.speed, 7) * 0.12;
-    this.footDist += (targetDist - this.footDist) * damp(3, dt);
-    const focus = new THREE.Vector3(p.x + rx * 0.45, p.y + 1.55, p.z + rz * 0.45);
+    const targetDist = (3.6 + Math.min(p.speed, 7) * 0.12) * (1 - aim) + COMBAT_CONFIG.aimDistance * aim;
+    this.footDist += (targetDist - this.footDist) * damp(aim > 0 ? 9 : 3, dt);
+    const sh = 0.45 + (COMBAT_CONFIG.aimShoulder - 0.45) * aim;
+    const focus = new THREE.Vector3(p.x + rx * sh, p.y + 1.55 + 0.08 * aim, p.z + rz * sh);
     const horiz = this.footDist * Math.cos(this.footPitch);
     const desired = new THREE.Vector3(focus.x - fx * horiz, focus.y + this.footDist * Math.sin(this.footPitch), focus.z - fz * horiz);
     const t = this.col.raycast(focus.x, focus.y, focus.z, desired.x, desired.y, desired.z, 0.25);
     if (t < 1) desired.lerpVectors(focus, desired, Math.max(0.1, t - 0.05));
     desired.y = Math.max(desired.y, p.y + 0.4);
     if (!this.footInit) { this.footPos.copy(desired); this.footInit = true; }
-    this.footPos.lerp(desired, damp(16, dt));
+    this.footPos.lerp(desired, damp(aim > 0 ? 30 : 16, dt));
     this.camera.position.copy(this.footPos);
     this.camera.lookAt(focus.x + fx * 3, focus.y - this.footPitch * 1.5, focus.z + fz * 3);
-    this.fov += (58 + Math.min(p.speed, 7) * 0.8 - this.fov) * damp(3, dt);
+    // gunfire and explosion shake
+    this.t += dt;
+    this.trauma = Math.max(0, this.trauma - dt * 2.2);
+    const sk = this.trauma * this.trauma;
+    if (sk > 0) {
+      this.camera.rotateX(noise2(this.t * 30, 3.1) * sk * 0.05);
+      this.camera.rotateY(noise2(this.t * 30, 8.4) * sk * 0.05);
+      this.camera.rotateZ(noise2(this.t * 24, 5.2) * sk * 0.04);
+    }
+    const tf = (58 + Math.min(p.speed, 7) * 0.8) * (1 - aim) + COMBAT_CONFIG.aimFov * aim;
+    this.fov += (tf - this.fov) * damp(aim > 0 ? 10 : 3, dt);
     this.camera.fov = this.fov;
     this.camera.updateProjectionMatrix();
   }

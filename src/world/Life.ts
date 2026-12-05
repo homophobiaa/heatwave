@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import { RNG } from '../utils/math';
-import { RoadNetwork, SIDEWALK_Y } from './roads/RoadNetwork';
+import { RoadNetwork, SIDEWALK_Y, type SurfaceInfo } from './roads/RoadNetwork';
 import { KINDS, type RoadEdge } from './roads/roadTypes';
 import { shoreEast, terrainHeight, landSD } from './geo';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
+import { COMBAT_CONFIG } from '../config';
 
 const SHIRTS = [0xffffff, 0xff5c8a, 0x2ec4b6, 0xffbe3d, 0x6a5cff, 0xff7f50, 0x1d3557, 0xe9c46a, 0xf4a261, 0x90be6d, 0x111111, 0xf1faee];
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0xa86b3c];
@@ -35,8 +36,12 @@ function headGeo() {
 interface Ped {
   e: RoadEdge; s: number; off: number; dir: number; speed: number; phase: number;
   x: number; y: number; z: number; ang: number;
-  flee: number; fvx: number; fvz: number; fallen: number;
+  flee: number; fvx: number; fvz: number;
   standing: boolean;
+  /** knocked down: seconds left lying, fall progress 0..1, knocked position and slide velocity */
+  down: number; fall: number; kx: number; kz: number; ky: number; kvx: number; kvz: number;
+  /** running away from a threat */
+  panic: number;
 }
 
 /** Pedestrians walking the sidewalks + people on the beach, and seagulls */
@@ -64,7 +69,7 @@ export class Life {
       const k = KINDS[e.kind];
       const side = r.pick([-1, 1]);
       const off = side * (e.halfW + 0.8 + r.next() * (k.sidewalk - 1.6));
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, fallen: 0, standing: r.chance(0.12) });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing: r.chance(0.12), down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0 });
     }
     // beach-goers (static, standing or lying)
     const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];
@@ -141,6 +146,82 @@ export class Life {
     this.group.add(this.birds);
   }
 
+  private surf: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
+
+  /** run along the sidewalk away from (x, z) */
+  private fleeFrom(p: Ped, x: number, z: number) {
+    const pt = this.net.pointAt(p.e, p.s);
+    p.dir = (p.x - x) * pt.tx + (p.z - z) * pt.tz >= 0 ? 1 : -1;
+  }
+
+  /** knock pedestrian i over, pushed along (dx, dz) */
+  knock(i: number, dx: number, dz: number, force: number, time = COMBAT_CONFIG.pedKnockdown) {
+    const p = this.peds[i];
+    if (p.down <= 0 && p.fall <= 0) {
+      p.kx = p.x; p.kz = p.z; p.ky = p.y;
+      p.ang = Math.atan2(-dx, -dz); // face the hit, fall away from it
+    }
+    p.flee = 0;
+    p.down = Math.max(p.down, time);
+    p.kvx += dx * force; p.kvz += dz * force;
+  }
+
+  /**
+   * Ray test against walking pedestrians (vertical cylinders; lying bodies as a low sphere).
+   * Returns the nearest hit within tMax.
+   */
+  hitTest(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, tMax: number) {
+    let best = tMax, hit = -1;
+    const a = dx * dx + dz * dz;
+    for (let i = 0; i < this.peds.length; i++) {
+      const p = this.peds[i];
+      const fx = ox - p.x, fz = oz - p.z;
+      // quick reject: closest approach in plan view
+      const tc = -(fx * dx + fz * dz) / (a || 1);
+      if (tc < -1 || tc > best + 1) continue;
+      if (p.fall > 0.5) {
+        // lying: sphere around the torso, behind the feet
+        const cx = p.x - Math.sin(p.ang) * 0.8, cz = p.z - Math.cos(p.ang) * 0.8, cy = p.y + 0.2;
+        const gx = ox - cx, gy = oy - cy, gz = oz - cz;
+        const b = gx * dx + gy * dy + gz * dz, c = gx * gx + gy * gy + gz * gz - 0.36;
+        const disc = b * b - c;
+        if (disc < 0) continue;
+        const t = -b - Math.sqrt(disc);
+        if (t > 0 && t < best) { best = t; hit = i; }
+        continue;
+      }
+      const R = 0.3;
+      const b = 2 * (fx * dx + fz * dz), c = fx * fx + fz * fz - R * R;
+      const disc = b * b - 4 * a * c;
+      if (disc < 0 || a < 1e-8) continue;
+      const t = (-b - Math.sqrt(disc)) / (2 * a);
+      if (t < 0 || t > best) continue;
+      const y = oy + dy * t;
+      if (y < p.y || y > p.y + 1.8) continue;
+      best = t; hit = i;
+    }
+    return hit >= 0 ? { i: hit, t: best } : null;
+  }
+
+  /** gunfire or an explosion nearby: people run away */
+  panic(x: number, z: number, r: number) {
+    for (const p of this.peds) {
+      if (p.down > 0) continue;
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 > r * r) continue;
+      if (p.panic <= 0) this.fleeFrom(p, x, z);
+      p.panic = COMBAT_CONFIG.panicTime;
+    }
+  }
+
+  /** explosion: knock down everyone close, scare everyone around */
+  blast(x: number, z: number, r: number) {
+    this.peds.forEach((p, i) => {
+      const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+      if (d < r) this.knock(i, dx / (d || 1), dz / (d || 1), 9 * (1 - d / r) + 2);
+    });
+    this.panic(x, z, r * 5);
+  }
+
   update(dt: number, px: number, pz: number, speed: number, t: number) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     const pos = new THREE.Vector3();
@@ -149,7 +230,8 @@ export class Life {
       const dxp = p.x - px, dzp = p.z - pz;
       const d2 = dxp * dxp + dzp * dzp;
       if (d2 > 260 * 260 && p.flee <= 0) {
-        // far away: cheap update, hide
+        // far away: cheap update, hide, forget any knock-down
+        p.down = 0; p.fall = 0; p.panic = 0;
         p.s += p.dir * p.speed * dt;
         if (p.s < 0 || p.s > p.e.length) { p.dir *= -1; p.s = Math.max(0, Math.min(p.e.length, p.s)); }
         m.makeScale(0, 0, 0);
@@ -159,10 +241,28 @@ export class Life {
         continue;
       }
       let bob = 0, tilt = 0;
-      if (p.fallen > 0) {
-        p.fallen -= dt;
-        tilt = Math.PI / 2;
-        if (p.fallen <= 0) { p.flee = 0; }
+      if (p.down > 0 || p.fall > 0) {
+        // knocked down: topple backwards, slide, lie still, then get up and run
+        if (p.down > 0) {
+          p.down -= dt;
+          p.fall = Math.min(1, p.fall + dt * 4.5);
+          const sp = Math.hypot(p.kvx, p.kvz);
+          if (sp > 0.05) {
+            p.kx += p.kvx * dt; p.kz += p.kvz * dt;
+            const f = Math.max(0, 1 - dt * 5);
+            p.kvx *= f; p.kvz *= f;
+            p.ky = this.net.surfaceAt(p.kx, p.kz, p.ky + 0.4, this.surf).h;
+          }
+          if (p.down <= 0) { p.panic = COMBAT_CONFIG.panicTime; this.fleeFrom(p, px, pz); }
+        } else p.fall = Math.max(0, p.fall - dt * 1.8);
+        // ease the fall (fast start, settle) and blend back to the path while getting up
+        const f = p.fall, e = 1 - (1 - f) * (1 - f);
+        tilt = e * Math.PI / 2;
+        const pt = this.net.pointAt(p.e, p.s);
+        const pathX = pt.x - pt.tz * p.off, pathZ = pt.z + pt.tx * p.off, pathY = pt.h + SIDEWALK_Y;
+        const w = p.down > 0 ? 1 : f;
+        p.x = pathX + (p.kx - pathX) * w; p.z = pathZ + (p.kz - pathZ) * w; p.y = pathY + (p.ky - pathY) * w;
+        if (p.down <= 0 && p.fall <= 0) p.flee = 0;
       } else if (p.flee > 0) {
         // diving out of the way
         p.flee -= dt;
@@ -175,19 +275,21 @@ export class Life {
           p.x = pt.x - pt.tz * p.off; p.z = pt.z + pt.tx * p.off;
         }
       } else {
-        if (!p.standing) {
-          p.s += p.dir * p.speed * dt;
+        const running = p.panic > 0;
+        if (running) p.panic -= dt;
+        if (!p.standing || running) {
+          p.s += p.dir * (running ? 5.2 : p.speed) * dt;
           if (p.s < 0 || p.s > p.e.length) { p.dir *= -1; p.s = Math.max(0, Math.min(p.e.length, p.s)); }
         }
         const pt = this.net.pointAt(p.e, p.s);
         p.x = pt.x - pt.tz * p.off; p.z = pt.z + pt.tx * p.off;
         p.y = pt.h + SIDEWALK_Y;
-        p.ang = Math.atan2(pt.tx * p.dir, pt.tz * p.dir) + (p.standing ? 1.2 : 0);
-        bob = p.standing ? 0 : Math.abs(Math.sin(t * 6 * p.speed + p.phase)) * 0.05;
+        p.ang = Math.atan2(pt.tx * p.dir, pt.tz * p.dir) + (p.standing && !running ? 1.2 : 0);
+        bob = running ? Math.abs(Math.sin(t * 15 + p.phase)) * 0.1 : p.standing ? 0 : Math.abs(Math.sin(t * 6 * p.speed + p.phase)) * 0.05;
         // react to the player car
         if (d2 < 49 && speed > 2.5) {
           const d = Math.sqrt(d2) || 1;
-          if (d2 < 3.2 && speed > 7) { p.fallen = 3.5; }
+          if (d2 < 3.2 && speed > 7) this.knock(i, dxp / d, dzp / d, Math.min(6, speed * 0.4), 3.5);
           else { p.flee = 1.1; p.fvx = (dxp / d) * 5.5; p.fvz = (dzp / d) * 5.5; }
         }
       }

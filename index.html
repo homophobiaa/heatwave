@@ -41,6 +41,13 @@
         <b>W/S</b> drive &nbsp; <b>A/D</b> steer &nbsp; <b>SPACE</b> handbrake &nbsp; <b>C</b> camera &nbsp; <b>V</b> look back &nbsp; <b>F</b> exit car &nbsp; <b>M</b> map &nbsp; <b>H</b> horn &nbsp; <b>L</b> lights &nbsp; <b>T</b> time of day &nbsp; <b>R</b> reset &nbsp; <b>ESC</b> menu
       </div>
       <div id="toast"></div>
+      <div id="xhair" class="hidden"><i></i><i></i><i></i><i></i><b></b></div>
+      <div id="weapon" class="hidden">
+        <div id="weapon-slots"><span data-w="fists">FISTS</span><span data-w="pistol">PISTOL</span><span data-w="smg">SMG</span><span data-w="shotgun">SHOTGUN</span></div>
+        <div id="weapon-name"></div>
+        <div id="weapon-ammo"><span id="ammo-mag">0</span><span id="ammo-max">/ 0</span></div>
+        <div id="weapon-reload"><div></div></div>
+      </div>
       <div id="prompt">Press <b>F</b> to enter vehicle</div>
     </div>
 
@@ -55,7 +62,8 @@
           <div class="row"><span>Units</span><div class="opts" id="opt-units"><button data-u="mph">MPH</button><button data-u="kmh">KM/H</button></div></div>
           <div class="controls">
             W / ↑ accelerate · S / ↓ brake &amp; reverse · A D / ← → steer · Space handbrake<br/>
-            M / Tab full map (click to set a GPS waypoint) · F get in / out of cars (any parked car works) · On foot: WASD walk, Shift sprint, Space jump<br/>C camera · V look back · Mouse free-look (click to lock) · H horn · L headlights · T time of day · R reset to road · Gamepad supported
+            M / Tab full map (click to set a GPS waypoint) · F get in / out of cars (any parked car works) · On foot: WASD walk, Shift sprint, Space jump<br/>
+            Weapons (on foot): 1–4 or mouse wheel to switch · right mouse aim · left mouse shoot · R reload · Gamepad LT aim, RT shoot, LB/RB switch<br/>C camera · V look back · Mouse free-look (click to lock) · H horn · L headlights · T time of day · R reset to road · Gamepad supported
           </div>
         </div>
       </div>

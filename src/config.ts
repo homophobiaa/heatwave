@@ -87,7 +87,33 @@ export const CAMERA_CONFIG = {
   mouseSensitivity: 0.0026,
 };
 
-export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+export type WeaponId = 'pistol' | 'smg' | 'shotgun';
+
+/** Arcade weapons: hitscan, infinite reserve ammo, magazines with reloads. */
+export const WEAPON_CONFIG: Record<WeaponId, {
+  name: string; damage: number; pellets: number; rate: number; auto: boolean; mag: number; reload: number;
+  spread: number; spreadPerShot: number; spreadMax: number; recoil: number; range: number; force: number; shake: number;
+}> = {
+  // rate = seconds between shots; spread in radians (cone half-angle)
+  pistol: { name: 'Pistol', damage: 22, pellets: 1, rate: 0.16, auto: false, mag: 12, reload: 1.1, spread: 0.006, spreadPerShot: 0.018, spreadMax: 0.06, recoil: 0.035, range: 160, force: 4, shake: 0.18 },
+  smg: { name: 'Micro SMG', damage: 11, pellets: 1, rate: 0.07, auto: true, mag: 30, reload: 1.5, spread: 0.014, spreadPerShot: 0.008, spreadMax: 0.07, recoil: 0.016, range: 130, force: 3, shake: 0.12 },
+  shotgun: { name: 'Pump Shotgun', damage: 12, pellets: 9, rate: 0.85, auto: false, mag: 6, reload: 2.2, spread: 0.06, spreadPerShot: 0, spreadMax: 0.06, recoil: 0.09, range: 60, force: 3, shake: 0.45 },
+};
+
+export const COMBAT_CONFIG = {
+  carHealth: 100,
+  burnTime: 2.6, // seconds a wrecked car burns before exploding
+  explosionRadius: 9,
+  explosionDamage: 120, // to other cars at the centre, falling off with distance
+  pedKnockdown: 7, // seconds a hit pedestrian stays down
+  panicRadius: 45, // gunfire scares people and drivers within this range
+  panicTime: 10,
+  aimFov: 50,
+  aimDistance: 2.7,
+  aimShoulder: 0.8,
+};
+
+export type Quality ='low' | 'medium' | 'high' | 'ultra';
 
 export const QUALITY_PRESETS: Record<Quality, {
   pixelRatio: number; shadows: boolean; shadowSize: number; shadowRange: number;

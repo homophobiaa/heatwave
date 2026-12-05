@@ -3,6 +3,8 @@ import { clamp, damp, wrapAngle } from '../utils/math';
 import type { RoadNetwork, SurfaceInfo } from '../world/roads/RoadNetwork';
 import type { StaticColliders, Contact } from '../physics/Colliders';
 import { terrainHeight, WATER_LEVEL } from '../world/geo';
+import { buildGun, MUZZLE } from '../weapons/GunModel';
+import type { WeaponId } from '../config';
 
 export interface Obb { x: number; z: number; hx: number; hz: number; ang: number; y0: number; y1: number }
 
@@ -16,6 +18,16 @@ export class CharacterVisual {
   private armL = new THREE.Group(); private armR = new THREE.Group();
   private torso: THREE.Mesh;
   private cycle = 0;
+  /** gun held in the right hand; one mesh per weapon, only the current one visible */
+  private hand = new THREE.Group();
+  private guns = new Map<WeaponId, THREE.Mesh>();
+  private weapon: WeaponId | null = null;
+  /** 0 = relaxed, 1 = arms up aiming */
+  aim = 0;
+  /** aim pitch in radians (+ = up) */
+  aimPitch = 0;
+  private kick = 0;
+  private walk = { l: 0, r: 0 };
 
   constructor() {
     const mat = (c: number, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -51,8 +63,30 @@ export class CharacterVisual {
       g.position.set(x, 0.56, 0);
       g.add(box(0.12, 0.3, 0.13, shirt, -0.13));
       g.add(box(0.1, 0.3, 0.11, skin, -0.42));
+      g.rotation.order = 'YXZ';
       this.hips.add(g);
     }
+    // the hand holder maps gun space (+Z barrel, +Y up) onto the arm: barrel along the arm (-Y)
+    this.hand.position.set(0, -0.56, 0.02);
+    this.hand.rotation.x = Math.PI / 2;
+    this.armR.add(this.hand);
+  }
+
+  setWeapon(id: WeaponId | null) {
+    this.weapon = id;
+    if (id && !this.guns.has(id)) { const g = buildGun(id); this.guns.set(id, g); this.hand.add(g); }
+    this.guns.forEach((g, k) => (g.visible = k === id));
+  }
+
+  /** recoil kick of the arms */
+  recoil(amount: number) { this.kick = Math.min(0.5, this.kick + amount); }
+
+  /** world position of the current muzzle */
+  muzzle(out: THREE.Vector3) {
+    const g = this.weapon ? this.guns.get(this.weapon) : null;
+    if (!g) return out.copy(this.root.position).setY(this.root.position.y + 1.4);
+    this.root.updateMatrixWorld(true);
+    return out.copy(MUZZLE[this.weapon!]).applyMatrix4(g.matrixWorld);
   }
 
   animate(dt: number, speed: number, airborne: boolean) {
@@ -62,16 +96,26 @@ export class CharacterVisual {
     const s = Math.sin(this.cycle);
     const k = 1 - Math.exp(-dt * 14);
     const set = (g: THREE.Group, v: number) => { g.rotation.x += (v - g.rotation.x) * k; };
-    if (airborne) {
-      set(this.legL, -0.5); set(this.legR, 0.3); set(this.armL, -2.4); set(this.armR, -2.4);
-    } else {
-      set(this.legL, s * amp); set(this.legR, -s * amp);
-      set(this.armL, -s * amp * 0.9); set(this.armR, s * amp * 0.9);
-    }
+    // arms: smoothed walk swing, then blended into the aim pose
+    const w = this.walk;
+    const armT = airborne ? [-2.4, -2.4] : [-s * amp * 0.9, s * amp * 0.9];
+    if (airborne) { set(this.legL, -0.5); set(this.legR, 0.3); }
+    else { set(this.legL, s * amp); set(this.legR, -s * amp); }
+    w.l += (armT[0] - w.l) * k; w.r += (armT[1] - w.r) * k;
+    this.kick *= Math.exp(-dt * 14);
+    const a = this.weapon ? this.aim : 0;
+    // relaxed with a gun: hold it low and slightly forward, less swing
+    const relaxedR = this.weapon ? w.r * 0.4 - 0.35 : w.r;
+    const raise = -Math.PI / 2 - this.aimPitch - this.kick;
+    const two = this.weapon === 'pistol' ? 0.85 : 1;
+    this.armR.rotation.x = relaxedR * (1 - a) + raise * a;
+    this.armR.rotation.y = 0.12 * a;
+    this.armL.rotation.x = w.l * (1 - a * two) + (raise + 0.12) * a * two;
+    this.armL.rotation.y = -0.62 * a * two;
     // bob and lean
     this.hips.position.y = 0.95 + (speed > 0.15 && !airborne ? Math.abs(Math.cos(this.cycle)) * 0.05 * (0.5 + run) : 0);
     this.hips.rotation.x += (run * 0.18 - this.hips.rotation.x) * k;
-    this.torso.rotation.y = Math.sin(this.cycle) * 0.08 * run;
+    this.torso.rotation.y = Math.sin(this.cycle) * 0.08 * run * (1 - this.aim);
   }
 }
 
@@ -97,19 +141,21 @@ export class OnFoot {
   }
 
   /** move: input relative to camera yaw */
-  update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean }, camYaw: number, obstacles: Obb[]) {
+  /** while aiming the character faces the camera and strafes at walking pace */
+  update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean }, camYaw: number, obstacles: Obb[]) {
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     // camera right = (-cos, sin) in our convention (local -x)
     const rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
     let mx = fx * inp.fwd + rx * inp.right, mz = fz * inp.fwd + rz * inp.right;
     const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
-    const maxSpeed = inp.sprint ? 6.8 : 2.4;
+    const maxSpeed = inp.aim ? 2.2 : inp.sprint ? 6.8 : 2.4;
     const tvx = mx * maxSpeed, tvz = mz * maxSpeed;
     const accel = this.airborne ? 2 : 12;
     this.vx += (tvx - this.vx) * Math.min(1, dt * accel);
     this.vz += (tvz - this.vz) * Math.min(1, dt * accel);
-    if (ml > 0.1) {
+    if (inp.aim) this.heading += wrapAngle(camYaw - this.heading) * damp(22, dt);
+    else if (ml > 0.1) {
       const target = Math.atan2(mx, mz);
       this.heading += wrapAngle(target - this.heading) * damp(12, dt);
     }

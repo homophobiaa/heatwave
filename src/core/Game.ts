@@ -18,6 +18,9 @@ import { distanceCull, CULL_SCALE } from '../utils/chunked';
 import { OnFoot } from '../player/OnFoot';
 import type { ParkedCar } from '../world/World';
 import type { Col } from '../physics/Colliders';
+import { WeaponFX } from '../weapons/WeaponFX';
+import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
+import { WEAPON_CONFIG, COMBAT_CONFIG } from '../config';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -59,6 +62,10 @@ export class Game {
   foot!: OnFoot;
   private engineOffTimer = 0;
   private ybWas = false;
+  fx = new WeaponFX();
+  weapons!: Weapons;
+  private padWas: boolean[] = [];
+  private hudWeapon = '';
   /** cars the player has left behind (full visuals kept in the scene) */
   private abandoned: { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col }[] = [];
 
@@ -108,6 +115,8 @@ export class Game {
     this.foot = new OnFoot(this.world.net, this.world.colliders);
     this.foot.visual.root.visible = false;
     this.scene.add(this.foot.visual.root);
+    this.scene.add(this.fx.group);
+    this.weapons = new Weapons(this.world.colliders, this.world.net, this.world.life, this.traffic, this.fx, this.audio);
     this.spawn();
     this.env.setQuality(this.quality);
     CULL_SCALE.v = QUALITY_PRESETS[this.quality].propsDistance / 650;
@@ -274,6 +283,8 @@ export class Game {
       this.foot.visual.root.visible = true;
       this.chase.startFoot(c.heading);
       $('speedo').classList.add('hidden');
+      $('weapon').classList.remove('hidden');
+      this.setHint(true);
       return;
     }
     const target = this.nearestCar();
@@ -308,8 +319,12 @@ export class Game {
     }
     this.onFoot = false;
     this.foot.visual.root.visible = false;
+    this.weapons.holster();
     this.chase.snap(this.car);
     $('speedo').classList.remove('hidden');
+    $('weapon').classList.add('hidden');
+    $('xhair').classList.add('hidden');
+    this.setHint(false);
     $('prompt').classList.remove('show');
   }
 
@@ -348,7 +363,7 @@ export class Game {
     if (this.started) {
       if (inp.hit('KeyC')) { this.chase.cycle(); this.toast(['STANDARD', 'FAR', 'CLOSE', 'BUMPER'][this.chase.mode] + ' CAMERA'); }
       if (inp.hit('KeyL')) { this.headlights = !this.headlights; this.toast(this.headlights ? 'HEADLIGHTS ON' : 'HEADLIGHTS OFF'); }
-      if (inp.hit('KeyR')) this.resetToRoad();
+      if (inp.hit('KeyR')) { if (this.onFoot && this.weapons.current) this.weapons.reload(); else this.resetToRoad(); }
       if (inp.hit('KeyT')) {
         const i = TIMES.indexOf(this.env.time);
         const t = TIMES[(i + 1) % TIMES.length];
@@ -391,12 +406,17 @@ export class Game {
         ...this.abandoned.map((a) => ({ x: a.x, z: a.z, hx: 1, hz: 2.3, ang: a.ang, y0: a.h, y1: a.h + 1.4 }))];
       const sprint = inp.down('ShiftLeft', 'ShiftRight') || !!gp?.buttons[0]?.pressed;
       const jump = inp.hit('Space') || !!gp?.buttons[2]?.pressed;
-      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint, jump }, this.chase.footYaw, obstacles);
+      this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);
+      const aiming = this.weapons.aiming;
+      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming, jump, aim: aiming }, this.chase.footYaw, obstacles);
     }
 
     // traffic + signals
     this.signalClock += dt;
-    this.traffic.update(dt, this.car, this.signalPhase);
+    this.traffic.update(dt, this.car, this.signalPhase, this.onFoot ? this.foot : undefined);
+    this.explosions();
+    this.traffic.effects(this.fx, dt);
+    this.fx.update(dt);
     this.world.props.updateSignals(this.signalPhase);
     const P = this.focus();
     this.world.life.update(dt, P.x, P.z, this.onFoot ? 0 : this.car.speed, GLOBAL_UNIFORMS.uTime.value);
@@ -410,7 +430,7 @@ export class Game {
 
     this.syncVisual(dt);
     this.effects(dt);
-    if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed });
+    if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
     else if (this.started) this.chase.update(dt, this.car);
     else this.intro(dt);
     distanceCull(this.camera.position.x, this.camera.position.z);
@@ -426,6 +446,96 @@ export class Game {
     });
     this.env.render();
     inp.endFrame();
+  }
+
+  /** weapon switching, aiming and firing on foot */
+  private updateWeapons(dt: number, obstacles: { x: number; z: number; hx: number; hz: number; ang: number; y0: number; y1: number }[], moving: boolean) {
+    const inp = this.input, gp = inp.gamepad, W = this.weapons;
+    const pad = (i: number) => { const now = !!gp?.buttons[i]?.pressed; const was = this.padWas[i]; this.padWas[i] = now; return now && !was; };
+    if (this.started) {
+      if (inp.hit('Digit1')) W.select(null);
+      WEAPON_ORDER.forEach((id, i) => { if (inp.hit(`Digit${i + 2}`)) W.select(id); });
+      if (inp.wheel) W.cycle(inp.wheel > 0 ? 1 : -1);
+      if (pad(5)) W.cycle(1);
+      if (pad(4)) W.cycle(-1);
+    }
+    const rt = (gp?.buttons[7]?.value ?? 0) > 0.4, lt = (gp?.buttons[6]?.value ?? 0) > 0.4;
+    const rtHit = pad(7);
+    W.setMoving(moving);
+    W.update(dt, {
+      trigger: this.started && (inp.down('Mouse0') || rt),
+      triggerHit: this.started && (inp.hit('Mouse0') || rtHit),
+      aim: this.started && (inp.down('Mouse2') || lt),
+    }, this.camera, this.foot, this.foot.visual, obstacles);
+    if (W.kick || W.shake) this.chase.recoil(W.kick, W.shake);
+    const v = this.foot.visual;
+    v.setWeapon(W.current);
+    v.aim = W.aim;
+    const d = this.camera.getWorldDirection(new THREE.Vector3());
+    v.aimPitch = Math.asin(Math.max(-1, Math.min(1, d.y))) + 0.04;
+  }
+
+  /** explosions raised by traffic this frame: effects, sound, shockwave */
+  private explosions() {
+    const P = this.focus();
+    for (const e of this.traffic.explosions) {
+      const p = new THREE.Vector3(e.x, e.y, e.z);
+      this.fx.explosion(p);
+      const d = Math.hypot(e.x - P.x, e.z - P.z);
+      this.audio.explosion(d);
+      this.world.life.blast(e.x, e.z, COMBAT_CONFIG.explosionRadius);
+      this.traffic.panic(e.x, e.z, COMBAT_CONFIG.panicRadius * 1.5);
+      const k = Math.max(0, 1 - d / 60);
+      this.chase.trauma = Math.min(1, this.chase.trauma + k * 0.9);
+      // shove the player's car if it is close
+      const R = COMBAT_CONFIG.explosionRadius;
+      const dc = Math.hypot(this.car.x - e.x, this.car.z - e.z);
+      if (!this.onFoot && dc < R) {
+        const f = (1 - dc / R) * 8;
+        this.car.vx += ((this.car.x - e.x) / (dc || 1)) * f;
+        this.car.vz += ((this.car.z - e.z) / (dc || 1)) * f;
+      }
+    }
+    this.traffic.explosions.length = 0;
+  }
+
+  private setHint(foot: boolean) {
+    $('hud').classList.toggle('foot', foot);
+    $('hint').innerHTML = foot
+      ? '<b>WASD</b> move &nbsp; <b>SHIFT</b> sprint &nbsp; <b>SPACE</b> jump &nbsp; <b>1–4</b> / <b>WHEEL</b> weapons &nbsp; <b>RMB</b> aim &nbsp; <b>LMB</b> shoot &nbsp; <b>R</b> reload &nbsp; <b>F</b> enter car &nbsp; <b>ESC</b> menu'
+      : '<b>W/S</b> drive &nbsp; <b>A/D</b> steer &nbsp; <b>SPACE</b> handbrake &nbsp; <b>C</b> camera &nbsp; <b>V</b> look back &nbsp; <b>F</b> exit car &nbsp; <b>M</b> map &nbsp; <b>H</b> horn &nbsp; <b>L</b> lights &nbsp; <b>T</b> time of day &nbsp; <b>R</b> reset &nbsp; <b>ESC</b> menu';
+    $('hint').classList.remove('gone');
+    this.hintTimer = 0;
+  }
+
+  private weaponHud() {
+    const W = this.weapons;
+    const id = W.current;
+    const key = `${id}|${id ? W.ammo[id] : 0}|${W.reloading > 0}`;
+    if (key !== this.hudWeapon) {
+      this.hudWeapon = key;
+      document.querySelectorAll('#weapon-slots span').forEach((s) => s.classList.toggle('on', (s as HTMLElement).dataset.w === (id ?? 'fists')));
+      $('weapon-name').textContent = id ? WEAPON_CONFIG[id].name : 'Unarmed';
+      $('weapon-ammo').style.visibility = id ? 'visible' : 'hidden';
+      if (id) {
+        const mag = W.ammo[id], max = WEAPON_CONFIG[id].mag;
+        $('ammo-mag').textContent = String(mag);
+        $('ammo-mag').classList.toggle('low', mag <= Math.ceil(max / 4));
+        $('ammo-max').textContent = `/ ${max}`;
+      }
+    }
+    const rl = $('weapon-reload');
+    rl.classList.toggle('show', W.reloading > 0);
+    if (id && W.reloading > 0) (rl.firstElementChild as HTMLElement).style.width = `${(1 - W.reloading / WEAPON_CONFIG[id].reload) * 100}%`;
+    // crosshair: gap shows the current spread
+    const x = $('xhair');
+    x.classList.toggle('hidden', !id);
+    if (id) {
+      const focal = innerHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
+      x.style.setProperty('--g', `${Math.round(4 + Math.tan(W.spread(this.foot.speed > 0.5)) * focal)}px`);
+      x.classList.toggle('relaxed', W.aim < 0.5);
+      x.classList.toggle('hit', W.hitMarker > 0);
+    }
   }
 
   /** global signal phase per node */
@@ -504,6 +614,7 @@ export class Game {
     $('gear').textContent = c.gear === 0 ? 'R' : String(c.gear);
     ($('rpmfill') as HTMLElement).style.width = `${Math.min(100, (c.rpm / c.C.revLimiter) * 100)}%`;
     if (this.onFoot) {
+      this.weaponHud();
       this.minimap.draw(this.foot.x, this.foot.z, this.foot.heading, this.chase.footYaw, 0.9);
       $('prompt').classList.toggle('show', !!this.nearestCar());
     } else this.minimap.draw(c.ix, c.iz, c.ih, this.chase.yaw, 0.62 - Math.min(c.speed, 60) * 0.004);
@@ -518,7 +629,7 @@ export class Game {
     }
     if (this.districtTimer > 0) { this.districtTimer -= dt; if (this.districtTimer <= 0) $('district').classList.remove('show'); }
     this.hintTimer += dt;
-    if (this.hintTimer > 4 && (drive.throttle > 0 || this.hintTimer > 25)) $('hint').classList.add('gone');
+    if (this.hintTimer > 4 && ((!this.onFoot && drive.throttle > 0) || this.hintTimer > (this.onFoot ? 12 : 25))) $('hint').classList.add('gone');
     this.gps(dt);
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) $('toast').classList.remove('show'); }
   }

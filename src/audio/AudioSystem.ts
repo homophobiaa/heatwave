@@ -180,6 +180,76 @@ export class AudioSystem {
     src.start(t, Math.random()); src.stop(t + 0.15);
   }
 
+  /** gunshot: sharp noise crack + low body thump + a late slapback echo off the buildings */
+  gunshot(kind: 'pistol' | 'smg' | 'shotgun') {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime;
+    const P = {
+      pistol: { vol: 0.9, crack: 2600, body: 150, len: 0.16, echo: 0.28 },
+      smg: { vol: 0.55, crack: 3200, body: 180, len: 0.09, echo: 0.16 },
+      shotgun: { vol: 1.2, crack: 1700, body: 90, len: 0.32, echo: 0.4 },
+    }[kind];
+    const burst = (at: number, vol: number, freq: number, len: number) => {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      src.playbackRate.value = 0.9 + Math.random() * 0.25;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+      f.frequency.setValueAtTime(freq * 2.5, at); f.frequency.exponentialRampToValueAtTime(Math.max(200, freq * 0.25), at + len);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.002); g.gain.exponentialRampToValueAtTime(0.001, at + len);
+      src.connect(f).connect(g).connect(this.master);
+      src.start(at, Math.random() * 1.5); src.stop(at + len + 0.05);
+    };
+    burst(t, P.vol, P.crack, P.len);
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(P.body, t); o.frequency.exponentialRampToValueAtTime(38, t + P.len);
+    const og = ctx.createGain(); og.gain.setValueAtTime(P.vol * 0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + P.len * 1.2);
+    o.connect(og).connect(this.master); o.start(t); o.stop(t + P.len * 1.3);
+    // city slapback
+    burst(t + 0.09 + Math.random() * 0.04, P.vol * P.echo, P.crack * 0.4, P.len * 2.2);
+  }
+
+  /** mechanical clicks: reload (two clacks) or an empty chamber */
+  click(reload = false) {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime;
+    const one = (at: number, freq: number, vol: number) => {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 4;
+      const g = ctx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.04);
+      src.connect(f).connect(g).connect(this.master); src.start(at, Math.random()); src.stop(at + 0.05);
+    };
+    if (reload) { one(t, 1800, 0.5); one(t + 0.32, 2600, 0.6); one(t + 0.42, 1500, 0.5); }
+    else one(t, 3200, 0.35);
+  }
+
+  /** bullet hitting a car: metallic ping */
+  ping() {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    const f0 = 1600 + Math.random() * 1400;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.6, t + 0.12);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.16);
+  }
+
+  /** big explosion: long low rumble, crackling debris; quieter with distance */
+  explosion(dist: number) {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + Math.min(0.4, dist / 340);
+    const vol = Math.min(1.4, 30 / Math.max(15, dist));
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.playbackRate.value = 0.55;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(140, t + 1.8);
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.4);
+    src.connect(f).connect(g).connect(this.master); src.start(t, Math.random()); src.stop(t + 2.5);
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(24, t + 1.2);
+    const og = ctx.createGain(); og.gain.setValueAtTime(vol * 1.1, t); og.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+    o.connect(og).connect(this.master); o.start(t); o.stop(t + 1.6);
+    for (let i = 0; i < 6; i++) setTimeout(() => this.pop(vol * 0.25, 300 + Math.random() * 500), 200 + Math.random() * 1400);
+  }
+
   impact(strength: number) {
     const ctx = this.ctx; if (!ctx) return;
     const t = ctx.currentTime;

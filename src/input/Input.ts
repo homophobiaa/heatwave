@@ -27,8 +27,18 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
     });
-    window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+    window.addEventListener('wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); }, { passive: false });
+    // mouse buttons are tracked like keys: Mouse0 (left), Mouse2 (right)
+    canvas.addEventListener('mousedown', (e) => {
+      const code = `Mouse${e.button}`;
+      if (!this.keys.has(code)) this.pressed.add(code);
+      this.keys.add(code);
+    });
+    window.addEventListener('mouseup', (e) => this.keys.delete(`Mouse${e.button}`));
   }
+
+  /** accumulated wheel notches this frame (+ = down) */
+  wheel = 0;
 
   requestLock() {
     if (!this.pointerLocked) this.canvas.requestPointerLock?.();
@@ -75,5 +85,6 @@ export class Input {
   endFrame() {
     this.pressed.clear();
     this.mouseDX = this.mouseDY = 0;
+    this.wheel = 0;
   }
 }

@@ -4,7 +4,8 @@ import { KINDS, type RoadEdge } from '../world/roads/roadTypes';
 import { buildCarGeometry, SHAPES } from '../vehicles/CarModel';
 import { mergeGeos } from '../world/World';
 import { RNG, clamp } from '../utils/math';
-import { PALETTE } from '../config';
+import { PALETTE, COMBAT_CONFIG } from '../config';
+import type { WeaponFX } from '../weapons/WeaponFX';
 import type { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 
@@ -17,12 +18,21 @@ interface Car {
   // knocked state
   crashed: number; vx: number; vz: number; spin: number;
   wheel: number;
+  // combat: health, burning fuse before exploding, wreck flag, airborne flip, panicked driving
+  hp: number; fuse: number; burnt: boolean; burnT: number;
+  vy: number; groundY: number; roll: number; rollV: number; panic: number;
   // turning through intersection
   turn: { p0: THREE.Vector3; p1: THREE.Vector3; p2: THREE.Vector3; t: number; len: number; next: RoadEdge; ndir: 1 | -1; nlane: number } | null;
 }
 
 const VARIANTS = ['sedan', 'suv', 'compact', 'coupe', 'sedan', 'suv'];
 const PER_VARIANT = 20;
+const WHITE = new THREE.Color(1, 1, 1);
+const CHARRED = new THREE.Color(0x1a1715);
+const CHARRED_DETAIL = new THREE.Color(0x2a2624);
+
+export interface TrafficHit { car: Car; t: number }
+export interface Explosion { x: number; y: number; z: number }
 
 /** Lightweight lane-following civilian traffic, rendered with instancing */
 export class Traffic {
@@ -59,6 +69,7 @@ export class Traffic {
       const b = new THREE.InstancedMesh(g.body, paint, PER_VARIANT);
       const d = new THREE.InstancedMesh(det, detail, PER_VARIANT);
       const w = new THREE.InstancedMesh(g.wheel, wheelMat, PER_VARIANT * 4);
+      for (let k = 0; k < PER_VARIANT; k++) { b.setColorAt(k, WHITE); d.setColorAt(k, WHITE); }
       for (const im of [b, d, w]) { im.count = 0; im.castShadow = true; im.frustumCulled = false; scene.add(im); }
       this.bodies.push(b); this.details.push(d); this.wheels.push(w);
       this.free.push(Array.from({ length: PER_VARIANT }, (_, k) => PER_VARIANT - 1 - k));
@@ -85,8 +96,11 @@ export class Traffic {
       const car: Car = {
         active: true, e, dir, lane, d: dir === 1 ? s : e.length - s, speed: k.speed * 0.8, target: k.speed,
         x: p.x, y: p.h, z: p.z, heading: 0, variant, slot, crashed: 0, vx: 0, vz: 0, spin: 0, wheel: 0, turn: null,
+        hp: COMBAT_CONFIG.carHealth, fuse: 0, burnt: false, burnT: 0, vy: 0, groundY: p.h, roll: 0, rollV: 0, panic: 0,
       };
       this.bodies[variant].setColorAt(slot, new THREE.Color(r.chance(0.08) ? 0xffd23f : r.pick(PALETTE.carPaints)));
+      this.details[variant].setColorAt(slot, WHITE);
+      this.colorsDirty = true;
       this.cars.push(car);
       return;
     }
@@ -106,24 +120,48 @@ export class Traffic {
     return { e: ne, dir: (ne.a === endNode ? 1 : -1) as 1 | -1 };
   }
 
-  update(dt: number, player: VehiclePhysics, phase: (n: number) => number) {
-    const px = player.x, pz = player.z;
+  /** explosions this frame, drained by Game for sound, camera shake and pedestrians */
+  explosions: Explosion[] = [];
+  private colorsDirty = false;
+
+  /** walker: the player on foot, treated as an obstacle in the lane and as the centre for spawning */
+  update(dt: number, player: VehiclePhysics, phase: (n: number) => number, walker?: { x: number; y: number; z: number }) {
+    const px = walker?.x ?? player.x, pz = walker?.z ?? player.z;
     this.cars = this.cars.filter((c) => c.active);
     if (this.cars.length < this.density) this.spawn(px, pz);
     for (const c of this.cars) {
       const dist = Math.hypot(c.x - px, c.z - pz);
       if (dist > 480) { this.despawn(c); continue; }
+      if (c.panic > 0) c.panic -= dt;
       if (c.crashed > 0) {
         c.crashed -= dt;
         c.x += c.vx * dt; c.z += c.vz * dt;
-        c.vx *= 1 - dt * 1.6; c.vz *= 1 - dt * 1.6;
-        c.heading += c.spin * dt; c.spin *= 1 - dt * 2;
-        if (c.crashed <= 0 && dist > 120) this.despawn(c);
+        const grounded = c.y <= c.groundY + 0.01 && c.vy === 0;
+        const fr = grounded ? 1.6 : 0.2;
+        c.vx *= 1 - dt * fr; c.vz *= 1 - dt * fr;
+        c.heading += c.spin * dt; c.spin *= 1 - dt * (grounded ? 2 : 0.3);
+        if (!grounded) {
+          // airborne after an explosion: fall, bounce once, settle on wheels or roof
+          c.vy -= 9.81 * dt;
+          c.y += c.vy * dt;
+          c.roll += c.rollV * dt;
+          if (c.y <= c.groundY) {
+            c.y = c.groundY;
+            if (c.vy < -5) { c.vy = -c.vy * 0.22; c.rollV *= 0.4; } else { c.vy = 0; c.rollV = 0; }
+          }
+        } else if (c.roll !== 0) {
+          const rest = Math.round(c.roll / Math.PI) * Math.PI;
+          c.roll += (rest - c.roll) * Math.min(1, dt * 6);
+        }
+        if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
+        if (c.burnT > 0) c.burnT -= dt;
+        if (c.crashed <= 0 && dist > 120) { this.despawn(c); continue; }
+        // knocked off its lane: stays put until it is far enough away to despawn unseen
         if (c.crashed <= 0) c.crashed = 0.5;
         continue;
       }
       // desired speed: slow for cars ahead and red lights
-      let target = KINDS[c.e.kind].speed;
+      let target = KINDS[c.e.kind].speed * (c.panic > 0 ? 1.55 : 1);
       const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
       let gap = 1e9;
       for (const o of this.cars) {
@@ -135,17 +173,24 @@ export class Traffic {
         if (lat < 2.2 && Math.abs(o.y - c.y) < 3) gap = Math.min(gap, ahead);
       }
       {
-        const dx = px - c.x, dz = pz - c.z;
+        const dx = player.x - c.x, dz = player.z - c.z;
         const ahead = dx * fx + dz * fz;
         const lat = Math.abs(dx * fz - dz * fx);
         if (ahead > 0 && ahead < 40 && lat < 2.6 && Math.abs(player.y - c.y) < 3) gap = Math.min(gap, ahead);
+      }
+      if (walker) {
+        // stop for the player on foot
+        const dx = walker.x - c.x, dz = walker.z - c.z;
+        const ahead = dx * fx + dz * fz;
+        const lat = Math.abs(dx * fz - dz * fx);
+        if (ahead > 0 && ahead < 30 && lat < 1.9 && Math.abs(walker.y - c.y) < 3) gap = Math.min(gap, ahead + 2);
       }
       if (gap < 40) target = Math.min(target, Math.max(0, (gap - 7) * 0.7));
       if (!c.turn) {
         const remain = c.e.length - c.d;
         const endNode = c.dir === 1 ? c.e.b : c.e.a;
         const node = this.net.nodes[endNode];
-        if (node.signal && remain < node.trim + 18) {
+        if (node.signal && remain < node.trim + 18 && c.panic <= 0) {
           // which axis is this edge?
           const ph = phase(endNode);
           const idx = node.edges.indexOf(c.e.id);
@@ -205,8 +250,8 @@ export class Traffic {
         }
       }
       c.wheel += (c.speed / 0.34) * dt;
-      // collision with player (simple circle push)
-      const dx = c.x - px, dz = c.z - pz;
+      // collision with player car (simple circle push)
+      const dx = c.x - player.x, dz = c.z - player.z;
       const d2 = dx * dx + dz * dz;
       if (d2 < 9 && Math.abs(player.y - c.y) < 2) {
         const d = Math.sqrt(d2) || 1;
@@ -231,6 +276,104 @@ export class Traffic {
     this.render();
   }
 
+  /** ray vs. car boxes (in each car's frame) */
+  hitTest(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, tMax: number): TrafficHit | null {
+    let best: TrafficHit | null = null, bt = tMax;
+    for (const c of this.cars) {
+      if (!c.active) continue;
+      const S = this.shapes[c.variant];
+      const rx = ox - c.x, rz = oz - c.z;
+      // quick reject on the distance along the ray
+      const tc = -(rx * dx + rz * dz);
+      if (tc < -4 || tc > bt + 4) continue;
+      const cs = Math.cos(c.heading), sn = Math.sin(c.heading);
+      // local axes: x = (cos, -sin), z = (sin, cos)
+      const lx = rx * cs - rz * sn, lz = rx * sn + rz * cs;
+      const flipped = Math.abs(c.roll) > 1.2;
+      const ly = oy - c.y;
+      const ldx = dx * cs - dz * sn, ldz = dx * sn + dz * cs;
+      let t0 = 0, t1 = bt;
+      const slab = (o: number, d: number, lo: number, hi: number) => {
+        if (Math.abs(d) < 1e-8) return o >= lo && o <= hi;
+        let a = (lo - o) / d, b = (hi - o) / d;
+        if (a > b) [a, b] = [b, a];
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+        return t0 <= t1;
+      };
+      if (!slab(lx, ldx, -S.width / 2, S.width / 2) || !slab(lz, ldz, -S.length / 2, S.length / 2) || !slab(ly, dy, S.sill * 0.5, S.roof)) continue;
+      // the cabin is shorter than the body: reject the empty space above hood and trunk
+      const hy = ly + dy * t0, hz = lz + ldz * t0;
+      if (!flipped && hy > S.belt + 0.05 && (hz > S.cabinFront + 0.25 || hz < S.cabinRear - 0.25)) {
+        // the ray may still hit the cabin further along; step past the corner and retest once
+        continue;
+      }
+      if (t0 < bt) { bt = t0; best = { car: c, t: t0 }; }
+    }
+    return best;
+  }
+
+  /** shoot a car: (dx, dz) is the bullet direction */
+  damage(c: Car, amount: number, dx: number, dz: number) {
+    if (c.burnt) return;
+    c.panic = COMBAT_CONFIG.panicTime;
+    c.hp -= amount;
+    if (c.hp <= 0 && c.fuse <= 0) {
+      // engine catches fire: the car coasts to a stop and burns, then explodes
+      c.fuse = COMBAT_CONFIG.burnTime;
+      if (c.crashed <= 0) {
+        c.vx = Math.sin(c.heading) * c.speed; c.vz = Math.cos(c.heading) * c.speed;
+        c.groundY = c.y;
+      }
+      c.crashed = 1e4;
+      c.vx += dx * 0.5; c.vz += dz * 0.5;
+      c.spin += (Math.random() - 0.5) * 0.4;
+      c.turn = null;
+    }
+  }
+
+  /** gunfire nearby: drivers floor it and run lights */
+  panic(x: number, z: number, r: number) {
+    for (const c of this.cars) if ((c.x - x) ** 2 + (c.z - z) ** 2 < r * r) c.panic = COMBAT_CONFIG.panicTime;
+  }
+
+  private explode(c: Car) {
+    c.burnt = true; c.hp = 0; c.fuse = 0; c.burnT = 18;
+    c.crashed = 40;
+    c.vy = 6.5 + Math.random() * 3;
+    c.rollV = (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2.5);
+    c.spin += (Math.random() - 0.5) * 2;
+    this.bodies[c.variant].setColorAt(c.slot, CHARRED);
+    this.details[c.variant].setColorAt(c.slot, CHARRED_DETAIL);
+    this.colorsDirty = true;
+    this.explosions.push({ x: c.x, y: c.y, z: c.z });
+    // shockwave: shove and damage nearby cars (chain reactions)
+    const R = COMBAT_CONFIG.explosionRadius;
+    for (const o of this.cars) {
+      if (o === c || !o.active || o.burnt) continue;
+      const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1;
+      if (d > R) continue;
+      const k = 1 - d / R;
+      if (o.crashed <= 0) { o.crashed = 3; o.vx = Math.sin(o.heading) * o.speed; o.vz = Math.cos(o.heading) * o.speed; o.turn = null; o.groundY = o.y; }
+      o.vx += (dx / d) * 9 * k; o.vz += (dz / d) * 9 * k;
+      o.spin += (Math.random() - 0.5) * 3 * k;
+      this.damage(o, COMBAT_CONFIG.explosionDamage * k, dx / d, dz / d);
+      if (o.fuse > 0) o.fuse = Math.min(o.fuse, 0.4 + Math.random() * 0.6);
+    }
+  }
+
+  /** fire, smoke and smoulder from damaged cars */
+  effects(fx: WeaponFX, dt: number) {
+    for (const c of this.cars) {
+      if (!c.active) continue;
+      const S = this.shapes[c.variant];
+      const f = S.length * 0.32;
+      const hx = c.x + Math.sin(c.heading) * f, hz = c.z + Math.cos(c.heading) * f;
+      if (c.fuse > 0) fx.burn(hx, c.y + S.hood, hz, dt, 1);
+      else if (c.burnt && c.burnT > 0) fx.burn(c.x, c.y + (Math.abs(c.roll) > 1.2 ? 0.5 : S.belt), c.z, dt, Math.min(1, c.burnT / 8) + 0.3);
+      else if (!c.burnt && c.hp < 45) fx.smoulder(hx, c.y + S.hood, hz, dt);
+    }
+  }
+
   private axisCache = new Map<number, number[]>();
   private axisOf(node: number, idx: number) {
     let axes = this.axisCache.get(node);
@@ -250,6 +393,7 @@ export class Traffic {
     return axes[idx] ?? 0;
   }
 
+  private eul = new THREE.Euler();
   private render() {
     const counts = VARIANTS.map(() => 0);
     const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
@@ -265,8 +409,10 @@ export class Traffic {
     for (const c of this.cars) {
       if (!c.active) continue;
       const S = this.shapes[c.variant];
-      this.q.setFromAxisAngle(up, c.heading);
-      this.m.compose(new THREE.Vector3(c.x, c.y, c.z), this.q, one);
+      if (c.roll !== 0) this.q.setFromEuler(this.eul.set(0, c.heading, c.roll, 'YXZ'));
+      else this.q.setFromAxisAngle(up, c.heading);
+      // lift the body while it rolls so an upside-down car rests on its roof
+      this.m.compose(new THREE.Vector3(c.x, c.y + S.roof * 0.5 * (1 - Math.cos(c.roll)), c.z), this.q, one);
       this.bodies[c.variant].setMatrixAt(c.slot, this.m);
       this.details[c.variant].setMatrixAt(c.slot, this.m);
       let w = 0;
@@ -279,12 +425,17 @@ export class Traffic {
       }
       counts[c.variant] = Math.max(counts[c.variant], c.slot + 1);
     }
+    const dirty = this.colorsDirty;
     for (let v = 0; v < VARIANTS.length; v++) {
       this.bodies[v].count = counts[v]; this.details[v].count = counts[v]; this.wheels[v].count = counts[v] * 4;
       this.bodies[v].instanceMatrix.needsUpdate = true;
       this.details[v].instanceMatrix.needsUpdate = true;
       this.wheels[v].instanceMatrix.needsUpdate = true;
-      const ic = this.bodies[v].instanceColor; if (ic) ic.needsUpdate = true;
+      if (dirty) {
+        const ic = this.bodies[v].instanceColor; if (ic) ic.needsUpdate = true;
+        const dc = this.details[v].instanceColor; if (dc) dc.needsUpdate = true;
+      }
     }
+    this.colorsDirty = false;
   }
 }
