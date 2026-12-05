@@ -80,7 +80,7 @@ export class Game {
   }
 
   async load(progress: (p: number, m: string) => void) {
-    const saved = (localStorage.getItem('leonida.quality') as Quality) || 'high';
+    const saved = ((localStorage.getItem('heatwave.quality') ?? localStorage.getItem('leonida.quality')) as Quality) || 'high';
     this.quality = QUALITY_PRESETS[saved] ? saved : 'high';
     await this.world.build(progress, QUALITY_PRESETS[this.quality].vegetation);
     this.scene.add(this.world.group);
@@ -179,7 +179,7 @@ export class Game {
       if (b.dataset.act === 'resume') this.setPaused(false);
       if (b.dataset.q) {
         this.quality = b.dataset.q as Quality;
-        localStorage.setItem('leonida.quality', this.quality);
+        localStorage.setItem('heatwave.quality', this.quality);
         this.env.setQuality(this.quality);
         CULL_SCALE.v = QUALITY_PRESETS[this.quality].propsDistance / 650;
         this.traffic.setDensity(QUALITY_PRESETS[this.quality].traffic);

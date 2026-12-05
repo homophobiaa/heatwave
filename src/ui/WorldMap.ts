@@ -198,7 +198,7 @@ export class BigMap {
     this.el.className = 'hidden';
     this.el.innerHTML = `
       <canvas></canvas>
-      <div class="bm-header"><span class="bm-title">LEONIDA</span><span class="bm-sub">MAP</span></div>
+      <div class="bm-header"><span class="bm-title">HEATWAVE</span><span class="bm-sub">MAP</span></div>
       <div class="bm-info"></div>
       <div class="bm-legend">
         <div><i style="background:#f0b43c"></i>Turnpike / ramps</div>

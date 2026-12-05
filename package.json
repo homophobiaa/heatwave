@@ -1,7 +1,13 @@
 {
-  "name": "leonida",
+  "name": "heatwave",
   "private": true,
   "version": "0.1.0",
+  "description": "An experimental open-world browser game inspired by GTA VI, built with Three.js.",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/homophobiaa/heatwave.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
