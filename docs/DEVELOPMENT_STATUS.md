@@ -8,9 +8,10 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
-1. **Weapons** (arcade scope, chosen by the agent since the owner left scope open): pistol, micro SMG and pump shotgun on foot; aim, hip fire, reload, recoil, spread; muzzle flash light, tracers, impacts; pedestrians knocked down and fleeing; traffic that panics, burns and explodes with chain reactions; traffic stops for the walker; crosshair and ammo HUD; synthesized gun sounds. Code in `src/weapons/`, tunables in `WEAPON_CONFIG`/`COMBAT_CONFIG`.
-2. Project named Heatwave, published to GitHub with a layered commit history; repository, CI, agent instructions and the `docs/` set.
-3. Before that: compact-world pass, full map with GPS, on-foot play and car swapping, detail pass, handling and camera polish.
+1. **Every car drivable and destroyable**: carjacking traffic (F), and parked, left-behind and own cars that burn and explode with chain reactions (`src/vehicles/CarDamage.ts`). Fixed a growing light count when taking cars.
+2. **Weapons** (arcade scope, chosen by the agent since the owner left scope open): pistol, micro SMG and pump shotgun on foot; aim, hip fire, reload, recoil, spread; muzzle flash light, tracers, impacts; pedestrians knocked down and fleeing; traffic that panics, burns and explodes with chain reactions; traffic stops for the walker; crosshair and ammo HUD; synthesized gun sounds. Code in `src/weapons/`, tunables in `WEAPON_CONFIG`/`COMBAT_CONFIG`.
+3. Project named Heatwave, published to GitHub with a layered commit history; repository, CI, agent instructions and the `docs/` set.
+4. Before that: compact-world pass, full map with GPS, on-foot play and car swapping, detail pass, handling and camera polish.
 
 ## Current priorities
 
@@ -24,7 +25,9 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 
 - Highway billboards and overhead signs look blank/dark from behind (single-sided faces); seen in the drift screenshot.
 - Pedestrians react to the car and to gunfire, but not to the walker bumping into them. Traffic stops for the walker but does not steer around them.
-- Guns: no shooting from cars; parked cars and your own car only spark when shot (they cannot burn); beach-goers cannot be hit; no bullet decals. A burning car's fire and smoke share pooled particles, so many simultaneous wrecks thin each other out.
+- Guns: no shooting from cars; beach-goers cannot be hit; no bullet decals.
+- Carjacking has no visible driver; the traffic car simply becomes yours. Every car still drives with the supercar's physics.
+- Loose cars (left behind, promoted parked cars, wrecks) accumulate without a cap. A burning car's fire and smoke share pooled particles, so many simultaneous wrecks thin each other out.
 - Explosions very close to the camera at night still bloom out most of the frame for a moment (by design it is a flash, but it may be too much).
 - Traffic cars knocked off their lane (crashes, explosion shoves) stay where they stop until they despawn out of sight.
 - Every car handles like the supercar, and uses its collision box.
@@ -44,6 +47,7 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 
 - **Type-check and production build**: pass (`npm run typecheck`, `npm run build`). Bundle ~748 kB (212 kB gzip).
 - **Weapons (scripted, in the in-app browser with the render loop paused and frames stepped by `game.frame`)**: aimed pistol shot knocks a pedestrian down, it lies ~7 s, gets up and flees for 10 s; 12 of 14 nearby pedestrians panicked from one shotgun blast; ten SMG hits wreck a moving car, which burns 2.6 s, explodes, flips (once landed on its roof), stays charred and burning; hip fire raises the gun and fires within ~5 frames; magazine empties into an automatic reload; getting back in the car hides the weapon HUD. Screenshots inspected at golden hour and night (muzzle light, fire, smoke column, explosion). No console errors. `htest()` numbers unchanged after the change (same as below).
+- **Car destruction and carjacking (scripted, same method)**: carjacked a traffic SUV and drove it at 20 m/s; the scene light count stayed at 5. Shot a parked car: it became a full car, burned, exploded and landed on its roof; the blast cost the player's car 67 hp. Shot the player's car until it exploded: charred and no longer enterable. A burning car exploding while driven ejected the player. No console errors; `htest()` unchanged.
 - **Weapons performance**: about 441 draw calls / 2.34 M triangles driving, 456 / 2.31 M on foot armed, 453 / 2.21 M with a burning wreck (scene pass, same preview browser). Effects add ~3 draw calls.
 - **Weapons not tested**: real mouse and gamepad aiming feel, sound by ear, many simultaneous wrecks, long sessions.
 - **Scripted handling (`htest()`)**: 0–60 mph in about 4.2 s, 0–100 mph in about 7.5 s, ~164 mph after 20 s, 30 m/s to stop in about 2.7 s; a quick lane change at ~134 mph and a 67 mph slalom stay under 0.15 rear slip; handbrake drifts and donuts reach 0.8–1.1 slip and recover within a couple of seconds.

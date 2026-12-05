@@ -73,12 +73,12 @@ Environmental detail follows logic: street furniture on sidewalks, palms on medi
 Implemented today **[Implemented]**:
 
 - Free-roam driving in a supercar from spawn on Ocean Drive; no objectives required.
-- Get out of the car (F) and walk, sprint (Shift) and jump (Space); get into your car or **any parked car** (the car you leave stays where you left it).
+- Get out of the car (F) and walk, sprint (Shift) and jump (Space); get into your car, **any parked car**, or **carjack any traffic car** (it becomes a full physics car; the car you leave stays where you left it).
 - Civilian traffic obeys signals and slows for obstacles (including the player on foot); shoving it makes cars crash and spin.
 - Pedestrians walk sidewalks and dive out of the way of a fast car; a very fast hit knocks them down for a few seconds.
 - **Weapons (on foot)**: unarmed, pistol, micro SMG, pump shotgun (1–4 or wheel). Hold right mouse to aim over the shoulder, left mouse to shoot (hip fire works too), R to reload; reserve ammo is infinite. Arcade hitscan with spread that grows with sustained fire.
   - Pedestrians hit are knocked over backwards, lie down for a few seconds, then get up and run. Gunfire makes everyone within ~45 m flee and drivers floor it through red lights.
-  - Cars take damage, smoke when badly hit, catch fire when wrecked, then explode after a couple of seconds: they flip into the air, land charred (sometimes on the roof) and keep burning. The blast knocks down pedestrians, shoves and damages nearby cars (chain reactions) and pushes the player's car.
+  - Every car takes damage (traffic, parked, left behind and the player's own): it smokes when badly hit, catches fire when wrecked, then explodes after a couple of seconds, flipping into the air and landing charred (sometimes on the roof) while it keeps burning. Wrecks cannot be entered. The blast knocks down pedestrians, shoves and damages nearby cars (chain reactions) and pushes the player's car. A burning car can still be driven; if it explodes with the player inside, the player is thrown out unhurt.
   - No health, wanted level or police yet: the player cannot be hurt.
 - Four times of day, switchable on demand (T or pause menu); no automatic day/night cycle yet.
 - Full-screen map (M/Tab) with pan, zoom, hover info and street names; click to set a waypoint and get a GPS route over the real roads, shown on the minimap with distance remaining.

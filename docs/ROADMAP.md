@@ -14,6 +14,7 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 - Detail pass: planters, shade trees, beachwalk, cranes, shore palms.
 - On-foot play and taking any parked car.
 - Weapons: pistol, SMG and shotgun with aiming, recoil, tracers and impacts; knocked-down and fleeing pedestrians; cars that burn and explode with chain reactions; traffic stops for the walker.
+- Every car is drivable (carjack traffic) and destroyable (traffic, parked, left-behind and your own).
 - Full-screen map with GPS routing and waypoint.
 - Compact world pass (removed the empty west, rounded coast, new north streets).
 - Public repository, CI (typecheck + build), screenshots, agent instructions and project docs.
@@ -25,7 +26,7 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 ## Near-term priorities
 
 1. **Hand-test the feel.** Play with a real keyboard, mouse and gamepad; retune `CAR_CONFIG`, `CAMERA_CONFIG` and `WEAPON_CONFIG` from real feedback. Nothing so far was tuned by hand.
-2. Weapons follow-ups worth considering: shooting from the car, parked cars that can be wrecked too, bullet decals, a wanted level with police.
+2. Weapons follow-ups worth considering: shooting from the car, bullet decals, a wanted level with police, a visible driver thrown out when carjacking.
 3. Pedestrians bumping into or reacting to the walker (traffic already stops for you).
 4. Fix single-sided billboards and highway signs (blank from behind).
 5. Per-vehicle handling classes so a sedan, SUV and supercar really drive differently.
@@ -54,7 +55,7 @@ Not commitments; pick what is exciting:
 
 - Handling and camera feel have not been verified by hand (only by scripted runs).
 - All cars share the supercar's physics and collision box.
-- Pedestrians ignore the walker unless shot or near gunfire; parked cars and your own car cannot be destroyed (bullets only spark).
+- Pedestrians ignore the walker unless shot or near gunfire.
 - Beach-goers are static and cannot be hit.
 - Highway billboards and gantry signs are blank from behind.
 - No automated tests besides `htest()` and the CI typecheck/build.

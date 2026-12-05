@@ -17,7 +17,7 @@ src/config.ts              ALL tuning: car, camera, quality presets, palette
 src/core/Game.ts           main loop, modes (drive/on foot/map), HUD, menus, enter/exit, GPS
 src/input/Input.ts         keyboard, mouse look, gamepad; edge-triggered presses
 src/camera/ChaseCamera.ts  chase camera + on-foot camera
-src/vehicles/              VehiclePhysics, CarModel (procedural cars), Effects (smoke, skids)
+src/vehicles/              VehiclePhysics, CarModel (procedural cars), Effects (smoke, skids), CarDamage (health, fire, wrecks)
 src/player/OnFoot.ts       character visual (walk cycle, aim pose, held gun) + controller
 src/weapons/
   Weapons.ts               weapon state, firing, hitscan against peds/traffic/colliders/ground
@@ -66,6 +66,7 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - Collisions: `StaticColliders` is a 24 m grid of oriented boxes and circles with a vertical extent, tested with SAT and resolved with an impulse. Colliders can be disabled (taken parked cars).
 - `CarModel` builds five lofted body shapes (supercar, sedan, SUV, compact, coupe) from a parametric profile, plus glass, trim, lights and wheels. The player car (`CarVisual`) has working lights and rotating/steering wheels; parked cars and traffic reuse lower-detail geometry via instancing.
 - `Effects`: pooled tyre smoke particles and a ring-buffer skid-mark mesh.
+- `CarDamage`: health, burn fuse and visual wreck flip for full-detail cars (the player's car and loose cars), charring a `CarVisual`, and their fire effects. `Game` owns the loose cars (`abandoned`): cars the player left and parked cars promoted on first damage. `CarVisual.takeLightsFrom` moves the head/tail lights to the newly entered car.
 
 ## World generation
 
@@ -77,7 +78,7 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 ## Weapons
 
 - `Weapons.update` runs only on foot. A shot casts rays from the camera through the crosshair (starting level with the player so nothing behind them is hit), with a spread cone that grows with sustained fire. Each ray takes the nearest of: static colliders (`StaticColliders.raycast`; parked cars ring as metal), the player's own and abandoned cars, the ground and water (a stepped march with bisection over `RoadNetwork.surfaceAt`), traffic (`Traffic.hitTest`, a box in each car's frame), and pedestrians (`Life.hitTest`, cylinders; lying bodies as spheres). Tracers and flashes start at the gun's muzzle, which follows the character's arm.
-- Reactions live with their owners: `Life.knock/panic/blast` (knock-down with a slide and fall, then get up and run), `Traffic.damage/panic` and a private explode step that flips the car, chars its instance colour, shoves and damages neighbours and queues an explosion that `Game` turns into effects, sound, shake and a pedestrian blast.
+- Reactions live with their owners: `Life.knock/panic/blast` (knock-down with a slide and fall, then get up and run), `Traffic.damage/panic/blast` (explode flips the car, chars its instance colour and queues an explosion), and `CarDamage` for the player's and loose cars. `Game.explosions` handles every explosion the same way: effects, sound, shake, pedestrian blast, traffic shockwave, and damage to the player's car, loose cars and parked cars in range (chain reactions). `Traffic.nearest/take` support carjacking.
 - Tunables: `WEAPON_CONFIG` and `COMBAT_CONFIG` in `config.ts`.
 
 ## Input, camera, audio, UI
@@ -99,8 +100,8 @@ Nothing external. Geometry, textures (canvas-generated sign atlases and frond te
 
 - No unit or integration tests beyond `htest()`; CI runs typecheck and build only.
 - One handling model for all cars; collision box uses the supercar's dimensions.
-- Pedestrians do not react to the walker except through gunfire; parked cars cannot be destroyed.
-- Single JS bundle (about 748 kB, 212 kB gzipped); world generation and the map base render at startup block the main thread for a few seconds (not profiled precisely).
+- Pedestrians do not react to the walker except through gunfire.
+- Single JS bundle (about 752 kB, 214 kB gzipped); world generation and the map base render at startup block the main thread for a few seconds (not profiled precisely).
 - Collision is 2.5D (boxes and circles with height ranges); no true 3D mesh collision.
 - Billboard and highway-sign faces are single-sided and look blank from behind.
 - Performance has only been measured in a throttled preview browser, not across hardware.

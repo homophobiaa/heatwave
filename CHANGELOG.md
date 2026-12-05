@@ -4,6 +4,11 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Every car drivable and destroyable
+- Carjack any traffic car with F; it becomes a full physics car with its own body shape and colour.
+- Parked cars, cars you left behind and your own car now take damage, burn and explode like traffic, with chain reactions between all of them. A burning car can still be driven; if it blows up with you inside, you are thrown clear. Wrecks stay charred and cannot be entered.
+- Head and tail lights move between cars instead of being added each time you take a car.
+
 ### Weapons
 - On foot: unarmed, pistol, micro SMG and pump shotgun (1–4 or the mouse wheel; LB/RB on a gamepad). Right mouse aims over the shoulder with a tighter FOV; left mouse fires (hip fire raises the gun first); R reloads; infinite reserve ammo.
 - Hitscan through the crosshair with spread bloom, recoil, camera shake, muzzle flash light, tracers and surface-specific impacts (sparks, dust, water splashes). Synthesized gunshots with a street echo, reload clicks and metal pings.
