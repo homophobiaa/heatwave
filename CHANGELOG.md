@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Performance tools
+- F3 toggles a developer performance overlay: current, average and 1% low FPS, a frame-time graph with CPU and GPU lines, CPU time per system (physics, traffic, pedestrians, effects, rendering and more), GPU render time where the browser exposes timer queries, draw calls, triangles, geometries, textures and shader programs, traffic, pedestrian, parked-car and smoke counts, instanced chunks in range and in view, JS heap, renderer, GPU, resolution and preset. Anything the browser does not expose is marked n/a.
+- F4 (or the pause menu) runs a repeatable benchmark: the same seeded world and scripted drive through four scenes every time, with per-scene results compared against the previous run on the same preset, resolution and GPU.
+
 ### Fixes pass
 - Night streets: lamp light now brightens the road surface it falls on instead of laying a flat, almost solid disc on it; headlights no longer burn a hot spot just ahead of the bumper. On High and Ultra the low beam has a projected beam pattern and casts shadows.
 - Bridges, ramps and junctions are smooth: no more wobbling or stepping at bridge entrances and exits.

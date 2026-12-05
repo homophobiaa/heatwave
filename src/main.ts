@@ -4,6 +4,7 @@ import '@fontsource/inter/400.css';
 import '@fontsource/inter/600.css';
 import './style.css';
 import { Game } from './core/Game';
+import { Benchmark } from './core/Benchmark';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -11,15 +12,24 @@ async function boot() {
   try {
     await Promise.all([document.fonts.load('700 78px Oswald'), document.fonts.load('600 40px Inter')]);
   } catch { /* fonts optional */ }
+  // benchmark runs generate the exact same world every time
+  if (Benchmark.requested) Benchmark.seed();
   const canvas = $('game') as HTMLCanvasElement;
   const game = new Game(canvas);
   (window as any).game = game;
+  (window as any).hbench = (preset?: string) => Benchmark.launch(preset as any);
   if (import.meta.env.DEV) import('./dev/handlingTest').then((m) => ((window as any).htest = () => m.handlingTest(game.car)));
   await game.load((p, msg) => {
     ($('loadbar') as HTMLElement).style.width = `${Math.round(p * 100)}%`;
     $('loadtext').textContent = msg;
   });
   game.loop();
+  if (Benchmark.requested) {
+    $('loading').remove();
+    game.start();
+    game.bench = new Benchmark(game);
+    return;
+  }
   // reveal the world behind the title, then wait for input to drive
   const loading = $('loading');
   loading.classList.add('transparent');

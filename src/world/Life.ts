@@ -222,7 +222,12 @@ export class Life {
     this.panic(x, z, r * 5);
   }
 
+  /** pedestrians simulated and drawn in full near the player this frame / all pedestrians */
+  nearCount = 0;
+  get total() { return this.peds.length; }
+
   update(dt: number, px: number, pz: number, speed: number, t: number) {
+    this.nearCount = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     const pos = new THREE.Vector3();
     for (let i = 0; i < this.peds.length; i++) {
@@ -240,6 +245,7 @@ export class Life {
         p.x = pt.x - pt.tz * p.off; p.z = pt.z + pt.tx * p.off;
         continue;
       }
+      this.nearCount++;
       let bob = 0, tilt = 0;
       if (p.down > 0 || p.fall > 0) {
         // knocked down: topple backwards, slide, lie still, then get up and run

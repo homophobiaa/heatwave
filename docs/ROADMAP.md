@@ -59,5 +59,5 @@ Not commitments; pick what is exciting:
 - Beach-goers are static and cannot be hit.
 - Highway billboards and gantry signs are blank from behind.
 - No automated tests besides `htest()` and the CI typecheck/build.
-- Performance has only been measured in a throttled preview browser; real-hardware numbers are unknown.
+- Performance has only been measured in a throttled preview browser; real-hardware numbers are unknown. Run the benchmark (F4) on the target PC to get them.
 - Single large JS bundle; startup world generation blocks for a few seconds (not profiled).

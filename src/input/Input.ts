@@ -7,7 +7,7 @@ export class Input {
   lastInputTime = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
-    const block = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'];
+    const block = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F3', 'F4'];
     window.addEventListener('keydown', (e) => {
       if (block.includes(e.code)) e.preventDefault();
       if (!this.keys.has(e.code)) this.pressed.add(e.code);

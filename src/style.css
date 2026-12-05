@@ -114,3 +114,38 @@ input[type=range] { accent-color: #ff5f9e; width: 200px; }
 #bigmap .bm-legend i { display: inline-block; width: 14px; height: 8px; margin-right: 8px; vertical-align: middle; }
 #bigmap .bm-help { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 12px; letter-spacing: 0.06em; background: rgba(0,0,0,0.55); padding: 8px 14px; white-space: nowrap; pointer-events: none; }
 #bigmap .bm-help b { color: #ffd08a; }
+
+/* F3 performance overlay */
+#perf { position: fixed; top: 8px; left: 8px; z-index: 20; width: 300px; padding: 8px 10px 10px; background: rgba(8, 6, 16, 0.78); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; font: 11px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace; color: #e8e6f0; pointer-events: none; backdrop-filter: blur(4px); }
+#perf.hidden { display: none; }
+#perf .perf-head { display: flex; justify-content: space-between; margin-bottom: 6px; letter-spacing: 0.08em; }
+#perf .perf-head span { color: rgba(255, 255, 255, 0.4); }
+#perf canvas { display: block; width: 300px; height: 64px; margin-bottom: 6px; border-radius: 3px; }
+#perf .big { font-size: 12px; margin-bottom: 2px; }
+#perf .big b { font-size: 20px; color: #ffe9a8; }
+#perf .big span { color: rgba(255, 255, 255, 0.6); margin-left: 6px; }
+#perf h4 { margin: 7px 0 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #ff79b8; }
+#perf .r { display: flex; justify-content: space-between; gap: 10px; }
+#perf .r span { color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
+#perf .r b { font-weight: 500; text-align: right; }
+#perf i { font-style: normal; color: rgba(255, 255, 255, 0.45); }
+#perf .na { color: #ff9a6b; }
+#perf .cols { display: grid; grid-template-columns: 1fr auto 1fr auto; column-gap: 8px; }
+#perf .cols span { color: rgba(255, 255, 255, 0.62); }
+#perf .cols b { font-weight: 500; text-align: right; }
+#bench-banner { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 21; padding: 6px 14px; background: rgba(8, 6, 16, 0.75); border-radius: 4px; font: 12px 'Inter', sans-serif; letter-spacing: 0.06em; color: #fff; }
+#bench-banner b { color: #ff79b8; margin-right: 6px; }
+#bench-result { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(10, 4, 22, 0.8); backdrop-filter: blur(4px); font: 13px 'Inter', sans-serif; color: #f2eefa; }
+#bench-result .br-inner { max-width: 960px; width: 92%; padding: 24px 28px; background: rgba(20, 12, 36, 0.9); border-radius: 8px; }
+#bench-result h2 { margin: 0 0 6px; font-family: 'Oswald', sans-serif; letter-spacing: 0.1em; }
+#bench-result p { margin: 2px 0; color: rgba(255, 255, 255, 0.7); }
+#bench-result .note { font-size: 12px; color: rgba(255, 255, 255, 0.5); margin-bottom: 12px; }
+#bench-result table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#bench-result th, #bench-result td { padding: 5px 8px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+#bench-result th:first-child, #bench-result td:first-child { text-align: left; }
+#bench-result tr:last-child td { font-weight: 600; }
+#bench-result i { font-style: normal; font-size: 11px; color: rgba(255, 255, 255, 0.45); }
+#bench-result i.up { color: #6fe3a0; } #bench-result i.down { color: #ff7a7a; }
+#bench-result .br-btns { margin-top: 16px; display: flex; gap: 10px; justify-content: flex-end; }
+#bench-result button { padding: 8px 16px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; cursor: pointer; }
+#bench-result button:hover { background: #ff4f8b; }

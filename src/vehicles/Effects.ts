@@ -198,6 +198,9 @@ export class Smoke {
     this.variant[i] = Math.floor(Math.random() * 4);
   }
 
+  /** puffs alive right now (for the performance overlay) */
+  get live() { let k = 0; for (let i = 0; i < this.n; i++) if (this.age[i] < this.life[i]) k++; return k; }
+
   update(dt: number) {
     const T = TYRE_SMOKE;
     const drag = Math.exp(-T.drag * dt);

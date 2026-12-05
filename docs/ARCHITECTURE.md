@@ -15,6 +15,9 @@ index.html                 loading screen, HUD, pause menu markup
 src/main.ts                fonts, Game bootstrap, start-on-click; exposes window.game; dev-only htest()
 src/config.ts              ALL tuning: car, camera, quality presets, palette
 src/core/Game.ts           main loop, modes (drive/on foot/map), HUD, menus, enter/exit, GPS
+src/core/Perf.ts           frame/CPU/GPU timing, per-system section timers, render counters
+src/core/Benchmark.ts      seeded, scripted benchmark runs and result history
+src/ui/PerfOverlay.ts      F3 developer overlay (stat groups registered by systems)
 src/input/Input.ts         keyboard, mouse look, gamepad; edge-triggered presses
 src/camera/ChaseCamera.ts  chase camera + on-foot camera
 src/vehicles/              VehiclePhysics, CarModel (procedural cars), Effects (smoke, skids), CarDamage (health, fire, wrecks)
@@ -48,6 +51,14 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 `World.build()` order: `RoadNetwork` → road/sidewalk/bridge meshes → terrain and water → boundary colliders → `Props` + `BuildingSystem.generate()` (buildings reserve space first) → props build → `Detail` → `Life` → palms and bushes → parked cars. Then `Game` creates the car, camera, traffic, base map, router and big map, sets quality and time of day, and compiles shaders.
 
 `Game.frame(dt)` per frame: input → mode toggles (map, vehicle, camera, lights, time) → fixed-step physics (120 Hz, up to 12 steps, with `savePrev()`/`interp(alpha)` for render smoothing) → on-foot weapons and movement → traffic and signals → explosions, fire and combat effects → pedestrians (centred on the player or car) → impact effects → visual sync → effects → camera → distance culling → environment (sun shadow follows focus) → HUD → audio → render. `frame()` is public so scripted tests can step the game deterministically.
+
+## Performance instrumentation
+
+- `PerfStats` (`src/core/Perf.ts`) wraps every `Game.frame()`: wall-clock frame time, CPU time of the frame function, and `perf.mark(section)` calls that charge the time since the previous mark to a system (input, physics, player, traffic, pedestrians, effects, camera, culling, environment, hud, audio, render). Measuring only runs while the overlay is open or a benchmark runs; when off, each mark is a single branch.
+- GPU time uses `EXT_disjoint_timer_query_webgl2` around `env.render()` (all composer passes, shadows included), read back a few frames later without stalling; where the browser does not expose it, the overlay says so. `renderer.info.autoReset` is off and reset once per frame so draw calls and triangles cover every post-processing pass.
+- `PerfOverlay` (F3) shows FPS (current, average, 1% low), a frame/CPU/GPU graph, per-system times and groups of lines that systems register with `addGroup()` (rendering counters, world entities, instanced chunks in range and in the view frustum, memory, renderer). New systems (LODs, garages) add their own group.
+- `Benchmark` (F4, pause menu, `hbench('ultra')` in the console, or `?benchmark[=preset]` in the URL) reloads with Math.random seeded before world generation, then drives the player car along fixed lane routes through four scenes (Ocean Drive, Downtown day and night, Collins Avenue) at fixed speeds with the simulation advanced in fixed 1/60 s steps, so the world, traffic, pedestrians and effects are identical on every run. Each scene has a 1.5 s warm-up. Results (avg FPS, 1% low, p99, CPU, GPU, draw calls, triangles per scene) are stored in localStorage `heatwave.benchmarks` and compared with the previous run with the same preset, resolution and GPU. The build's git commit is baked in through Vite's `define` (`__COMMIT__`).
+- Only the GPU timer, the renderer counters and the drawing-buffer size are WebGL-specific; a WebGPU backend would replace the timer with timestamp queries and keep the rest.
 
 ## Rendering
 

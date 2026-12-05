@@ -81,6 +81,7 @@ export class Traffic {
   }
 
   setDensity(n: number) { this.density = n; }
+  get targetCount() { return this.density; }
 
   private spawn(px: number, pz: number) {
     const r = this.rng;

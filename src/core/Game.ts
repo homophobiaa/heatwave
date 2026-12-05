@@ -14,7 +14,10 @@ import { Smoke, SkidMarks } from '../vehicles/Effects';
 import { districtAt, shoreEast, urbanFactor } from '../world/geo';
 import { PHYSICS_HZ, QUALITY_PRESETS, type Quality } from '../config';
 import { Traffic } from '../traffic/Traffic';
-import { distanceCull, CULL_SCALE } from '../utils/chunked';
+import { distanceCull, CULL_SCALE, CULL_LIST } from '../utils/chunked';
+import { PerfStats, gpuLabel } from './Perf';
+import { PerfOverlay, fmt } from '../ui/PerfOverlay';
+import { Benchmark } from './Benchmark';
 import { OnFoot } from '../player/OnFoot';
 import type { ParkedCar } from '../world/World';
 import type { Col } from '../physics/Colliders';
@@ -55,7 +58,7 @@ export class Game {
   private hintTimer = 0;
   private fpsAcc = 0; private fpsFrames = 0;
   private units: 'mph' | 'kmh' = 'mph';
-  private quality: Quality = 'high';
+  quality: Quality = 'high';
   private signalClock = 0;
   bigmap!: BigMap;
   private router!: Router;
@@ -79,8 +82,14 @@ export class Game {
   private booms: { x: number; y: number; z: number }[] = [];
   private parkedByCol = new Map<Col, ParkedCar>();
 
+  perf!: PerfStats;
+  perfOverlay!: PerfOverlay;
+  bench: Benchmark | null = null;
+
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    this.perf = new PerfStats(this.renderer);
+    this.perfOverlay = new PerfOverlay(this.perf);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
@@ -98,7 +107,7 @@ export class Game {
 
   async load(progress: (p: number, m: string) => void) {
     const saved = ((localStorage.getItem('heatwave.quality') ?? localStorage.getItem('leonida.quality')) as Quality) || 'high';
-    this.quality = QUALITY_PRESETS[saved] ? saved : 'high';
+    this.quality = Benchmark.preset ?? (QUALITY_PRESETS[saved] ? saved : 'high');
     const smokeSaved = localStorage.getItem('heatwave.smoke');
     if (smokeSaved !== null && isFinite(+smokeSaved)) this.smoke.amount = +smokeSaved;
     await this.world.build(progress, QUALITY_PRESETS[this.quality].vegetation);
@@ -136,6 +145,7 @@ export class Game {
     this.env.setTime('golden', true);
     progress(1, 'Welcome to Leonida');
     this.setupMenu();
+    this.setupPerfOverlay();
     // warm up shaders
     this.renderer.compile(this.scene, this.camera);
   }
@@ -204,6 +214,7 @@ export class Game {
       document.querySelectorAll('#opt-units button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.u === this.units));
       document.querySelectorAll('#opt-smoke button').forEach((b) => b.classList.toggle('on', +((b as HTMLElement).dataset.s ?? -1) === this.smoke.amount));
       $('opt-mute').textContent = this.audio.muted ? 'Unmute' : 'Mute';
+      $('opt-perf').classList.toggle('on', this.perfOverlay.visible);
     };
     pause.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button') as HTMLElement | null;
@@ -218,6 +229,8 @@ export class Game {
       if (b.dataset.u) this.units = b.dataset.u as 'mph' | 'kmh';
       if (b.dataset.s) { this.smoke.amount = +b.dataset.s; localStorage.setItem('heatwave.smoke', b.dataset.s); }
       if (b.id === 'opt-mute') { this.audio.muted = !this.audio.muted; this.audio.applyVolume(); }
+      if (b.id === 'opt-perf') this.perfOverlay.toggle();
+      if (b.id === 'opt-bench') Benchmark.launch();
       mark();
     });
     ($('opt-volume') as HTMLInputElement).addEventListener('input', (e) => {
@@ -401,13 +414,27 @@ export class Game {
   loop = () => {
     requestAnimationFrame(this.loop);
     const now = performance.now();
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    // the benchmark advances the simulation in fixed steps so every run sees the same world
+    const dt = this.bench ? 1 / 60 : Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     this.frame(dt);
   };
 
   /** advance the game by dt seconds (also used by automated tests) */
   frame(dt: number) {
+    const perf = this.perf;
+    perf.beginFrame();
+    if (this.bench) this.bench.beforeFrame();
+    this.frameInner(dt);
+    perf.endFrame();
+    if (this.bench) this.bench.afterFrame();
+    this.perfOverlay.update(dt);
+  }
+
+  private frameInner(dt: number) {
+    const perf = this.perf;
+    if (this.input.hit('F3')) this.perfOverlay.toggle();
+    if (this.input.hit('F4') && this.started && !this.bench) Benchmark.launch();
     this.fpsAcc += dt; this.fpsFrames++;
     if (this.fpsAcc > 0.5) { $('fps').textContent = `${Math.round(this.fpsFrames / this.fpsAcc)} fps`; this.fpsAcc = 0; this.fpsFrames = 0; }
     this.input.poll();
@@ -449,6 +476,7 @@ export class Game {
       this.ybWas = yb;
     }
 
+    perf.mark('input');
     // fixed-step physics
     const drive = this.started && !this.onFoot && !this.ownSt.burnt ? inp.drive() : { throttle: 0, brake: 0, steer: 0, handbrake: true };
     const step = 1 / PHYSICS_HZ;
@@ -463,6 +491,7 @@ export class Game {
     if (n >= 12) this.acc = 0;
     this.car.interp(Math.min(1, this.acc / step));
     if (this.car.inWater > 2.2 && !this.onFoot) this.resetToRoad();
+    perf.mark('physics');
     if (this.onFoot) {
       const gp = inp.gamepad;
       let fwd = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
@@ -482,16 +511,20 @@ export class Game {
       this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming, jump, aim: aiming }, this.chase.footYaw, obstacles);
     }
 
+    perf.mark('player');
     // traffic + signals
     this.signalClock += dt;
     this.traffic.update(dt, this.car, this.signalPhase, this.onFoot ? this.foot : undefined);
     this.updateCarDamage(dt);
     this.explosions();
+    perf.mark('traffic');
     this.traffic.effects(this.fx, dt);
     this.fx.update(dt);
     this.world.props.updateSignals(this.signalPhase);
+    perf.mark('effects');
     const P = this.focus();
     this.world.life.update(dt, P.x, P.z, this.onFoot ? 0 : this.car.speed, GLOBAL_UNIFORMS.uTime.value);
+    perf.mark('pedestrians');
 
     // impacts
     if (this.car.impact > 2.5) {
@@ -502,12 +535,18 @@ export class Game {
 
     this.syncVisual(dt);
     this.effects(dt);
+    perf.mark('effects');
     if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
     else if (this.started) this.chase.update(dt, this.car);
     else this.intro(dt);
+    if (this.bench) this.bench.camera();
+    perf.mark('camera');
     distanceCull(this.camera.position.x, this.camera.position.z);
+    perf.mark('culling');
     this.env.update(dt, new THREE.Vector3(P.x, P.y, P.z), this.onFoot ? 0 : this.car.speed);
+    perf.mark('environment');
     this.hud(dt, drive);
+    perf.mark('hud');
     // audio
     const oceanD = Math.max(0, shoreEast(P.z) - P.x);
     if (this.onFoot) this.engineOffTimer += dt; else this.engineOffTimer = 0;
@@ -516,10 +555,71 @@ export class Game {
       slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),
       gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.down('KeyH'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt,
     });
+    perf.mark('audio');
     this.camera.updateMatrixWorld();
     this.smoke.prepare(this.camera, this.env.lightDir, this.env.sun, this.env.hemi, (this.visual as any).tailLight as THREE.PointLight | undefined);
+    perf.mark('effects');
+    perf.gpuBegin();
     this.env.render();
+    perf.gpuEnd();
+    perf.mark('render');
     inp.endFrame();
+  }
+
+  /** stat groups shown by the F3 overlay (all measured from live state) */
+  private setupPerfOverlay() {
+    const o = this.perfOverlay, r = this.renderer;
+    const gl = r.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+    const frustum = new THREE.Frustum(), mat = new THREE.Matrix4(), sph = new THREE.Sphere();
+    o.addGroup({ title: 'Rendering', lines: () => {
+      const p = this.perf, m = r.info.memory;
+      return [
+        ['Draw calls', fmt.n(p.calls)],
+        ['Triangles', fmt.n(p.triangles) + (p.points ? ` <i>+${fmt.n(p.points)} pts</i>` : '')],
+        ['Geometries / textures', `${m.geometries} / ${m.textures}`],
+        ['Shader programs', String(r.info.programs?.length ?? 0)],
+      ];
+    } });
+    o.addGroup({ title: 'World', lines: () => {
+      let inRange = 0, inView = 0;
+      mat.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(mat);
+      for (const c of CULL_LIST) {
+        if (!c.obj.visible) continue;
+        inRange++;
+        sph.center.set(c.x, 0, c.z); sph.radius = c.r + 40;
+        if (frustum.intersectsSphere(sph)) inView++;
+      }
+      const life = this.world.life;
+      return [
+        ['Traffic cars', `${this.traffic.cars.length} <i>/ ${this.traffic.targetCount} target</i>`],
+        ['Pedestrians', `${life.nearCount} near <i>/ ${life.total} simulated</i>`],
+        ['Loose / parked cars', `${this.abandoned.length} / ${this.world.parked.length}`],
+        ['Tyre smoke puffs', String(this.smoke.live)],
+        ['Instanced chunks', `${inRange} in range <i>/ ${CULL_LIST.length}</i> · ${inView} in view`],
+        ['LOD', fmt.na('no LOD levels yet')],
+        ['Streaming', fmt.na('world fully resident')],
+      ];
+    } });
+    o.addGroup({ title: 'Memory', lines: () => {
+      const pm = (performance as any).memory;
+      return [
+        ['JS heap', pm ? `${(pm.usedJSHeapSize / 1048576).toFixed(0)} / ${(pm.jsHeapSizeLimit / 1048576).toFixed(0)} MB` : fmt.na('browser does not expose')],
+        ['GPU memory', fmt.na('not exposed to WebGL')],
+      ];
+    } });
+    o.addGroup({ title: 'Renderer', lines: () => {
+      const q = QUALITY_PRESETS[this.quality];
+      const db = r.getDrawingBufferSize(new THREE.Vector2());
+      return [
+        ['API', `WebGL ${r.capabilities.isWebGL2 ? '2' : '1'} · three r${THREE.REVISION}`],
+        ['GPU', gpuName ? gpuLabel(gpuName) : fmt.na('masked')],
+        ['Resolution', `${db.x}×${db.y} <i>(${innerWidth}×${innerHeight} css, scale ${r.getPixelRatio().toFixed(2)})</i>`],
+        ['Preset', `${this.quality} <i>MSAA ${q.msaa} · shadows ${q.shadows ? q.shadowSize : 'off'} · bloom ${q.bloom ? 'on' : 'off'}</i>`],
+      ];
+    } });
   }
 
   /** weapon switching, aiming and firing on foot */
