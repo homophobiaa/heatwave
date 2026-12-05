@@ -300,9 +300,16 @@ export class VehiclePhysics {
     if (pbW > 0) {
       const tYaw = inp.steer * C.powerBrakeYaw * pbRamp;
       this.yawRate += (tYaw - this.yawRate) * Math.min(1, dt * 3 * pbW);
+      // the front axle rolls slowly along its steered wheels while the tail swings round
+      const vF = C.powerBrakeCreep * Math.abs(inp.steer) * (0.3 + 0.7 * pbRamp);
+      const s = this.steer;
+      const fx2 = Math.sin(this.heading), fz2 = Math.cos(this.heading);
+      const vLongNow = this.vx * fx2 + this.vz * fz2;
       const vLatNow = this.vx * rx + this.vz * rz;
-      const dLat = (-this.yawRate * a - vLatNow) * Math.min(1, dt * 8 * pbW);
-      this.vx += rx * dLat; this.vz += rz * dLat;
+      const k = Math.min(1, dt * 8 * pbW);
+      const dLong = (vF * Math.cos(s) - vLongNow) * k;
+      const dLat = (vF * Math.sin(s) - this.yawRate * a - vLatNow) * k;
+      this.vx += fx2 * dLong + rx * dLat; this.vz += fz2 * dLong + rz * dLat;
     }
     // low-speed kinematic steering: keyed to total speed so a deep slide is not mistaken for crawling
     if (onGround && speed < C.lowSpeedBlend && !pb) {
@@ -393,7 +400,14 @@ export class VehiclePhysics {
     const fwdSpin = this.vLong / C.wheelRadius;
     const spinBoost = this.wheelspinAmt * 40 * Math.sign(this.throttle) * (this.gear === 0 ? -1 : 1);
     const lock = hb && onGround ? 0 : 1;
-    this.wheelRot[0] += fwdSpin * dt; this.wheelRot[1] += fwdSpin * dt;
+    // front wheels roll with the front axle's velocity along their steered direction
+    // (in a donut or a slide the front axle moves differently from the car's centre)
+    const hx = Math.sin(this.heading), hz = Math.cos(this.heading);
+    const lx2 = Math.cos(this.heading), lz2 = -Math.sin(this.heading);
+    const vLongF = this.vx * hx + this.vz * hz;
+    const vLatFa = this.vx * lx2 + this.vz * lz2 + this.yawRate * a;
+    const frontSpin = (vLongF * Math.cos(this.steer) + vLatFa * Math.sin(this.steer)) / C.wheelRadius;
+    this.wheelRot[0] += frontSpin * dt; this.wheelRot[1] += frontSpin * dt;
     this.wheelRot[2] += (fwdSpin * lock + spinBoost) * dt; this.wheelRot[3] += (fwdSpin * lock + spinBoost) * dt;
   }
 
