@@ -6,7 +6,9 @@ import { createTerrain, createWater } from './Terrain';
 import { BuildingSystem, type Spots } from './Buildings';
 import { Props } from './Props';
 import { createPalms, createBushes } from './Vegetation';
-import { buildCarGeometry, SHAPES } from '../vehicles/CarModel';
+import { buildCarGeometry } from '../vehicles/CarModel';
+import { vehicle } from '../vehicles/Vehicles';
+import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
 import { RNG } from '../utils/math';
 import { PALETTE } from '../config';
 import { KINDS } from './roads/roadTypes';
@@ -135,9 +137,26 @@ export class World {
   private createParkedCars(list: { x: number; z: number; ang: number; h: number }[]) {
     const g = new THREE.Group();
     const r = new RNG(7);
-    const shapes = ['sedan', 'suv', 'compact', 'coupe', 'supercar'];
-    const groups: { x: number; z: number; ang: number; h: number }[][] = shapes.map(() => []);
-    for (const p of list) groups[r.int(0, shapes.length - 1)].push(p);
+    // roster cars chosen per district (everyday cars mostly; luxury ones by the beach and marina)
+    const byId = new Map<string, { x: number; z: number; ang: number; h: number; color: number }[]>();
+    // each 90 m block draws from a short list of models, so one block never holds more than a
+    // handful of distinct cars (every distinct model in a block costs its own draw calls)
+    const blocks = new Map<string, ReturnType<typeof pickVehicle>[]>();
+    for (const p of list) {
+      const key = `${Math.floor(p.x / 90)},${Math.floor(p.z / 90)}`;
+      let pal = blocks.get(key);
+      if (!pal) {
+        const dist = trafficDistrict(p.x, p.z);
+        blocks.set(key, (pal = Array.from({ length: 4 }, () => pickVehicle(r, dist, true))));
+      }
+      const d = pal[r.int(0, pal.length - 1)];
+      const color = pickPaint(r, d, isCustom(r, d));
+      let arr = byId.get(d.id);
+      if (!arr) byId.set(d.id, (arr = []));
+      arr.push({ ...p, color });
+    }
+    const shapes = [...byId.keys()];
+    const groups = shapes.map((id) => byId.get(id)!);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.5 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x0c1218, roughness: 0.05, metalness: 0.6 });
@@ -146,12 +165,12 @@ export class World {
     shapes.forEach((name, si) => {
       const list2 = groups[si];
       if (!list2.length) return;
-      const S = SHAPES[name];
+      const S = vehicle(name).shape;
       const cols: Col[] = [];
       const specs = list2.map((p) => {
         q.setFromAxisAngle(up, p.ang);
         cols.push(this.colliders.addBox(p.x, p.z, S.width / 2, S.length / 2, p.ang, p.h - 0.5, p.h + 1.6, 'car'));
-        return { matrix: new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.h, p.z), q.clone(), new THREE.Vector3(1, 1, 1)), color: new THREE.Color(name === 'supercar' ? r.pick([0xff2d7a, 0x2ee6d6, 0xffb020, 0xffffff, 0x111111]) : r.pick(PALETTE.carPaints)) } as InstSpec;
+        return { matrix: new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.h, p.z), q.clone(), new THREE.Vector3(1, 1, 1)), color: new THREE.Color(p.color) } as InstSpec;
       });
       // two levels of detail in matching 90 m chunks: detailed close up, simple further out
       const parts: InstSpec[][] = specs.map(() => []);

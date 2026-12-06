@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { RoadNetwork } from '../world/roads/RoadNetwork';
 import { KINDS, type RoadEdge } from '../world/roads/roadTypes';
-import { buildCarGeometry, SHAPES } from '../vehicles/CarModel';
+import { buildCarGeometry } from '../vehicles/CarModel';
+import { vehicle, VEHICLES } from '../vehicles/Vehicles';
+import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
 import { mergeGeos } from '../world/World';
 import { RNG, clamp } from '../utils/math';
-import { PALETTE, COMBAT_CONFIG } from '../config';
+import { COMBAT_CONFIG } from '../config';
 import type { WeaponFX } from '../weapons/WeaponFX';
 import type { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
@@ -22,12 +24,18 @@ interface Car {
   hp: number; fuse: number; burnt: boolean; burnT: number;
   vy: number; groundY: number; roll: number; rollV: number; panic: number;
   color: number;
+  /** an aftermarket example: custom paint, lowered */
+  custom: boolean;
   // turning through intersection
   turn: { p0: THREE.Vector3; p1: THREE.Vector3; p2: THREE.Vector3; t: number; len: number; next: RoadEdge; ndir: 1 | -1; nlane: number } | null;
 }
 
-const VARIANTS = ['sedan', 'suv', 'compact', 'coupe', 'sedan', 'suv'];
-const PER_VARIANT = 20;
+/** every roster car can appear in traffic; instance slots per model follow its rarity */
+const VARIANTS = VEHICLES.filter((d) => d.traffic.weight > 0).map((d) => d.id);
+const VARIANT_OF = new Map(VARIANTS.map((id, i) => [id, i]));
+const SLOTS = VARIANTS.map((id) => Math.max(3, Math.min(22, Math.round(3 + vehicle(id).traffic.weight * 1.4))));
+/** models common enough to build at load; the rest are built the first time one spawns */
+const PREBUILD = 2;
 const WHITE = new THREE.Color(1, 1, 1);
 const CHARRED = new THREE.Color(0x1a1715);
 const CHARRED_DETAIL = new THREE.Color(0x2a2624);
@@ -36,15 +44,15 @@ export interface TrafficHit { car: Car; t: number }
 export interface Explosion { x: number; y: number; z: number }
 
 /** a traffic car the player can take over */
-export interface TrafficCarInfo { shape: string; color: number; x: number; y: number; z: number; heading: number; speed: number; hp: number }
+export interface TrafficCarInfo { shape: string; color: number; custom: boolean; x: number; y: number; z: number; heading: number; speed: number; hp: number }
 
 /** Lightweight lane-following civilian traffic, rendered with instancing */
 export class Traffic {
   cars: Car[] = [];
   /** per LOD (0 near, 1 far), per variant */
-  private bodies: THREE.InstancedMesh[][] = [[], []];
-  private details: THREE.InstancedMesh[][] = [[], []];
-  private wheels: THREE.InstancedMesh[][] = [[], []];
+  private bodies: (THREE.InstancedMesh | undefined)[][] = [[], []];
+  private details: (THREE.InstancedMesh | undefined)[][] = [[], []];
+  private wheels: (THREE.InstancedMesh | undefined)[][] = [[], []];
   /** cars closer than this to the camera use the detailed model */
   nearDist = 60;
   /** last LOD counts, for the perf overlay */
@@ -52,12 +60,13 @@ export class Traffic {
   private eye = new THREE.Vector3();
   private rng = new RNG(2024);
   private density = 30;
-  private shapes = VARIANTS.map((v) => SHAPES[v]);
+  private shapes = VARIANTS.map((v) => vehicle(v).shape);
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
-  private free: number[][] = [];
+  private free: number[][] = VARIANTS.map((_, v) => Array.from({ length: SLOTS[v] }, (_, k) => SLOTS[v] - 1 - k));
+  private mats!: { paint: THREE.Material; detail: THREE.Material; wheel: THREE.Material };
 
-  constructor(private net: RoadNetwork, scene: THREE.Scene) {
+  constructor(private net: RoadNetwork, private scene: THREE.Scene) {
     const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
     const detail = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3 });
     detail.onBeforeCompile = (sh) => {
@@ -68,25 +77,32 @@ export class Traffic {
           else if (vColor.r > 0.9 && vColor.g < 0.1) totalEmissiveRadiance += vec3(2.0, 0.05, 0.03) * (0.15 + uNight);`);
     };
     const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 });
+    this.mats = { paint, detail, wheel: wheelMat };
+    VARIANTS.forEach((id, v) => { if (vehicle(id).traffic.weight >= PREBUILD) this.ensure(v); });
+  }
+
+  /** build a model's instanced meshes (both levels of detail) the first time it is needed */
+  private ensure(v: number) {
+    if (this.bodies[0][v]) return;
     const tint = (geo: THREE.BufferGeometry, c: number) => {
       geo = geo.clone();
       geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count * 3).fill(c), 3));
       return geo;
     };
-    VARIANTS.forEach((v) => {
-      for (const lod of [0, 1]) {
-        const g = buildCarGeometry(SHAPES[v], lod === 0 ? 0.85 : 0.55, { lod });
-        // glass and chrome colours baked into the detail mesh's vertex colours
-        const det = mergeGeos([tint(g.glass, 0.05), g.trim, tint(g.chrome, 0.78), g.lights]);
-        const b = new THREE.InstancedMesh(g.body, paint, PER_VARIANT);
-        const d = new THREE.InstancedMesh(det, detail, PER_VARIANT);
-        const w = new THREE.InstancedMesh(g.wheel, wheelMat, PER_VARIANT * 4);
-        for (let k = 0; k < PER_VARIANT; k++) { b.setColorAt(k, WHITE); d.setColorAt(k, WHITE); }
-        for (const im of [b, d, w]) { im.count = 0; im.castShadow = true; im.frustumCulled = false; scene.add(im); }
-        this.bodies[lod].push(b); this.details[lod].push(d); this.wheels[lod].push(w);
-      }
-      this.free.push(Array.from({ length: PER_VARIANT }, (_, k) => PER_VARIANT - 1 - k));
-    });
+    const n = SLOTS[v], S = this.shapes[v];
+    for (const lod of [0, 1]) {
+      const g = buildCarGeometry(S, lod === 0 ? 0.85 : 0.55, { lod });
+      // glass and chrome colours baked into the detail mesh's vertex colours
+      const det = mergeGeos([tint(g.glass, 0.05), g.trim, tint(g.chrome, 0.78), g.lights]);
+      const b = new THREE.InstancedMesh(g.body, this.mats.paint, n);
+      const d = new THREE.InstancedMesh(det, this.mats.detail, n);
+      const w = new THREE.InstancedMesh(g.wheel, this.mats.wheel, n * 4);
+      for (let k = 0; k < n; k++) { b.setColorAt(k, WHITE); d.setColorAt(k, WHITE); }
+      // only the painted body casts a shadow: glass, trim and wheels add little to it and each
+      // would cost a shadow-pass draw call per model
+      for (const im of [b, d, w]) { im.count = 0; im.castShadow = im === b; im.frustumCulled = false; this.scene.add(im); }
+      this.bodies[lod][v] = b; this.details[lod][v] = d; this.wheels[lod][v] = w;
+    }
   }
 
   setDensity(n: number) { this.density = n; }
@@ -101,7 +117,8 @@ export class Traffic {
       const p = this.net.pointAt(e, s);
       const dist = Math.hypot(p.x - px, p.z - pz);
       if (dist < 140 || dist > 420) continue;
-      const variant = r.int(0, VARIANTS.length - 1);
+      const def = pickVehicle(r, trafficDistrict(p.x, p.z, e.kind === 'highway' || e.kind === 'ramp'));
+      const variant = VARIANT_OF.get(def.id) ?? 0;
       const slot = this.free[variant].pop();
       if (slot === undefined) continue;
       const dir: 1 | -1 = r.chance(0.5) ? 1 : -1;
@@ -111,9 +128,11 @@ export class Traffic {
         active: true, e, dir, lane, d: dir === 1 ? s : e.length - s, speed: k.speed * 0.8, target: k.speed,
         x: p.x, y: p.h, z: p.z, heading: 0, variant, slot, crashed: 0, vx: 0, vz: 0, spin: 0, wheel: 0, turn: null,
         hp: COMBAT_CONFIG.carHealth, fuse: 0, burnt: false, burnT: 0, vy: 0, groundY: p.h, roll: 0, rollV: 0, panic: 0,
-        color: r.chance(0.08) ? 0xffd23f : r.pick(PALETTE.carPaints),
+        color: 0, custom: isCustom(r, def),
       };
-      for (const l of [0, 1]) { this.bodies[l][variant].setColorAt(slot, new THREE.Color(car.color)); this.details[l][variant].setColorAt(slot, WHITE); }
+      car.color = pickPaint(r, def, car.custom);
+      this.ensure(variant);
+      for (const l of [0, 1]) { this.bodies[l][variant]!.setColorAt(slot, new THREE.Color(car.color)); this.details[l][variant]!.setColorAt(slot, WHITE); }
       this.colorsDirty = true;
       this.cars.push(car);
       return;
@@ -356,7 +375,7 @@ export class Traffic {
     c.vy = 6.5 + Math.random() * 3;
     c.rollV = (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2.5);
     c.spin += (Math.random() - 0.5) * 2;
-    for (const l of [0, 1]) { this.bodies[l][c.variant].setColorAt(c.slot, CHARRED); this.details[l][c.variant].setColorAt(c.slot, CHARRED_DETAIL); }
+    for (const l of [0, 1]) { this.bodies[l][c.variant]!.setColorAt(c.slot, CHARRED); this.details[l][c.variant]!.setColorAt(c.slot, CHARRED_DETAIL); }
     this.colorsDirty = true;
     this.explosions.push({ x: c.x, y: c.y, z: c.z });
   }
@@ -390,7 +409,7 @@ export class Traffic {
 
   /** remove a traffic car because the player has taken it; returns what the player needs to rebuild it */
   take(c: Car): TrafficCarInfo {
-    const info = { shape: VARIANTS[c.variant], color: c.color, x: c.x, y: c.y, z: c.z, heading: c.heading, speed: c.crashed > 0 ? 0 : c.speed, hp: c.hp };
+    const info = { shape: VARIANTS[c.variant], color: c.color, custom: c.custom, x: c.x, y: c.y, z: c.z, heading: c.heading, speed: c.crashed > 0 ? 0 : c.speed, hp: c.hp };
     this.despawn(c);
     return info;
   }
@@ -437,9 +456,11 @@ export class Traffic {
     // instanced meshes are indexed by slot; we write all slots and hide inactive ones by scale 0
     const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
     for (const l of [0, 1]) for (let v = 0; v < VARIANTS.length; v++) {
-      for (let s = 0; s < PER_VARIANT; s++) {
-        this.bodies[l][v].setMatrixAt(s, hidden); this.details[l][v].setMatrixAt(s, hidden);
-        for (let w = 0; w < 4; w++) this.wheels[l][v].setMatrixAt(s * 4 + w, hidden);
+      const b = this.bodies[l][v], d = this.details[l][v], wh = this.wheels[l][v];
+      if (!b || !d || !wh) continue;
+      for (let s = 0; s < SLOTS[v]; s++) {
+        b.setMatrixAt(s, hidden); d.setMatrixAt(s, hidden);
+        for (let w = 0; w < 4; w++) wh.setMatrixAt(s * 4 + w, hidden);
       }
     }
     const wm = new THREE.Matrix4(), rot = new THREE.Matrix4();
@@ -453,23 +474,26 @@ export class Traffic {
       if (c.roll !== 0) this.q.setFromEuler(this.eul.set(0, c.heading, c.roll, 'YXZ'));
       else this.q.setFromAxisAngle(up, c.heading);
       // lift the body while it rolls so an upside-down car rests on its roof
-      this.m.compose(new THREE.Vector3(c.x, c.y + S.roof * 0.5 * (1 - Math.cos(c.roll)), c.z), this.q, one);
-      this.bodies[l][c.variant].setMatrixAt(c.slot, this.m);
-      this.details[l][c.variant].setMatrixAt(c.slot, this.m);
+      this.m.compose(new THREE.Vector3(c.x, c.y + S.roof * 0.5 * (1 - Math.cos(c.roll)) - (c.custom ? 0.03 : 0), c.z), this.q, one);
+      this.bodies[l][c.variant]!.setMatrixAt(c.slot, this.m);
+      this.details[l][c.variant]!.setMatrixAt(c.slot, this.m);
       let w = 0;
       for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) {
         wm.makeTranslation(sx * S.track / 2, S.wheelR, z);
         rot.makeRotationX(c.wheel);
         wm.multiply(rot);
         wm.premultiply(this.m);
-        this.wheels[l][c.variant].setMatrixAt(c.slot * 4 + w++, wm);
+        this.wheels[l][c.variant]!.setMatrixAt(c.slot * 4 + w++, wm);
       }
       counts[l][c.variant] = Math.max(counts[l][c.variant], c.slot + 1);
     }
     const dirty = this.colorsDirty;
     for (const l of [0, 1]) for (let v = 0; v < VARIANTS.length; v++) {
       const n = counts[l][v], b = this.bodies[l][v], d = this.details[l][v], w = this.wheels[l][v];
+      if (!b || !d || !w) continue;
       b.count = n; d.count = n; w.count = n * 4;
+      // an empty model costs no draw call
+      b.visible = d.visible = w.visible = n > 0;
       b.instanceMatrix.needsUpdate = true;
       d.instanceMatrix.needsUpdate = true;
       w.instanceMatrix.needsUpdate = true;

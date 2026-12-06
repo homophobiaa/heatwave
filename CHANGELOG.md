@@ -4,6 +4,11 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### 31-car roster in the streets
+- 31 fictional cars, each with its own body: economy sedans and hatchbacks, muscle cars, '90s and modern German sports saloons, luxury limousines and SUVs, supercars, three hypercars, a pickup, a panel van and two electric cars. Each has its own headlights, grille, tail lights, proportions and figures.
+- Traffic and parked cars now come from the roster, weighted by rarity and district: mostly everyday cars, luxury cars around Ocean Drive and the marina, work trucks in Edgewater, supercars rare and hypercars very rare. Cars wear believable factory colours, and the odd one is a lowered, tinted car in a loud aftermarket paint.
+- Any traffic or parked car you take becomes that model, with its own handling and engine sound.
+
 ### Per-vehicle physics
 - Every car now drives like itself: its own weight, balance, power and torque curve, gearbox, rear-, front- or all-wheel drive, grip, brakes, steering and body roll. A front-drive hatchback pulls and understeers, an SUV leans, the V8 coupe loves a burnout, and the supercar still drifts.
 - Front-drive cars smoke their front tyres; engine sound follows each car's cylinder count and rev range.

@@ -511,7 +511,7 @@ export class Game {
       } else {
         // carjack: the traffic car becomes a full physics car
         const info = this.traffic.take(target.c);
-        this.visual = new CarVisual(info.shape, info.color, 1.0);
+        this.visual = new CarVisual(info.shape, info.color, 1.0, info.custom ? { drop: 0.03, tint: 0.85 } : undefined);
         this.scene.add(this.visual.root);
         this.ownSt = newCarState(info.hp);
         pose = { x: info.x, z: info.z, h: info.y, ang: info.heading };
