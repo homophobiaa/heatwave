@@ -49,7 +49,7 @@ function pixels(k: Kit, B: GeoBuilder, proj: Proj, mir: (p: V2[]) => V2[], u0: n
   const du = (u1 - u0) / cols, dv = (v1 - v0) / rows, s = Math.min(du, dv) * 0.36;
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
     const cu = u0 + du * (i + 0.5), cv = v0 + dv * (j + 0.5);
-    k.decal(B, proj, mir(rrect(cu - s, cv - s, cu + s, cv + s, s * 0.25, 1)), { off });
+    k.decal(B, proj, mir(rrect(cu - s, cv - s, cu + s, cv + s, s * 0.25, 1)), { off, maxEdge: 0.3 });
   }
 }
 
@@ -73,7 +73,7 @@ export const IONIQ5N: AuthoredModel = {
     k.both((proj, mir) => {
       // gloss black band under the clamshell lip, carrying the pixel lamps at its ends
       T.setColor(gloss);
-      k.boss(T, proj, mir(rrect(0.0, 0.705, 0.87, 0.79, 0.012)), 0.004);
+      k.boss(T, proj, mir(rrect(0.0, 0.705, 0.87, 0.79, 0.012)), 0.004, undefined, { maxEdge: 0.1 });
       T.setColor(0x1d2024);
       k.boss(T, proj, mir(rrect(0.53, 0.698, 0.875, 0.797, 0.01)), 0.008);
       Lt.setColor(LIGHT.head);
@@ -108,7 +108,7 @@ export const IONIQ5N: AuthoredModel = {
       // flush pop-out handles
       for (const z of [0.15, -0.85]) k.boss(T, proj, rrect(z - 0.11, 0.955, z + 0.09, 0.975, 0.008), 0.004, 0x2a2c30);
       // black skirt with a red stripe
-      k.boss(T, proj, [[1.0, 0.17], [-1.05, 0.17], [-1.07, 0.27], [1.02, 0.27]], 0.014, black);
+      k.boss(T, proj, [[1.0, 0.17], [-1.05, 0.17], [-1.07, 0.27], [1.02, 0.27]], 0.014, black, { maxEdge: 0.12 });
       T.setColor(red);
       k.decal(T, proj, stroke([[0.95, 0.2], [-1.0, 0.2]], 0.008), { off: 0.015 });
     }, 'side');
@@ -119,7 +119,7 @@ export const IONIQ5N: AuthoredModel = {
     const roof: V2[] = [];
     for (let z = -0.3; z >= -1.95; z -= 0.08) roof.push([k.b.keys(z)[6][0] - 0.025, z]);
     T.setColor(gloss);
-    k.decal(T, 'top', [...roof, ...roof.map(([x, z]) => [-x, z] as V2).reverse()], { off: 0.003 });
+    k.decal(T, 'top', [...roof, ...roof.map(([x, z]) => [-x, z] as V2).reverse()], { off: 0.003, maxEdge: 0.16 });
     // hood shut line where the clamshell meets the cowl
     T.setColor(0x050506);
     k.decal(T, 'top', stroke([[0.78, 0.8], [-0.78, 0.8]], 0.007), { off: 0.002 });
@@ -136,7 +136,7 @@ export const IONIQ5N: AuthoredModel = {
     k.both((proj, mir) => {
       // full-width black band under the rear glass, pixel tail lamps at its ends
       T.setColor(gloss);
-      k.boss(T, proj, mir(rrect(0.0, 0.88, 0.83, 1.02, 0.012)), 0.006);
+      k.boss(T, proj, mir(rrect(0.0, 0.88, 0.83, 1.02, 0.012)), 0.006, undefined, { maxEdge: 0.1 });
       T.setColor(0x2a0507);
       k.boss(T, proj, mir(rrect(0.5, 0.875, 0.845, 1.025, 0.01)), 0.009);
       Lt.setColor(LIGHT.tail);

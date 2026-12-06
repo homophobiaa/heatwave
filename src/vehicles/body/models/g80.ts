@@ -158,7 +158,7 @@ export const G80: AuthoredModel = {
     const roof: V2[] = [];
     for (let z = -0.42; z >= -1.2; z -= 0.06) roof.push([k.b.keys(z)[6][0] - 0.03, z]);
     T.setColor(carbon);
-    k.decal(T, 'top', [...roof, ...roof.map(([x, z]) => [-x, z] as V2).reverse()], { off: 0.003 });
+    k.decal(T, 'top', [...roof, ...roof.map(([x, z]) => [-x, z] as V2).reverse()], { off: 0.003, maxEdge: 0.12 });
     k.boss(T, 'top', spline([[0.03, -1.0], [0.035, -1.12], [0, -1.2], [-0.035, -1.12], [-0.03, -1.0]], 3, true), 0.05, black);
     // boot lid shut line and the lip spoiler
     T.setColor(0x050506);

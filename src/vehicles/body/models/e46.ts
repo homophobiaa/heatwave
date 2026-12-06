@@ -139,7 +139,7 @@ export const E46: AuthoredModel = {
     const roof: V2[] = [];
     for (let z = -0.42; z >= -1.08; z -= 0.06) roof.push([k.b.keys(z)[6][0] - 0.03, z]);
     T.setColor(carbon);
-    k.decal(T, 'top', [...roof, ...roof.map(([x, z]) => [-x, z] as V2).reverse()], { off: 0.003 });
+    k.decal(T, 'top', [...roof, ...roof.map(([x, z]) => [-x, z] as V2).reverse()], { off: 0.003, maxEdge: 0.12 });
     // boot lid shut line; the ducktail is in the body's top line
     T.setColor(0x050506);
     k.decal(T, 'top', stroke([[0.66, -1.75], [-0.66, -1.75]], 0.007), { off: 0.002 });
