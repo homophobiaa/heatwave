@@ -49,7 +49,7 @@ async function boot() {
   };
   loading.addEventListener('click', go);
   addEventListener('keydown', go, { once: true });
-  canvas.addEventListener('click', () => { if (game.started && !game.paused) game.input.requestLock(); });
+  canvas.addEventListener('click', () => { if (game.started && !game.paused && !document.body.classList.contains('in-dealer')) game.input.requestLock(); });
 }
 
 boot().catch((e) => {

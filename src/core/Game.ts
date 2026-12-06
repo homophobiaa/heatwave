@@ -478,6 +478,7 @@ export class Game {
       preview(d, id, color) { game.world.dealers.setHero(d, id, color); },
       deliver(d, id, color) { game.deliver(d, id, color); },
       exit() { game.leaveDealer(); },
+      reach(d, from, dir, far) { return game.world.dealers.cameraReach(d, from, dir, far); },
     });
   }
 

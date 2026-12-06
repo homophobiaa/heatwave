@@ -394,6 +394,36 @@ export class Dealers {
     return { x: p.x, y: d.y + 0.14, z: p.z };
   }
 
+  /**
+   * How far the browsing camera may go from `from` along `dir` (world space) before it leaves the
+   * showroom or runs into a prop. Analytic boxes in the showroom's own frame: no mesh raycasts.
+   */
+  cameraReach(d: Dealer, from: THREE.Vector3, dir: THREE.Vector3, far: number) {
+    const local = (x: number, z: number, a: number) => { const c = Math.cos(a), s = Math.sin(a); return [x * c - z * s, x * s + z * c]; };
+    const [ox, oz] = local(from.x - d.x, from.z - d.z, d.ang), [vx, vz] = local(dir.x, dir.z, d.ang);
+    const oy = from.y - d.y, vy = dir.y;
+    let t = far;
+    // stay inside the room
+    const lo = [-W / 2 + WALL + 0.3, 0.15, ZB + WALL + 0.3], hi = [W / 2 - WALL - 0.3, H - 0.4, ZF - 0.5];
+    const o = [ox, oy, oz], v = [vx, vy, vz];
+    for (let i = 0; i < 3; i++) {
+      if (v[i] > 1e-6) t = Math.min(t, (hi[i] - o[i]) / v[i]);
+      else if (v[i] < -1e-6) t = Math.min(t, (lo[i] - o[i]) / v[i]);
+    }
+    // stop short of the props: slab test against each box (centre, half extents, turn, height)
+    for (const [bx, bz, ex, ez, rot, h] of CAMERA_PROPS) {
+      const [px, pz] = local(ox - bx, oz - bz, rot), [dx, dz] = local(vx, vz, rot);
+      let t0 = 0, t1 = t;
+      for (const [p0, dv, e0, e1] of [[px, dx, -ex, ex], [pz, dz, -ez, ez], [oy, vy, 0, h]] as [number, number, number, number][]) {
+        if (Math.abs(dv) < 1e-9) { if (p0 < e0 || p0 > e1) { t0 = Infinity; break; } continue; }
+        const a = (e0 - p0) / dv, b = (e1 - p0) / dv;
+        t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+      }
+      if (t0 <= t1 && t0 > 0) t = Math.min(t, t0);
+    }
+    return Math.max(0, t);
+  }
+
   /** a free delivery bay facing the road (cars parked within 2.5 m of a bay make it busy) */
   bayPose(d: Dealer, busy: (x: number, z: number) => boolean) {
     for (const bx of BAYS) {
@@ -458,6 +488,12 @@ const DISPLAY: [number, number, number][] = [
   [-9.2, (ZF + ZB) / 2 - 1.6, 0.55],
   [8.6, ZB + 3.6, -0.75],
   [3.0, ZB + 3.2, 1.45],
+];
+/** props the browsing camera must not pass through: [x, z, half x, half z, turn, height] in the showroom frame */
+const CAMERA_PROPS: [number, number, number, number, number, number][] = [
+  [-W / 2 + 1.0, ZB + 1.2, 0.7, 0.7, 0, 2.2], [W / 2 - 1.0, ZB + 1.2, 0.7, 0.7, 0, 2.2], [2.6, -3.8, 0.7, 0.7, 0, 2.0],
+  [5, -3.4, 1.8, 0.7, 0, 1.2],
+  ...DISPLAY.map(([x, z, a]) => [x, z, 1.0, 2.4, a, 1.4] as [number, number, number, number, number, number]),
 ];
 
 function vehicleColor(id: string) {
