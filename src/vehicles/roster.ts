@@ -264,7 +264,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'jarl', make: 'Kvist', model: 'Jarl', class: 'hyper', price: 2800000,
     blurb: 'A Swedish hypercar with a nine-speed gearbox, a giant wing and about 1,300 horsepower.',
-    shape: body('mid', 4.61, 2.03, 1.21, 2.7, 0.36, { cabinFront: 1.055, cabinRear: -1.45, windshield: 1.05, fastback: 1.2, nose: 0.48, hood: 0.78, deck: 0.98, tail: 0.98, roofWidth: 0.52, frontTaper: 0.24, rearTaper: 0.08, flare: 0.05, style: { front: 'intake', head: 'slim', rear: 'bar', exhaust: 3, spoiler: 5, louvres: true } }),
+    shape: body('mid', 4.61, 2.03, 1.21, 2.7, 0.355, { frontAxle: 1.325, rearAxle: -1.375, track: 1.68, model: 'jesko', wheel: { style: 8, rimR: 0.2667, width: 0.32, color: 0x22252a }, cabinFront: 1.0, cabinRear: -1.0, windshield: 1.05, fastback: 1.2, nose: 0.48, hood: 0.78, deck: 0.98, tail: 0.98, roofWidth: 0.52, frontTaper: 0.24, rearTaper: 0.08, flare: 0.05, style: { front: 'intake', head: 'slim', rear: 'bar', exhaust: 3, spoiler: 5, louvres: true } }),
     spec: { mass: 1420, frontWeight: 0.42, cgHeight: 0.42, powerKw: 955, torqueNm: 1000, curve: 'turbo', idleRpm: 1000, redline: 8500, gears: [3.0, 2.4, 1.95, 1.6, 1.35, 1.15, 0.98, 0.84, 0.72], finalDrive: 3.3, shiftTime: 0.05, drive: 'RWD', topSpeed: 410, mu: 1.3, brakeG: 1.35, steer: 0.6, downforce: 2.5, roll: 0.7, drift: 0.6, tc: 0.6 },
     audio: eng(8, 'V', 'twin-turbo', 1000, 8500),
     traffic: { weight: 0.04, districts: { beach: 3, marina: 3 }, paints: [WHITE, 0x2a2d33, 0xff6a00, 0x1d6fd8, 0xd9d9d9] },
