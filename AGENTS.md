@@ -30,7 +30,7 @@ npm run typecheck    # tsc --noEmit
 npm run build        # typecheck + production build into dist/
 ```
 
-There is no unit-test framework. In dev, `htest()` in the browser console runs scripted handling tests (see `src/dev/handlingTest.ts`), and `ctest()` runs collision regression checks: ramming parked cars (no duplicates) and running at pedestrians (no pass-through or teleports); see `src/dev/worldTest.ts`. Run `ctest()` after touching crashes, traffic or pedestrians. `window.game` exposes the running `Game`; `game.frame(dt)` steps it deterministically for scripted checks.
+There is no unit-test framework. In dev, `htest()` in the browser console runs scripted handling tests (see `src/dev/handlingTest.ts`), and `ctest()` runs collision regression checks: ramming parked cars (no duplicates) and running at pedestrians (no pass-through or teleports); see `src/dev/worldTest.ts`. Run `ctest()` after touching crashes, traffic or pedestrians. `itest()` checks that every car's cabin lies inside its body (`src/dev/interiorTest.ts`); run it after touching bodies or interiors. `window.game` exposes the running `Game`; `game.frame(dt)` steps it deterministically for scripted checks.
 
 ## Conventions
 

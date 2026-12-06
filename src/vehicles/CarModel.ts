@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import { NIGHT_LIGHT } from '../config';
 import { carProfile } from './CarProfile';
-import { addExterior, buildInterior, type CarStyle } from './CarDetails';
+import { addExterior, buildInterior, styleOf, type CarStyle } from './CarDetails';
+import { fitCabin } from './body/cabin';
 import { buildAero, TIP_TINTS, FLARE_TRACK } from './aero';
 import { bodyFrame } from './body/dress';
 import { STOCK_MODS, withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, CAMBER, UNDERGLOW, INTERIORS, type CarMods } from './CarMods';
@@ -68,6 +69,9 @@ export interface CarBuildOptions {
 const authoredCache = new Map<string, Omit<CarGeometry, 'wheel' | 'shape'>>();
 const authoredBodies = new Map<string, BodyShape>();
 
+/** the lofted body a car was built from (after its geometry has been built once) */
+export function authoredBody(S: CarShape) { return S.model ? authoredBodies.get(S.model) : undefined; }
+
 /** the garage parts an authored car is built with, as a cache key ('' for a stock car) */
 function aeroKey(m: CarMods) {
   const v = [m.spoiler, m.frontBumper, m.rearBumper, m.skirts, m.exhaust, m.canards, m.flares, m.aeroMat, m.tips];
@@ -122,15 +126,6 @@ function authoredPanels(S: CarShape, mods: CarMods) {
     panels: r.panels.map((p) => ({ name: p.name, pivot: p.pivot.clone(), layers: cl(p.layers) })),
     bays: { front: r.bays.front?.clone(), rear: r.bays.rear?.clone() } as EngineBays,
   };
-}
-
-/** a generated body's dash: from the windscreen base back until the glass clears its top */
-function dashFit(S: CarShape, b: BodyShape) {
-  let z = MODELS[S.model!]?.dashZ;
-  if (z === undefined) return undefined;
-  const stop = z - 0.6;
-  while (z > stop && b.topY(0, z - 0.4) - S.belt < 0.2) z -= 0.02;
-  return z;
 }
 
 export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
@@ -396,12 +391,13 @@ export class CarVisual {
     this.root.add(this.body);
     // cabin and steering wheel for detailed cars; shown when the glass is see-through
     if (detail >= 1) {
-      // with opening doors the cabin gets a floor at sill height, seen through the open door
-      const ab = split && spec?.door ? authoredBodies.get(S.model!) : undefined;
+      // a lofted body gets a cabin fitted to its own surfaces; the analytic profile keeps its own
+      const ab = S.model ? authoredBodies.get(S.model) : undefined;
       const ic = INTERIORS[this.mods.interior];
       const cols = ic && ic.seat >= 0 ? { seat: ic.seat, dash: ic.dash } : undefined;
-      const it = buildInterior(carProfile(S), ab && spec?.door ? { floorY: ab.keys((spec.door.z0 + spec.door.z1) / 2)[2][1] + 0.08, dashZ: dashFit(S, ab) ?? spec.door.z0 + 0.25 } : undefined, cols);
-      const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+      const st = styleOf({ S } as never);
+      const it = ab ? fitCabin(ab, S, st.doors, !!st.brightTrim, cols) : buildInterior(carProfile(S), undefined, cols);
+      const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
       this.interior = new THREE.Mesh(it.geo, im);
       this.interior.receiveShadow = true;
       this.body.add(this.interior);
