@@ -6,7 +6,7 @@ import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { SKY_UNIFORMS } from '../rendering/Sky';
 import { Input } from '../input/Input';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
-import { CarVisual, configureHeadlight } from '../vehicles/CarModel';
+import { CarVisual, configureHeadlight, type CarShape } from '../vehicles/CarModel';
 import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE } from '../vehicles/Vehicles';
 import { GarageMenu } from '../garage/GarageMenu';
 import type { Garage } from '../garage/Garages';
@@ -29,7 +29,7 @@ import { distanceCull, CULL_SCALE, CULL_LIST } from '../utils/chunked';
 import { PerfStats, gpuLabel } from './Perf';
 import { PerfOverlay, fmt } from '../ui/PerfOverlay';
 import { Benchmark } from './Benchmark';
-import { OnFoot } from '../player/OnFoot';
+import { OnFoot, type Obb } from '../player/OnFoot';
 import type { ParkedCar } from '../world/World';
 import type { Col } from '../physics/Colliders';
 import { WeaponFX } from '../weapons/WeaponFX';
@@ -42,6 +42,12 @@ interface LooseCar { visual: CarVisual; x: number; z: number; h: number; ang: nu
 type CarTarget = { kind: 'own' } | { kind: 'parked'; p: ParkedCar } | { kind: 'abandoned'; i: number } | { kind: 'traffic'; c: NonNullable<ReturnType<Traffic['nearest']>>['car'] };
 
 const $ = (id: string) => document.getElementById(id)!;
+
+/** a car as an on-foot obstacle: the hood and deck at mid height, the roof over the cabin */
+function carObb(S: CarShape, x: number, z: number, ang: number, y: number, ref: unknown): Obb {
+  return { x, z, hx: S.width / 2, hz: S.length / 2, ang, y0: y, y1: y + S.roof, ref,
+    belt: (S.hood + S.deck) / 2, roof: S.roof, cab0: S.cabinRear + S.fastback * 0.5, cab1: S.cabinFront - S.windshield * 0.5 };
+}
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -867,8 +873,11 @@ export class Game {
       }
       const c = this.car;
       const OS = this.visual.shape;
-      const obstacles = [{ x: c.x, z: c.z, hx: OS.width / 2, hz: OS.length / 2, ang: c.heading, y0: c.y, y1: c.y + 1.3, ref: 'own' as unknown },
-        ...this.abandoned.map((a) => ({ x: a.x, z: a.z, hx: a.visual.shape.width / 2, hz: a.visual.shape.length / 2, ang: a.ang, y0: a.h, y1: a.h + 1.4, ref: a as unknown }))];
+      const obstacles: Obb[] = [carObb(OS, c.x, c.z, c.heading, c.y, 'own'), ...this.abandoned.map((a) => carObb(a.visual.shape, a.x, a.z, a.ang, a.h, a))];
+      // parked and traffic cars close by: walls to walk around, tops to climb onto
+      const f = this.foot, near = (x: number, z: number) => Math.abs(x - f.x) < 9 && Math.abs(z - f.z) < 9;
+      for (const p of this.world.parked) if (!p.taken && near(p.x, p.z)) obstacles.push(carObb(vehicle(p.shape).shape, p.x, p.z, p.ang, p.h, p.col));
+      for (const t of this.traffic.cars) if (t.active && near(t.x, t.z)) obstacles.push(carObb(this.traffic.shapes[t.variant], t.x, t.z, t.heading, t.y, t));
       const sprint = inp.act('sprint') || !!gp?.buttons[0]?.pressed;
       const jump = inp.actHit('jump') || !!gp?.buttons[2]?.pressed;
       this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);

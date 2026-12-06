@@ -60,7 +60,7 @@ export class Traffic {
   private eye = new THREE.Vector3();
   private rng = new RNG(2024);
   private density = 30;
-  private shapes = VARIANTS.map((v) => vehicle(v).shape);
+  readonly shapes = VARIANTS.map((v) => vehicle(v).shape);
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private free: number[][] = VARIANTS.map((_, v) => Array.from({ length: SLOTS[v] }, (_, k) => SLOTS[v] - 1 - k));

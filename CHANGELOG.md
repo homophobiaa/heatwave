@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Climbing onto cars
+- On foot you can now get onto and over cars, like in GTA: jump in front of a car and you climb up onto its hood or roof; jump at a car and you catch the edge and pull yourself up. Walk across and drop off the other side. Works on parked cars, traffic, your own car and cars you left behind. Before, the jump (about 0.9 m) could never reach the top of a car, and parked cars were 1.6 m walls.
+
 ### Pause menu and settings
 - A new pause menu with Game, Graphics, Display, Audio, Controls and Gameplay pages, each option explained in a side panel with its default. Changes apply immediately and are remembered; every page can be reset, and so can everything at once.
 - Graphics: preset plus individual resolution scale, anti-aliasing, render distance, vegetation, shadow quality, headlight shadows, reflections, bloom and bloom intensity, speed effects, vehicle and pedestrian detail, car interiors and tyre smoke.

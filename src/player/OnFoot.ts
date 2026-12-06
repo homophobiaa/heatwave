@@ -6,7 +6,18 @@ import { terrainHeight, WATER_LEVEL } from '../world/geo';
 import { FOOT_CONFIG } from '../config';
 import { CharacterVisual } from '../characters/CharacterRig';
 
-export interface Obb { x: number; z: number; hx: number; hz: number; ang: number; y0: number; y1: number; ref?: unknown }
+/**
+ * A box the walker collides with (cars). y1 is the top; a car can give a stepped profile instead:
+ * the hood/deck at `belt` and the roof at `roof` (heights above y0) between `cab0` and `cab1`
+ * (car-local z, +z forward), so the walker can climb onto the hood and up onto the roof.
+ */
+export interface Obb { x: number; z: number; hx: number; hz: number; ang: number; y0: number; y1: number; ref?: unknown; belt?: number; roof?: number; cab0?: number; cab1?: number }
+
+/** height of an obstacle's top at car-local z */
+export function obbTop(o: Obb, lz: number) {
+  if (o.belt === undefined) return o.y1;
+  return o.y0 + (o.roof !== undefined && lz > o.cab0! && lz < o.cab1! ? o.roof : o.belt);
+}
 
 export { CharacterVisual } from '../characters/CharacterRig';
 
@@ -30,6 +41,10 @@ export class OnFoot {
   /** vertical speed at the last touchdown (for effects/camera) */
   landedSpeed = 0;
   private contacts: Contact[] = [];
+  /** climbing onto a car: progress, duration and the path from the start to the spot on top */
+  climb: { t: number; dur: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number } | null = null;
+  /** 0..1 progress of the current climb, or -1 (for the animation) */
+  get climbing() { return this.climb ? this.climb.t / this.climb.dur : -1; }
   private surf: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
 
   constructor(private net: RoadNetwork, private col: StaticColliders) {}
@@ -42,11 +57,47 @@ export class OnFoot {
     this.vx = this.vz = this.vy = 0;
     this.airborne = false;
     this.jumping = false; this.jumpQueued = 0; this.land = 0; this.recover = 0; this.sinceGround = 0;
+    this.climb = null;
+  }
+
+  /**
+   * A car top within reach in front of the walker (or under the point it is moving into):
+   * returns where to climb to, or null. reach = how far above the feet a hand can grab.
+   */
+  private ledge(obstacles: Obb[], dirX: number, dirZ: number, reach: number) {
+    let best: { x: number; y: number; z: number } | null = null;
+    for (const o of obstacles) {
+      const c = Math.cos(o.ang), s = Math.sin(o.ang);
+      // probe a little past the near edge, along the facing direction
+      for (const d of [0.45, 0.7, 0.95]) {
+        const px = this.x + dirX * d, pz = this.z + dirZ * d;
+        const dx = px - o.x, dz = pz - o.z;
+        const lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) > o.hx || Math.abs(lz) > o.hz) continue;
+        const top = obbTop(o, lz);
+        const h = top - this.y;
+        if (h < 0.3 || h > reach) break;
+        // land a bit inside the edge so the feet are on the surface, clear of the side
+        const ix = clamp(lx, -o.hx + 0.25, o.hx - 0.25), iz = clamp(lz, -o.hz + 0.25, o.hz - 0.25);
+        const ty = obbTop(o, iz);
+        if (!best || ty < best.y) best = { x: o.x + ix * c + iz * s, y: ty, z: o.z - ix * s + iz * c };
+        break;
+      }
+    }
+    return best;
+  }
+
+  private startClimb(to: { x: number; y: number; z: number }) {
+    const h = to.y - this.y;
+    this.climb = { t: 0, dur: 0.3 + 0.5 * clamp(h / 1.4, 0, 1), x0: this.x, y0: this.y, z0: this.z, x1: to.x, y1: to.y, z1: to.z };
+    this.heading = Math.atan2(to.x - this.x, to.z - this.z);
+    this.vx = this.vz = this.vy = 0;
+    this.jumping = false; this.jumpQueued = 0; this.airborne = false;
   }
 
   /** move: input relative to camera yaw */
   /** while aiming the character faces the camera and strafes at walking pace */
-  update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean }, camYaw: number, obstacles: Obb[]) {
+  update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean }, camYaw: number, obstacles: Obb[]): void {
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     // camera right = (-cos, sin) in our convention (local -x)
     const rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
@@ -54,6 +105,24 @@ export class OnFoot {
     const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
     const F = FOOT_CONFIG;
+    // climbing: follow the path up and over the edge, then stand on top
+    if (this.climb) {
+      const C = this.climb;
+      C.t = Math.min(C.dur, C.t + dt);
+      const p = C.t / C.dur;
+      // rise first (hands pulling up), then move in over the edge
+      const up = 1 - (1 - clamp(p / 0.7, 0, 1)) ** 2, inn = clamp((p - 0.35) / 0.65, 0, 1);
+      const ein = inn * inn * (3 - 2 * inn);
+      this.x = C.x0 + (C.x1 - C.x0) * ein;
+      this.z = C.z0 + (C.z1 - C.z0) * ein;
+      this.y = C.y0 + (C.y1 - C.y0) * up;
+      if (p >= 1) { this.climb = null; this.sinceGround = 0; }
+      this.visual.root.position.set(this.x, this.y, this.z);
+      this.visual.root.rotation.y = this.heading;
+      this.visual.animate(dt, 0, false, 0, 0, p >= 1 ? -1 : p);
+      this.prevJump = inp.jump;
+      return;
+    }
     this.recover = Math.max(0, this.recover - dt);
     const maxSpeed = (inp.aim ? F.aimSpeed : inp.sprint ? F.runSpeed : F.walkSpeed) * (this.recover > 0 ? 0.45 : 1);
     const tvx = mx * maxSpeed, tvz = mz * maxSpeed;
@@ -71,6 +140,11 @@ export class OnFoot {
     this.prevJump = inp.jump;
     this.jumpQueued = Math.max(0, this.jumpQueued - dt);
     const canJump = !this.jumping && (!this.airborne || this.sinceGround < F.coyoteTime) && this.recover < 0.15 && !inp.aim;
+    // jump in front of something too high to hop onto: climb it instead (like vaulting onto a car)
+    if (this.jumpQueued > 0 && canJump && !this.airborne) {
+      const to = this.ledge(obstacles, Math.sin(this.heading), Math.cos(this.heading), F.climbReach);
+      if (to && to.y - this.y > F.hopHeight) { this.startClimb(to); return this.update(0, inp, camYaw, obstacles); }
+    }
     if (this.jumpQueued > 0 && canJump) {
       this.jumpQueued = 0;
       this.vy = F.jumpSpeed;
@@ -88,23 +162,38 @@ export class OnFoot {
     // static collisions
     const cs = this.col.collideBox(this.x, this.z, 0.28, 0.28, 0, this.y + 0.35, this.y + 1.7, this.contacts);
     for (const c of cs) {
+      if (c.tag === 'car') continue; // parked cars come in as obstacles (with a top to climb onto)
       this.x += c.nx * c.depth; this.z += c.nz * c.depth;
       const vn = this.vx * c.nx + this.vz * c.nz;
       if (vn < 0) { this.vx -= vn * c.nx; this.vz -= vn * c.nz; }
     }
-    // dynamic obstacles (cars); standing on a roof is handled as ground below
+    // dynamic obstacles (cars): their hood, deck and roof are ground; their sides are walls
     let roof = -Infinity;
     for (const o of obstacles) {
       if (this.y + 1.6 < o.y0) continue;
-      if (this.y > o.y1 - 0.25) {
-        const c = Math.cos(o.ang), s = Math.sin(o.ang);
-        const dx = this.x - o.x, dz = this.z - o.z;
-        if (Math.abs(dx * c - dz * s) < o.hx && Math.abs(dx * s + dz * c) < o.hz) roof = Math.max(roof, o.y1);
-        continue;
-      }
       const c = Math.cos(o.ang), s = Math.sin(o.ang);
       const dx = this.x - o.x, dz = this.z - o.z;
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      const inside = Math.abs(lx) < o.hx && Math.abs(lz) < o.hz;
+      const top = obbTop(o, clamp(lz, -o.hz, o.hz));
+      if (this.y > top - 0.25) {
+        if (inside) roof = Math.max(roof, top);
+        continue;
+      }
+      // standing on the hood or deck and walking into the cabin: the roof's edge is a wall along the car
+      if (inside && o.belt !== undefined && this.y > o.y0 + o.belt - 0.25) {
+        roof = Math.max(roof, o.y0 + o.belt);
+        const edge = Math.abs(lz - o.cab0!) < Math.abs(lz - o.cab1!) ? o.cab0! : o.cab1!;
+        const nlz = edge + (edge === o.cab0 ? -0.01 : 0.01);
+        this.x += (nlz - lz) * s; this.z += (nlz - lz) * c;
+        continue;
+      }
+      // in the air beside a car whose top is within reach: catch the edge and climb up
+      if (this.airborne && !inp.aim && Math.abs(lx) < o.hx + 0.35 && Math.abs(lz) < o.hz + 0.35) {
+        const sp = Math.hypot(this.vx, this.vz);
+        const to = this.ledge([o], sp > 0.3 ? this.vx / sp : Math.sin(this.heading), sp > 0.3 ? this.vz / sp : Math.cos(this.heading), F.grabReach);
+        if (to) { this.startClimb(to); return this.update(0, inp, camYaw, obstacles); }
+      }
       const hx = o.hx + 0.3, hz = o.hz + 0.3;
       if (Math.abs(lx) < hx && Math.abs(lz) < hz) {
         const px = hx - Math.abs(lx), pz = hz - Math.abs(lz);
@@ -144,6 +233,6 @@ export class OnFoot {
 
     this.visual.root.position.set(this.x, this.y, this.z);
     this.visual.root.rotation.y = this.heading;
-    this.visual.animate(dt, Math.hypot(this.vx, this.vz), this.airborne, this.vy, this.land);
+    this.visual.animate(dt, Math.hypot(this.vx, this.vz), this.airborne, this.vy, this.land, -1);
   }
 }

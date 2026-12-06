@@ -101,7 +101,8 @@ export class CharacterVisual {
   }
 
   /** jump state for the animation: vertical speed while airborne, and a 0..1 landing squash */
-  animate(dt: number, speed: number, airborne: boolean, vy = 0, land = 0) {
+  /** climb = 0..1 progress of climbing onto something, or -1 */
+  animate(dt: number, speed: number, airborne: boolean, vy = 0, land = 0, climb = -1) {
     this.t += dt;
     const E = this.E;
     if (!airborne) this.cycle = (this.cycle + strideRate(speed) * dt) % (TAU * 64);
@@ -122,6 +123,20 @@ export class CharacterVisual {
       E[Bone.RUpper].set(0.3 * up - 0.3 * down, 0, -0.25 - 0.3 * down);
       E[Bone.LFore].set(-0.7, 0, 0); E[Bone.RFore].set(-0.6, 0, 0);
       E[Bone.Chest].x = 0.12;
+    } else if (climb >= 0) {
+      // climbing: hands up on the edge, pull and press down as the body rises, a knee comes up onto the top
+      const reach = 1 - clamp((climb - 0.25) / 0.5, 0, 1);
+      const knee = Math.sin(Math.PI * clamp((climb - 0.25) / 0.75, 0, 1));
+      for (const [up, fore, z] of [[Bone.LUpper, Bone.LFore, 0.1], [Bone.RUpper, Bone.RFore, -0.1]] as [Bone, Bone, number][]) {
+        E[up].set(-2.5 * reach - 0.35 * (1 - reach), 0, z * (0.5 + reach));
+        E[fore].set(-0.25 * reach - 1.1 * (1 - reach), 0, 0);
+      }
+      E[Bone.LThigh].set(-1.6 * knee - 0.2, 0, 0.05);
+      E[Bone.LShin].set(2.0 * knee + 0.3, 0, 0);
+      E[Bone.RThigh].set(0.35 - 0.6 * knee * knee, 0, -0.04);
+      E[Bone.RShin].set(0.4 + 0.5 * knee, 0, 0);
+      for (const [th, kn, ft] of [[Bone.LThigh, Bone.LShin, Bone.LFoot], [Bone.RThigh, Bone.RShin, Bone.RFoot]]) E[ft].set(-(E[th].x + E[kn].x) * 0.6, 0, 0);
+      E[Bone.Chest].x = 0.45 * (1 - 0.5 * climb);
     } else if (land > 0) {
       // landing: knees absorb the impact, hips drop, chest leans forward
       for (const [th, kn, ft] of [[Bone.LThigh, Bone.LShin, Bone.LFoot], [Bone.RThigh, Bone.RShin, Bone.RFoot]]) {
@@ -151,7 +166,7 @@ export class CharacterVisual {
     lerpE(Bone.Chest, E[Bone.Chest].x, 0.0, 0, a);
 
     // ease the joints towards the targets (aim follows tightly)
-    const k = 1 - Math.exp(-dt * (airborne ? 18 : 14));
+    const k = 1 - Math.exp(-dt * (airborne || climb >= 0 ? 18 : 14));
     for (let b = 0; b < BONE_COUNT; b++) {
       const r = this.bones[b].rotation, e = E[b];
       const kk = a > 0.05 && (b === Bone.RUpper || b === Bone.RFore || b === Bone.LUpper || b === Bone.LFore) ? 1 : k;
