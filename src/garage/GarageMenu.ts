@@ -18,9 +18,11 @@ export interface GarageHost {
   apply(rebuild: boolean): void;
   /** leave the garage */
   exit(): void;
+  /** the car is electric: no exhaust to tune */
+  electric(): boolean;
 }
 
-type Cam = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'engine' | 'top' | 'interior' | 'stance' | 'exhaust';
+type Cam = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'engine' | 'top' | 'interior' | 'stance' | 'exhaust' | 'pipes' | 'rearHigh';
 interface Item { label: string; count: number; get(): number; set(i: number): void; value(i: number): string; cam: Cam; rebuild?: boolean; swatch?: (i: number) => number }
 interface Menu { title: string; cam: Cam; items: Item[] }
 
@@ -42,6 +44,10 @@ const CAMS: Record<Cam, [number, number, number, number, number, number]> = {
   stance: [1.15, 4.6, 0.32, 0.45, 0, 0.1],
   // low behind the car: tips and diffuser
   exhaust: [Math.PI - 0.3, 2.9, 0.45, 0.4, 0, -0.75],
+  // right at the tailpipes, to watch the flames
+  pipes: [Math.PI - 0.55, 1.75, 0.32, 0.3, 0, -0.85],
+  // the whole back of the car from above the boot
+  rearHigh: [Math.PI + 0.25, 5.2, 2.2, 0.5, 0, -0.3],
 };
 if (import.meta.env.DEV) (window as unknown as { __garageCams: typeof CAMS }).__garageCams = CAMS;
 /** the same engine view for a mid-engined car: over the open rear cover */
@@ -51,6 +57,7 @@ const ENGINE_REAR: [number, number, number, number, number, number] = [Math.PI -
 const VIEWS: { name: string; cam: Cam }[] = [
   { name: 'Overview', cam: 'overview' }, { name: 'Engine', cam: 'engine' }, { name: 'Interior', cam: 'interior' },
   { name: 'Wheels', cam: 'wheel' }, { name: 'Rear', cam: 'exhaust' }, { name: 'Stance', cam: 'stance' },
+  { name: 'Tailpipes', cam: 'pipes' }, { name: 'Rear high', cam: 'rearHigh' },
 ];
 
 /** the workshop's inside (plot-local metres) the camera stays in */
@@ -95,9 +102,14 @@ export class GarageMenu {
     this.el.className = 'hidden';
     document.body.appendChild(this.el);
     const H = host;
-    const perfItem = (label: string, key: keyof PerfMods): Item => ({
-      label, count: PERF_LEVELS[key].length, get: () => H.perf[key], set: (i) => (H.perf[key] = i), value: (i) => PERF_LEVELS[key][i], cam: key === 'brakes' || key === 'tyres' ? 'wheel' : key === 'suspension' ? 'side' : 'engine',
+    const perfItem = (label: string, key: keyof PerfMods, cam?: Cam): Item => ({
+      label, count: PERF_LEVELS[key].length, get: () => H.perf[key], set: (i) => (H.perf[key] = i), value: (i) => PERF_LEVELS[key][i], cam: cam ?? (key === 'brakes' || key === 'tyres' ? 'wheel' : key === 'suspension' ? 'side' : 'engine'),
     });
+    // exhaust upgrades do nothing on an electric car: say so instead of pretending
+    const exItem = (label: string, key: 'exhaust' | 'overrun' | 'flames', cam: Cam): Item => {
+      const it = perfItem(label, key, cam);
+      return { ...it, value: (i) => (H.electric() ? 'n/a (electric)' : it.value(i)) };
+    };
     const modItem = (label: string, key: keyof CarMods, names: string[], cam: Cam, rebuild = true, swatch?: (i: number) => number): Item => ({
       label, count: names.length, get: () => H.mods[key], set: (i) => (H.mods[key] = i), value: (i) => names[i], cam, rebuild, swatch,
     });
@@ -132,8 +144,6 @@ export class GarageMenu {
         modItem('Canards', 'canards', ['None', 'Dive planes'], 'front'),
         modItem('Arches', 'flares', ['Stock', 'Bolt-on flares', 'Widebody'], 'stance'),
         modItem('Aero material', 'aeroMat', AERO_MATS, 'rear'),
-        modItem('Exhaust', 'exhaust', EXHAUSTS, 'exhaust'),
-        modItem('Exhaust tips', 'tips', TIP_FINISHES, 'exhaust'),
         valueItem('Window tint', 'tint', TINTS, 'side'),
         modItem('Headlights', 'headlights', HEADS, 'front'),
         modItem('Tail lights', 'smoked', ['Clear', 'Smoked'], 'rear', false),
@@ -144,6 +154,13 @@ export class GarageMenu {
       { title: 'Performance', cam: 'engine', items: [
         perfItem('Engine', 'engine'), perfItem('Turbo', 'turbo'), perfItem('Transmission', 'transmission'),
         perfItem('Brakes', 'brakes'), perfItem('Tyres', 'tyres'), perfItem('Suspension', 'suspension'),
+      ] },
+      { title: 'Exhaust', cam: 'exhaust', items: [
+        exItem('System', 'exhaust', 'exhaust'),
+        exItem('Pops & bangs', 'overrun', 'pipes'),
+        exItem('Flames', 'flames', 'pipes'),
+        modItem('Tip layout', 'exhaust', EXHAUSTS, 'exhaust'),
+        modItem('Tip finish', 'tips', TIP_FINISHES, 'exhaust'),
       ] },
     ];
     // view chips
@@ -365,7 +382,7 @@ export class GarageMenu {
       const bar = (n: string, a: number, b: number) => `<div class="g-stat"><span>${n}</span><div class="g-bar"><i style="width:${Math.round(b * 100)}%"></i><em style="width:${Math.round(Math.max(0, a - b) * 100)}%;left:${Math.round(b * 100)}%"></em></div></div>`;
       html += `<div class="g-stats">${bar('Acceleration', now.acceleration, stock.acceleration)}${bar('Top speed', now.topSpeed, stock.topSpeed)}${bar('Braking', now.braking, stock.braking)}${bar('Grip', now.grip, stock.grip)}</div>`;
     }
-    html += `<div class="g-help">↑↓ select · ${m ? '←→ change · Esc back' : 'Enter open · Esc leave'} · drag, Q/E, Z/X to orbit · scroll or +/- to zoom · 1-6 views · hold R to rev</div>`;
+    html += `<div class="g-help">↑↓ select · ${m ? '←→ change · Esc back' : 'Enter open · Esc leave'} · drag, Q/E, Z/X to orbit · scroll or +/- to zoom · 1-${VIEWS.length} views · hold R to rev · B to blip</div>`;
     this.el.innerHTML = html;
   }
 }

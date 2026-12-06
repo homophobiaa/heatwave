@@ -15,9 +15,33 @@ export interface EngineTune {
   engine: number;
   /** aftermarket turbo fitted */
   turbo: number;
-  /** exhaust body kit / pipes 0..n: freer flow, lower pipe note, more crackle */
+  /** exhaust system 0 factory, 1 sport, 2 performance, 3 race, 4 straight pipe */
   exhaust: number;
+  /** overrun map 0 off, 1 factory, 2 sport, 3 aggressive, 4 extreme */
+  overrun?: number;
 }
+
+/**
+ * What each exhaust system does to an engine's own voice (multipliers on its layout's values, so
+ * a V8 stays a V8 and a flat-six a flat-six): the muffler opens, the pipes drop and resonate
+ * harder, the rasp (upper pipe mode) and flow noise grow, and the whole thing gets louder and
+ * rougher. A straight pipe has no muffler at all: loud, raw and raspy rather than deep.
+ */
+export const EXHAUST_VOICE = [
+  { muffle: 1, open: 1, pipe: 1, drone: 1, rasp: 1, noise: 1, trim: 1, rough: 1, crack: 0.15 },
+  { muffle: 1.15, open: 1.2, pipe: 0.97, drone: 1.15, rasp: 1.12, noise: 1.08, trim: 1.12, rough: 1.05, crack: 0.3 },
+  { muffle: 1.3, open: 1.45, pipe: 0.94, drone: 1.32, rasp: 1.3, noise: 1.18, trim: 1.25, rough: 1.12, crack: 0.5 },
+  { muffle: 1.55, open: 1.8, pipe: 0.91, drone: 1.4, rasp: 1.6, noise: 1.35, trim: 1.42, rough: 1.22, crack: 0.75 },
+  { muffle: 2.1, open: 2.5, pipe: 0.95, drone: 1.15, rasp: 2.1, noise: 1.7, trim: 1.6, rough: 1.4, crack: 1 },
+];
+/** overrun maps: how readily the pipe pops, how long the burble lasts after a lift (s), how loud */
+export const OVERRUN_MAP = [
+  { rate: 0, hold: 0, loud: 0 },
+  { rate: 0.12, hold: 0.5, loud: 0.45 },
+  { rate: 0.32, hold: 1.1, loud: 0.75 },
+  { rate: 0.55, hold: 1.9, loud: 1.05 },
+  { rate: 0.85, hold: 3.0, loud: 1.4 },
+];
 
 export interface EngineVoiceOpts {
   /** crank angle (deg, 0..720) of each firing, ascending */
@@ -41,6 +65,11 @@ export interface EngineVoiceOpts {
   trim: number;
   /** flow-noise amount (1 = normal; tests set 0 to measure the tonal part alone) */
   noise: number;
+  /** overrun bang loudness, and how bright their crack is (how open the exhaust is, 0..1) */
+  bang: number;
+  crack: number;
+  /** idle speed (rpm): the overrun runs down to just above it */
+  idle: number;
 }
 
 const PROC = /* js */ `
@@ -50,6 +79,7 @@ class HeatwaveEngine extends AudioWorkletProcessor {
       { name: 'rpm', defaultValue: 800, minValue: 0, maxValue: 20000, automationRate: 'k-rate' },
       { name: 'load', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'level', defaultValue: 0, minValue: 0, maxValue: 4, automationRate: 'k-rate' },
+      { name: 'pops', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
     ];
   }
   constructor(o) {
@@ -68,6 +98,15 @@ class HeatwaveEngine extends AudioWorkletProcessor {
     this.seed = 12345 + Math.floor(Math.random() * 1e6);
     this.lastCut = -1;
     this.setPipes(1);
+    // overrun bangs: a crack of burning gas at the tailpipe and a thump down the pipe
+    this.chain = 0; this.shot = 0; this.bE = 0; this.bT = 0; this.bN = 0; this.bN2 = 0; this.bPh = 0;
+    this.port.onmessage = (e) => { if (e.data && e.data.shot) this.shot = Math.max(this.shot, e.data.shot); };
+  }
+  bangAt(b, s) {
+    const c = this.c;
+    this.kick[b] += s * 2.2;
+    this.bE += s; this.bT += s * 0.8;
+    if (s * c.bang > 0.18) this.port.postMessage(s * c.bang);
   }
   bq() { return { b0: 0, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 }; }
   band(f, q, s) {
@@ -83,14 +122,23 @@ class HeatwaveEngine extends AudioWorkletProcessor {
     s.x2 = s.x1; s.x1 = x; s.y2 = s.y1; s.y1 = y; return y;
   }
   rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
-  fire(i, load, over, frac) {
+  fire(i, load, over, frac, pops, fireHz) {
     const c = this.c, b = c.banks[i];
     let a = c.amps[i] * (1 + c.rough * (this.rnd() - 0.5)) * (0.28 + 0.72 * load);
     if (over) {
-      // overrun: weak, uneven combustion, now and then a late bang in the pipe
+      // overrun: weak, uneven combustion. Unburnt fuel lights off in the hot pipe - in chains,
+      // the way a real burble runs, rather than as an independent coin toss per firing
       a *= 0.4 + 0.3 * this.rnd();
-      if (this.rnd() < 0.035) a *= 4;
+      if (pops > 0) {
+        // about 40 bangs a second at full tilt, bunched into bursts, whatever the cylinder count
+        if (this.rnd() < Math.min(0.85, pops * (40 / fireHz) * (0.35 + 1.65 * this.chain))) {
+          this.bangAt(b, (0.3 + 0.7 * this.rnd()) * (0.45 + 0.55 * pops));
+          this.chain = Math.min(1, this.chain + 0.45);
+        } else this.chain *= 0.7;
+      }
     }
+    // a bang asked for by the gearbox (an ignition cut on the shift)
+    if (this.shot > 0) { this.bangAt(b, this.shot); this.shot = 0; }
     // the firing happened frac samples ago: start the pulse part-way through, so firing times are
     // not snapped to the sample grid (the jitter of snapping is heard as an inharmonic whine)
     this.kick[b] += a * Math.pow(this.dk, frac);
@@ -122,16 +170,21 @@ class HeatwaveEngine extends AudioWorkletProcessor {
     const lpk = 1 - Math.exp(-2 * Math.PI * 180 / sampleRate);
     // gas-flow noise is broadband but rolls off well below the hiss of white noise
     const nk = 1 - Math.exp(-2 * Math.PI * Math.min(cut * 0.9, 1400 + 2600 * load) / sampleRate);
-    const over = load < 0.06 && rpm > 2600;
+    const over = load < 0.06 && rpm > c.idle * 1.45;
+    const pops = p.pops[0];
+    // bangs: the crack decays in a few ms, the thump rings at the pipe's own note
+    const bd = Math.exp(-1 / (sampleRate * 0.006)), btd = Math.exp(-1 / (sampleRate * 0.02));
+    const bk = 1 - Math.exp(-2 * Math.PI * (1800 + 3200 * c.crack) / sampleRate);
+    const bw = 2 * Math.PI * c.pipes[0][0] * 0.85 / sampleRate;
     const inK = 1 - Math.exp(-2 * Math.PI * 1600 / sampleRate);
     const pk = 1 - Math.exp(-2 * Math.PI * 7500 / sampleRate);
     const gr0 = c.res[0], gr1 = c.res[1], drive = c.trim * level * 0.6;
     for (let n = 0; n < o.length; n++) {
       this.th += dth;
-      while (this.next < N && this.th >= c.angles[this.next]) { this.fire(this.next, load, over, (this.th - c.angles[this.next]) / dth); this.next++; }
+      while (this.next < N && this.th >= c.angles[this.next]) { this.fire(this.next, load, over, (this.th - c.angles[this.next]) / dth, pops, fireHz); this.next++; }
       if (this.th >= 720) {
         this.th -= 720; this.next = 0;
-        while (this.next < N && this.th >= c.angles[this.next]) { this.fire(this.next, load, over, (this.th - c.angles[this.next]) / dth); this.next++; }
+        while (this.next < N && this.th >= c.angles[this.next]) { this.fire(this.next, load, over, (this.th - c.angles[this.next]) / dth, pops, fireHz); this.next++; }
       }
       let sum = 0;
       for (let b = 0; b < B; b++) {
@@ -153,7 +206,10 @@ class HeatwaveEngine extends AudioWorkletProcessor {
       this.inN += ((this.rnd() * 2 - 1) - this.inN) * inK; this.inN2 += (this.inN - this.inN2) * inK;
       const intake = this.inN2 * 1.8 * this.inEnv * c.intake * c.noise * (0.15 + load) * Math.min(1, rpm / 4000);
       // gentle saturation (driven well short of clipping), then smooth off what it adds up top
-      const v = (this.muf2 * 0.92 + this.muf * 0.08 + intake) * drive;
+      this.bE *= bd; this.bT *= btd; this.bPh += bw;
+      this.bN += ((this.rnd() * 2 - 1) - this.bN) * bk; this.bN2 += (this.bN - this.bN2) * bk;
+      const bang = (this.bN2 * this.bE * (1.2 + 1.6 * c.crack) + Math.sin(this.bPh) * this.bT * 0.5) * c.bang;
+      const v = (this.muf2 * 0.92 + this.muf * 0.08 + intake + bang) * drive;
       this.post += (1.6 * Math.tanh(v) - this.post) * pk;
       o[n] = this.post;
     }
@@ -241,27 +297,39 @@ export function engineVoice(e: EngineAudio, tune: EngineTune = { engine: 0, turb
     muffle = [muffle[0] * 0.8, muffle[1] * 0.75]; rough *= 0.8; intake *= 0.6;
   }
   if (e.aspiration === 'na' && !tune.turbo) intake *= 1.3;
-  // tune: sharper pulses; freer exhaust: lower, louder pipe note and an open muffler
+  // tune: sharper pulses
   sharp *= 1 - 0.07 * tune.engine;
-  const ex = Math.min(1, tune.exhaust / 3);
-  pipes = pipes.map(([a, b]) => [a * (1 - 0.1 * ex), b * (1 - 0.06 * ex)] as [number, number]);
-  muffle = [muffle[0] * (1 + 0.35 * ex), muffle[1] * (1 + 0.25 * ex)];
-  trim *= 1 + 0.06 * tune.engine + 0.2 * ex;
+  trim *= 1 + 0.06 * tune.engine;
+  // exhaust system
+  const X = EXHAUST_VOICE[Math.max(0, Math.min(4, Math.round(tune.exhaust)))];
+  pipes = pipes.map(([a, b]) => [a * X.pipe, b * (0.5 + 0.5 * X.pipe)] as [number, number]);
+  muffle = [muffle[0] * X.muffle, muffle[1] * X.open];
+  res = [res[0] * X.drone, res[1] * X.rasp];
+  trim *= X.trim; rough *= X.rough;
   const r = rng(n * 977 + e.redline + (e.layout.charCodeAt(0) << 8));
   const amps = fire.angles.map(() => 1 + vary * (r() * 2 - 1));
-  return { angles: fire.angles, banks: fire.banks, amps, pipes, res, sharp, muffle, intake, rough, trim, noise: 1 };
+  // bangs: louder through a freer exhaust; a smooth many-cylinder engine burbles more softly
+  const bang = (0.55 + 0.25 * tune.exhaust) * (n >= 10 ? 0.8 : 1) * OVERRUN_MAP[Math.max(0, Math.min(4, Math.round(tune.overrun ?? 1)))].loud;
+  return { angles: fire.angles, banks: fire.banks, amps, pipes, res, sharp, muffle, intake, rough, trim, noise: X.noise, bang, crack: X.crack, idle: e.idleRpm };
 }
 
 /** one running engine: a worklet node with rpm/load/level parameters */
 export class EngineVoice {
   node: AudioWorkletNode;
+  private lastLoad = 0;
   constructor(ctx: BaseAudioContext, opts: EngineVoiceOpts) {
     this.node = new AudioWorkletNode(ctx, 'heatwave-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: opts });
   }
-  param(name: 'rpm' | 'load' | 'level') { return this.node.parameters.get(name)!; }
+  param(name: 'rpm' | 'load' | 'level' | 'pops') { return this.node.parameters.get(name)!; }
+  /** an ignition-cut bang on the next firing (gear shift) */
+  shot(strength: number) { this.node.port.postMessage({ shot: strength }); }
+  /** called with each bang's strength as the engine fires it (for flames) */
+  onBang(f: (s: number) => void) { this.node.port.onmessage = (e) => f(e.data as number); }
   set(rpm: number, load: number, level: number, t: number, tc = 0.03) {
     this.param('rpm').setTargetAtTime(rpm, t, tc);
-    this.param('load').setTargetAtTime(load, t, 0.05);
+    // the pedal coming up is heard at once (the overrun starts); going down it eases in
+    this.param('load').setTargetAtTime(load, t, load < this.lastLoad ? 0.015 : 0.05);
+    this.lastLoad = load;
     this.param('level').setTargetAtTime(level, t, 0.06);
   }
   dispose() { this.node.disconnect(); }

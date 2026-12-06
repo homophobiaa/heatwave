@@ -76,6 +76,9 @@ export const SETTINGS: SettingDef[] = [
   { id: 'gfx.particles', tab: 'graphics', group: 'Detail', label: 'Tyre smoke', kind: 'choice', def: 1,
     options: opts([0, 'Off'], [0.5, 'Light'], [1, 'Normal'], [1.7, 'Heavy'], [2.6, 'Maximum']),
     desc: 'How much smoke burnouts and drifts make. Heavy smoke fills the screen and costs GPU time.' },
+  { id: 'gfx.flames', tab: 'graphics', group: 'Detail', label: 'Exhaust flames', kind: 'choice', def: 2,
+    options: opts([0, 'Off'], [1, 'Simple'], [2, 'Full']),
+    desc: 'Flames from tuned exhausts (set in the garage). Simple uses coarser plumes and no glow on the road.' },
   // ---------- display ----------
   { id: 'disp.fullscreen', tab: 'display', group: 'Window', label: 'Fullscreen', kind: 'toggle', def: false,
     desc: 'Fill the whole screen. Browsers only allow this after a click or key press, so it is not restored automatically on the next visit.' },

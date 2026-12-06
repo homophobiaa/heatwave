@@ -4,6 +4,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Exhausts you can tune, hear and see
+- The thin high whine under every engine is gone (it was digital aliasing in the engine synth, not a turbo or gearbox sound).
+- A new Exhaust menu in the tuning garage: Factory, Sport, Performance, Race and Straight pipe systems change how each engine sounds (deeper, louder, raspier, rawer) with new tips and pipes you can see and a little more power.
+- Pops and bangs from Off to Extreme: lift off, blip or downshift and the exhaust burbles and cracks in time with the engine; higher settings crack on upshifts too.
+- Exhaust flames from Off to Extreme shoot out of the car's actual tailpipes with every bang, and glow on the road at night.
+- In the garage, press B to blip the throttle (R still holds it) and watch from the new Tailpipes and Rear-high views.
+
 ### Smoother running, same look
 - Walking up to a building, or into a part of town you haven't been to yet, no longer freezes the game: every shader is compiled and every model uploaded while the game loads, instead of the first time it appears. Walking up to the club used to freeze for several seconds the first time.
 - The ground draws only the surface textures each spot actually shows instead of all of them everywhere: the same picture for less GPU work.

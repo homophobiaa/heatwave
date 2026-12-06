@@ -15,6 +15,8 @@ import type { BodyShape } from './body/Body';
 import { paintUniforms, patchPaint, addPivot, CARBON, type PaintUniforms } from './paintShader';
 import { splitPanels, type Panel, type PanelName, type Layered } from './body/panels';
 import { buildEngineBays, type EngineBays } from './body/engineBay';
+import { collectOutlets, fallbackOutlets, type Outlet } from './exhaustOutlets';
+import { buildExhaustHardware, ExhaustFlames } from './ExhaustFx';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -67,6 +69,8 @@ export interface CarBuildOptions {
 
 /** authored bodies are expensive to build: cache their layers per model and level of detail */
 const authoredCache = new Map<string, Omit<CarGeometry, 'wheel' | 'shape'>>();
+/** each authored build's tailpipes (body space), recorded when it was built */
+const authoredOutlets = new Map<string, Outlet[]>();
 const authoredBodies = new Map<string, BodyShape>();
 
 /** the lofted body a car was built from (after its geometry has been built once) */
@@ -82,7 +86,20 @@ function buildAuthored(S: CarShape, lod: number, mods: CarMods = STOCK_MODS): Om
   const ak = aeroKey(mods);
   const key = `${S.model}:${lod}:${ak}`;
   let g = authoredCache.get(key);
-  if (!g) {
+  if (!g) authoredOutlets.set(key, collectOutlets(() => (g = buildAuthoredNow(S, lod, mods, key))).outlets);
+  // callers own (and dispose) what they get
+  return { body: g!.body.clone(), glass: g!.glass.clone(), trim: g!.trim.clone(), chrome: g!.chrome.clone(), lights: g!.lights.clone() };
+}
+
+/** the outlets of an authored car as last built with these parts */
+export function authoredOutletsOf(S: CarShape, mods: CarMods): Outlet[] | undefined {
+  return authoredOutlets.get(`${S.model}:0:${aeroKey(mods)}`) ?? authoredOutlets.get(`${S.model}:1:${aeroKey(mods)}`);
+}
+
+function buildAuthoredNow(S: CarShape, lod: number, mods: CarMods, key: string) {
+  const ak = aeroKey(mods);
+  let g: Omit<CarGeometry, 'wheel' | 'shape'>;
+  {
     const M = MODELS[S.model!];
     const L = { body: new GeoBuilder(), glass: new GeoBuilder(), trim: new GeoBuilder(), chrome: new GeoBuilder(), lights: new GeoBuilder() };
     const k = new Kit(M.body, L, lod === 0 ? 1 : 0.5);
@@ -102,8 +119,7 @@ function buildAuthored(S: CarShape, lod: number, mods: CarMods = STOCK_MODS): Om
     authoredCache.set(key, g);
     authoredBodies.set(S.model!, k.b);
   }
-  // callers own (and dispose) what they get
-  return { body: g.body.clone(), glass: g.glass.clone(), trim: g.trim.clone(), chrome: g.chrome.clone(), lights: g.lights.clone() };
+  return g;
 }
 
 /** an authored car split into its fixed body and opening panels, with the bays behind them (near detail only) */
@@ -314,13 +330,23 @@ export class CarVisual {
   bays: { front?: THREE.Mesh; rear?: THREE.Mesh } = {};
   /** where the engine is, for cameras: under the front lid or the rear one */
   engineAt: 'front' | 'rear' = 'front';
+  /** where the exhaust leaves the body (body space) */
+  outlets: Outlet[] = [];
+  /** the exhaust system whose hardware is fitted (-1 none built yet), and that hardware */
+  exhaustLevel = -1;
+  private exhaustHw: THREE.Mesh | null = null;
+  /** flames from the outlets (built on first use) */
+  flames: ExhaustFlames | null = null;
   private seeThroughOn = false;
 
   constructor(shapeName = 'supercar', color = 0xff2d7a, detail = 1.4, mods?: Partial<CarMods>) {
     const S = (this.shape = SHAPES[shapeName]);
     this.shapeName = shapeName;
     this.mods = withStock(mods);
-    const g = buildCarGeometry(S, detail, { mods: this.mods });
+    const built = collectOutlets(() => buildCarGeometry(S, detail, { mods: this.mods }));
+    const g = built.result;
+    const own = S.model ? authoredOutletsOf(S, this.mods) : built.outlets;
+    this.outlets = own && own.length ? own : fallbackOutlets(S.length / 2, S.track);
     this.paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.25 });
     this.paintU = paintUniforms(S);
     patchPaint(this.paint, this.paintU);
@@ -447,6 +473,19 @@ export class CarVisual {
     blob.renderOrder = 2;
     this.root.add(blob);
     this.setUnderglow(this.mods.underglow);
+  }
+
+  /** fit the visible parts of an exhaust system (0 factory .. 4 straight pipe) */
+  setExhaustSystem(level: number) {
+    if (this.exhaustHw) { this.exhaustHw.removeFromParent(); this.exhaustHw.geometry.dispose(); this.exhaustHw = null; }
+    this.exhaustHw = buildExhaustHardware(this.outlets, level, this.mods.tips, this.shape.length / 2, true);
+    if (this.exhaustHw) this.body.add(this.exhaustHw);
+    this.exhaustLevel = level;
+  }
+
+  /** this car's flames, built the first time they are wanted (hi = full detail) */
+  ensureFlames(hi: boolean) {
+    return (this.flames ??= new ExhaustFlames(this.body, this.root, this.outlets, hi));
   }
 
   private glow?: THREE.Mesh;

@@ -2,7 +2,7 @@ import type { EngineAudio } from '../vehicles/VehicleDef';
 import type { SurfaceType } from '../world/roads/RoadNetwork';
 import { AUDIO_CONFIG } from '../config';
 import { Ambience } from './ambience';
-import { EngineVoice, engineVoice, loadEngineWorklet, type EngineTune } from './engineSynth';
+import { EngineVoice, engineVoice, loadEngineWorklet, OVERRUN_MAP, type EngineTune } from './engineSynth';
 import { SampleBanks } from './samples';
 import { Reverb, type SpaceId } from './spaces';
 import { TrafficVoices, type TrafficSource } from './spatial';
@@ -89,6 +89,12 @@ export class AudioSystem {
   private lastRpm = 0;
   private crackleT = 0;
   private scrapeT = 0;
+  /** overrun burble after a lift-off or downshift (0..1, decays over the map's hold time) */
+  private burble = 0;
+  private thrPeak = 0;
+  private lifted = false;
+  /** called with each exhaust bang's strength as it happens (the game lights flames from it) */
+  onBang: ((s: number) => void) | null = null;
   private engineWasOn = false;
   /** seconds since the engine was started (cranking, catching, settling) or stopped */
   private startT = 99;
@@ -318,6 +324,7 @@ export class AudioSystem {
         this.voice?.dispose();
         this.voice = new EngineVoice(ctx, engineVoice(eng, tune));
         this.voice.node.connect(this.engGain);
+        this.voice.onBang((s) => this.onBang?.(s));
         this.voiceKey = key;
       }
       const lvl = level * (0.5 + 0.45 * load) * (0.75 + 0.45 * rpmN);
@@ -353,7 +360,7 @@ export class AudioSystem {
     const k = target > this.boost ? AUDIO_CONFIG.spoolUp : AUDIO_CONFIG.spoolDown;
     this.boost += (target - this.boost) * Math.min(1, p.dt / k);
     // lift off on boost: the blow-off valve dumps it
-    if (turbo && this.lastThrottle > 0.55 && load < 0.2 && this.boost > 0.35) { this.blowOff(this.boost, tune.turbo > 0 || eng?.aspiration === 'quad-turbo'); this.boost *= 0.2; }
+    if (turbo && Math.max(this.lastThrottle, this.thrPeak) > 0.55 && load < 0.2 && this.boost > 0.35) { this.blowOff(this.boost, tune.turbo > 0 || eng?.aspiration === 'quad-turbo'); this.boost *= 0.2; }
     const multi = eng?.aspiration === 'twin-turbo' ? 1.15 : eng?.aspiration === 'quad-turbo' ? 1.3 : 1;
     this.turbo.whistle.frequency.setTargetAtTime((1500 + this.boost * 5200 + rpmN * 1200) * multi, t, 0.04);
     this.turbo.wg.gain.setTargetAtTime(this.boost * 0.03 * (tune.turbo ? 1.5 : 1), t, 0.04);
@@ -363,20 +370,45 @@ export class AudioSystem {
     this.blower.o.frequency.setTargetAtTime((rpm / 60) * 9.3, t, 0.02);
     this.blower.o2.frequency.setTargetAtTime((rpm / 60) * 18.6, t, 0.02);
     this.blower.g.gain.setTargetAtTime(sc ? (0.008 + 0.04 * load) * (0.3 + rpmN) : 0, t, 0.04);
-    // ---- gear changes ----
+    // ---- overrun: pops and bangs ----
+    // Lifting off at speed (or blipping a downshift) leaves fuel in a hot exhaust: a burble that
+    // is strongest at once and thins out over the map's hold time, longer from high revs. A
+    // light, steady overrun keeps a faint background crackle. The worklet decides which firing
+    // pops, so every bang lands on the engine's own rhythm.
+    const map = OVERRUN_MAP[Math.max(0, Math.min(4, Math.round(tune.overrun ?? 1)))];
     const gear = p.gear ?? 1;
+    // a lift: the pedal was well down a moment ago and is now (nearly) up - the pedal eases off
+    // over several frames, so compare with a recent peak rather than the last frame
+    this.thrPeak = Math.max(load, this.thrPeak - p.dt * 2.5);
+    const lift = !this.lifted && this.thrPeak > 0.4 && load < 0.12;
+    if (lift) this.lifted = true;
+    if (load > 0.3) this.lifted = false;
+    if (!elec && on && map.rate > 0) {
+      if (lift && rpmN > 0.3) this.burble = Math.max(this.burble, 0.55 + 0.45 * rpmN);
+      if (gear < this.lastGear && gear > 0 && load < 0.3) this.burble = Math.max(this.burble, 0.9);
+      if (load > 0.2) this.burble = 0;
+      this.burble *= Math.exp(-p.dt / Math.max(0.05, map.hold * (0.6 + 0.6 * rpmN)));
+    } else this.burble = 0;
+    const steady = load < 0.06 ? 0.25 * rpmN * rpmN : 0;
+    const pops = Math.min(1, map.rate * (this.burble + steady) * (1 + 0.15 * tune.exhaust));
+    if (this.voice && this.worklet) {
+      this.voice.param('pops').setTargetAtTime(elec || !on ? 0 : pops, t, 0.02);
+    }
+    // gear changes: an upshift under power cuts the ignition for a moment - a sharp crack
     if (!elec && on && gear > this.lastGear && this.lastGear > 0 && this.lastThrottle > 0.4) {
-      if (tune.exhaust > 0 || tune.engine >= 2) this.pop(0.35, 300);
+      const cut = (tune.overrun ?? 1) >= 2 || tune.exhaust >= 3;
+      if (cut) { if (this.voice && this.worklet) this.voice.shot(0.6 + 0.25 * map.loud); else this.pop(0.35, 300); }
       if (turbo && this.boost > 0.4) this.blowOff(this.boost * 0.5, true);
       if (p.inCar) this.clunk();
     }
     this.lastGear = gear;
-    // ---- overrun crackle: more with a freer exhaust and a harder tune ----
+    // without the worklet: synthesised crackle on the same envelope
     this.crackleT -= p.dt;
-    const crackle = 0.18 + 0.1 * tune.exhaust + 0.05 * tune.engine;
-    if (!elec && on && load < 0.1 && this.lastRpm > redline * 0.56 && this.crackleT <= 0 && Math.random() < crackle) {
+    if (!(this.voice && this.worklet) && !elec && on && load < 0.1 && this.crackleT <= 0 && Math.random() < pops * 2) {
       this.crackleT = 0.06 + Math.random() * 0.1;
-      this.pop(0.25 + Math.random() * (0.25 + 0.1 * tune.exhaust), 120 + Math.random() * 300);
+      const s = (0.25 + Math.random() * 0.3) * map.loud;
+      this.pop(s, 120 + Math.random() * 300);
+      this.onBang?.(s);
     }
     this.lastRpm = rpm;
     this.lastThrottle = load;

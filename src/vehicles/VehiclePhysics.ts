@@ -236,7 +236,7 @@ export class VehiclePhysics {
     this.gear = 1;
     // free revving: no load, so the needle climbs fast and falls back slower
     const target = C.idleRpm + this.throttle * (C.redline * 0.88 - C.idleRpm);
-    this.rpm += (target - this.rpm) * Math.min(1, dt * (target > this.rpm ? 9 : 3.5));
+    this.rpm += (target - this.rpm) * Math.min(1, dt * (target > this.rpm ? 9 : 2.2));
     this.wheelSpin = this.frontSpin = 0;
     this.rearSlip = this.frontSlip = this.wheelspinAmt = 0;
     this.rearSlipSpeed = this.frontSlipSpeed = 0;

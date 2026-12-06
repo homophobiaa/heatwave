@@ -173,6 +173,8 @@ export class Game {
     this.weapons = new Weapons(this.world.colliders, this.world.net, this.world.life, this.traffic, this.fx, this.audio);
     this.weapons.onCarHit = (t, dmg) => this.hitCar(t, dmg);
     this.melee = new Melee(this.world.life, this.audio, this.weapons);
+    // every bang the engine fires can light the exhaust
+    this.audio.onBang = (s) => { const v = this.visual; if (v.flames) v.flames.fire(s, v.perf.flames ?? 0, v.perf.exhaust ?? 0); };
     this.world.life.onPlayerHit = (dx, dz, f) => {
       if (!this.onFoot) return;
       this.foot.stagger(dx, dz, f);
@@ -332,7 +334,7 @@ export class Game {
 
   /** push every saved setting into the game (startup) */
   private applySettings() {
-    for (const id of ['gfx.motion', 'gfx.particles', 'disp.fpsLimit', 'disp.fpsCounter', 'disp.brightness', 'disp.fov', 'disp.minimap', 'disp.speedo', 'disp.hints',
+    for (const id of ['gfx.motion', 'gfx.particles', 'gfx.flames', 'disp.fpsLimit', 'disp.fpsCounter', 'disp.brightness', 'disp.fov', 'disp.minimap', 'disp.speedo', 'disp.hints',
       'aud.master', 'gp.peds', 'gp.units', 'gp.shake', 'gp.recenter', 'ast.traction']) this.applySetting(id);
   }
 
@@ -344,6 +346,7 @@ export class Game {
       if (id === 'gfx.bloom' || id === 'gfx.bloomStrength') this.env.setBloom(S.bool('gfx.bloom'), S.num('gfx.bloomStrength'));
       else if (id === 'gfx.motion') this.env.speedFx = S.bool('gfx.motion');
       else if (id === 'gfx.particles') this.smoke.amount = S.num('gfx.particles');
+      else if (id === 'gfx.flames') { this.flameDetail = S.num('gfx.flames'); this.visual.flames?.dispose(); this.visual.flames = null; }
       else this.qualityDirty = true;
       return;
     }
@@ -494,6 +497,7 @@ export class Game {
     v.root.position.copy(old.root.position);
     v.root.rotation.copy(old.root.rotation);
     this.scene.remove(old.root);
+    old.flames?.dispose(); old.flames = null;
     old.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }
@@ -526,6 +530,7 @@ export class Game {
         game.saveCar();
       },
       exit() { game.leaveGarage(); },
+      electric() { return !!vehicle(game.visual.shapeName).audio.electric; },
     };
     this.garageMenu = new GarageMenu(host);
     (this as any).garageHost = host;
@@ -568,11 +573,18 @@ export class Game {
   private hold: { fx: number; fz: number; fh: number; tx: number; tz: number; th: number; y: number; t: number } | null = null;
   /** seconds since the last rev preview; the engine is off while held otherwise */
   private revIdle = 99;
+  /** what is left of a garage throttle blip (s), and a blip waiting for the engine to start */
+  private blipT = 0;
+  private blipQueued = false;
+  /** seconds the player's engine has been running */
+  private engineRunT = 0;
+  /** exhaust flame detail from the graphics settings: 0 off, 1 simple, 2 full */
+  private flameDetail = 2;
 
   /** immobilise the player's car and ease it into a pose (the physics stops acting on it) */
   private holdCar(to: { x: number; z: number; heading: number }, y: number) {
     const c = this.car;
-    c.held = true; c.rev = 0;
+    c.held = true; c.rev = 0; this.blipT = 0; this.blipQueued = false;
     this.hold = { fx: c.x, fz: c.z, fh: c.heading, tx: to.x, tz: to.z, th: to.heading, y, t: 0 };
     this.revIdle = 99;
   }
@@ -1109,17 +1121,24 @@ export class Game {
     // audio
     const oceanD = Math.max(0, shoreEast(P.z) - P.x);
     if (this.garageAt) {
-      // engine off while tuning; R blips the throttle (and starts the engine) for a rev preview
-      const rev = inp.down('KeyR');
-      this.car.rev = rev ? 1 : 0;
-      this.revIdle = rev ? 0 : this.revIdle + dt;
+      // engine off while tuning; R holds the throttle open (and starts the engine), B blips it -
+      // a stab and a lift, to hear and see the overrun. Only while a key acts does it rev.
+      // A key pressed with the engine off starts it first; the throttle only acts once it runs.
+      if (inp.hit('KeyB')) this.blipQueued = true;
+      const running = this.engineRunT > GARAGE_CONFIG.startTime;
+      if (this.blipQueued && running) { this.blipT = GARAGE_CONFIG.blipTime; this.blipQueued = false; }
+      this.blipT = Math.max(0, this.blipT - dt);
+      const held = inp.down('KeyR');
+      this.car.rev = (held && running) || this.blipT > 0 ? 1 : 0;
+      this.revIdle = held || this.blipQueued || this.blipT > 0 ? 0 : this.revIdle + dt;
     }
     if (this.onFoot || (this.garageAt && this.revIdle > 2.5)) this.engineOffTimer += dt; else this.engineOffTimer = 0;
+    this.engineRunT = this.engineOffTimer < 1.2 ? this.engineRunT + dt : 0;
     this.audio.update({
       rpm: this.car.rpm, throttle: this.car.throttle, speed: this.car.speed,
       slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),
       gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.act('horn'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt, engine: vehicle(this.visual.shapeName).audio,
-      gear: this.car.gear, surface: this.car.surface.type, tune: { engine: this.visual.perf.engine, turbo: this.visual.perf.turbo, exhaust: this.visual.mods.exhaust },
+      gear: this.car.gear, surface: this.car.surface.type, tune: { engine: this.visual.perf.engine, turbo: this.visual.perf.turbo, exhaust: this.visual.perf.exhaust ?? 0, overrun: this.visual.perf.overrun ?? 1 },
       night: GLOBAL_UNIFORMS.uNight.value, room: this.garageAt ? 'garage' : this.indoor?.kind ?? null, inCar: this.started && !this.onFoot && this.chase.mode === 3,
       clubDist: this.clubDistance(P.x, P.z), scrape: this.onFoot ? 0 : this.car.scrape,
     });
@@ -1432,6 +1451,14 @@ export class Game {
     }
     const night = GLOBAL_UNIFORMS.uNight.value;
     v.glowLevel(night);
+    // the exhaust: its hardware follows the garage setting; flames are built once they are wanted
+    {
+      const elec = !!vehicle(v.shapeName).audio.electric;
+      const lvl = elec ? 0 : v.perf.exhaust ?? 0;
+      if (v.exhaustLevel !== lvl) v.setExhaustSystem(lvl);
+      if (!elec && (v.perf.flames ?? 0) > 0 && this.flameDetail > 0) v.ensureFlames(this.flameDetail >= 2).amount = 1;
+      v.flames?.update(dt, night);
+    }
     const lightsOn = this.headlights || night > 0.5;
     v.lightMat.uniforms.uHead.value = lightsOn ? 1 : 0;
     v.lightMat.uniforms.uBrake.value = c.braking || (c.gear === 0 && c.brake > 0) ? 1 : 0;

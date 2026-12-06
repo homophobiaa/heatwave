@@ -17,9 +17,15 @@ export interface PerfMods {
   tyres: number;
   /** 0 stock .. 3 race suspension (stiffer, lower centre of gravity) */
   suspension: number;
+  /** exhaust system: 0 factory, 1 sport, 2 performance, 3 race, 4 straight pipe */
+  exhaust: number;
+  /** overrun map (pops and bangs): 0 off, 1 factory, 2 sport, 3 aggressive, 4 extreme */
+  overrun: number;
+  /** exhaust flames: 0 off .. 4 extreme */
+  flames: number;
 }
 
-export const STOCK_PERF: PerfMods = { engine: 0, turbo: 0, transmission: 0, brakes: 0, tyres: 0, suspension: 0 };
+export const STOCK_PERF: PerfMods = { engine: 0, turbo: 0, transmission: 0, brakes: 0, tyres: 0, suspension: 0, exhaust: 0, overrun: 1, flames: 0 };
 
 export const PERF_LEVELS: Record<keyof PerfMods, string[]> = {
   engine: ['Stock', 'Street tune', 'Sport tune', 'Race tune', 'Competition build'],
@@ -28,7 +34,13 @@ export const PERF_LEVELS: Record<keyof PerfMods, string[]> = {
   brakes: ['Stock', 'Street', 'Sport', 'Race'],
   tyres: ['Street', 'Sport', 'Performance', 'Semi-slick'],
   suspension: ['Stock', 'Street', 'Sport', 'Race'],
+  exhaust: ['Factory', 'Sport', 'Performance', 'Race', 'Straight pipe'],
+  overrun: ['Off', 'Factory', 'Sport', 'Aggressive', 'Extreme'],
+  flames: ['Off', 'Subtle', 'Sport', 'Big', 'Extreme'],
 };
+
+/** what a freer exhaust adds: a little power (less back-pressure), most of it from race and straight pipes */
+export const EXHAUST_POWER = [1, 1.012, 1.025, 1.04, 1.05];
 
 /** a car's physics configuration with its upgrades applied to its own base values */
 export interface FitMods {
@@ -39,7 +51,7 @@ export interface FitMods {
 export function applyPerformance(base: CarConfig, p: PerfMods, fit: FitMods = {}): CarConfig {
   const drop = fit.drop ?? 0, cam = fit.camber ?? 0;
   const c: CarConfig = { ...base, gears: base.gears.slice() };
-  const power = (1 + 0.08 * p.engine) * (p.turbo ? 1.14 : 1);
+  const power = (1 + 0.08 * p.engine) * (p.turbo ? 1.14 : 1) * (EXHAUST_POWER[p.exhaust ?? 0] ?? 1);
   c.maxTorque = base.maxTorque * power;
   c.redline = base.redline + 150 * p.engine;
   c.revLimiter = base.revLimiter + 150 * p.engine;

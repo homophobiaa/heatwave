@@ -199,5 +199,46 @@ export function installShots(game: Game) {
     dispatchEvent(new Event('resize'));
   };
 
-  (window as any).shots = { start, size, at, car, now, hide, reset, garage, lineup, close, peds };
+  /**
+   * rev the car, lift off and capture up to n frames while its exhaust flames are lit, from a
+   * view behind it ([yaw offset, distance, height, target height, fov] as in car()); returns
+   * how many bangs the engine fired per second
+   */
+  const flames = async (perf: Record<string, number> = { exhaust: 4, overrun: 4, flames: 4 }, view: number[] = [Math.PI - 0.45, 3.4, 0.75, 0.35, 42], n = 4, ms = 3000) => {
+    if (!big) size();
+    frames = [];
+    const v = g.visual;
+    Object.assign(v.perf, perf);
+    let bangs = 0;
+    const prev = g.audio.onBang;
+    g.audio.onBang = (s: number) => { bangs++; prev?.(s); };
+    g.input.drive = () => ({ throttle: 1, brake: 0, steer: 0, handbrake: false });
+    for (let i = 0; i < 150; i++) game.frame(1 / 60);
+    g.input.drive = () => ({ throttle: 0, brake: 0, steer: 0, handbrake: false });
+    const cam = game.camera, f = cam.fov;
+    const t0 = performance.now();
+    try {
+      while (performance.now() - t0 < ms) {
+        game.frame(1 / 60);
+        const lit = v.flames?.['flames']?.some((x: any) => x.mesh.visible && x.u.uAmt.value > 0.45);
+        if (lit && frames.length < n && Math.random() < 0.5) {
+          const r = v.root as THREE.Object3D, a = g.car.heading + view[0];
+          cam.position.set(r.position.x + Math.sin(a) * view[1], r.position.y + view[2], r.position.z + Math.cos(a) * view[1]);
+          cam.lookAt(r.position.x - Math.sin(g.car.heading) * 1.6, r.position.y + view[3], r.position.z - Math.cos(g.car.heading) * 1.6);
+          cam.fov = view[4]; cam.updateProjectionMatrix();
+          g.env.render();
+          capture();
+          cam.fov = f; cam.updateProjectionMatrix();
+        }
+        await new Promise((res) => setTimeout(res, 16));
+      }
+    } finally {
+      delete g.input.drive;
+      g.audio.onBang = prev;
+    }
+    if (frames.length) await show(2);
+    return { bangsPerSec: +(bangs / (ms / 1000)).toFixed(1), frames: frames.length };
+  };
+
+  (window as any).shots = { start, size, at, car, now, hide, reset, garage, lineup, close, peds, flames };
 }

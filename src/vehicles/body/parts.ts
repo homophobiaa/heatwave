@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GeoBuilder } from '../../utils/GeoBuilder';
 import type { Kit } from './Kit';
 import type { Proj, V2 } from './Body';
+import { addOutlet } from '../exhaustOutlets';
 
 /** shared 3D parts for authored bodies (mirrors, exhaust tips, fins) */
 
@@ -22,6 +23,7 @@ export function exhaustTip(k: Kit, x: number, y: number, r: number, len = 0.06, 
   C.geometry(new THREE.TorusGeometry(r - 0.004, 0.006, 5, seg), M().makeTranslation(x, y, z - len + 0.012).multiply(M().makeScale(1, sc, 1)));
   T.setColor(0x050505);
   T.geometry(new THREE.CircleGeometry(r - 0.006, seg).rotateY(Math.PI), M().makeTranslation(x, y, z - len + 0.03).multiply(M().makeScale(1, sc, 1)));
+  addOutlet({ x, y, z: z - len + 0.01, dx: 0, dy: 0, dz: -1, r: Math.min(r, ry) });
 }
 
 /**

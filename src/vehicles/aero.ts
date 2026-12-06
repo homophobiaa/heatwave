@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GeoBuilder } from '../utils/GeoBuilder';
+import { addOutlet } from './exhaustOutlets';
 
 /**
  * Bolt-on aero and exhaust parts shared by every body: the generic analytic cars build their
@@ -147,6 +148,7 @@ export function buildAero(B: AeroBuilders, F: AeroFrame, o: AeroParts, full: boo
       cyl(chrome, x, ey, z + 0.02, d, 0.18, 0, 0, !full);
       trim.setColor(0x050505);
       cyl(trim, x, ey, z - 0.071, d * 0.78, 0.004, 0, 0, !full);
+      addOutlet({ x, y: ey, z: z - 0.072, dx: 0, dy: 0, dz: -1, r: d * 0.42 });
     };
     if (o.exhaust === 1) { tip(-W * 0.3, 0.085); if (F.twin) tip(W * 0.3, 0.085); }
     else if (o.exhaust === 2) for (const x of [-0.27, -0.13, 0.13, 0.27]) tip(x * W / 1.9, 0.075);
@@ -160,6 +162,7 @@ export function buildAero(B: AeroBuilders, F: AeroFrame, o: AeroParts, full: boo
         cyl(chrome, sx * x, F.sill + 0.05, z + dz, 0.07, 0.14, Math.PI / 2, 0, !full);
         trim.setColor(0x050505);
         cyl(trim, sx * (x + 0.071), F.sill + 0.05, z + dz, 0.055, 0.004, Math.PI / 2, 0, !full);
+        addOutlet({ x: sx * (x + 0.072), y: F.sill + 0.05, z: z + dz, dx: sx, dy: 0, dz: 0, r: 0.03 });
       }
     }
     chrome.setColor(0xffffff);

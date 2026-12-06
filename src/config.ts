@@ -330,6 +330,30 @@ export const GARAGE_CONFIG = {
   enterSpeed: 2.5,
   /** saved customised car */
   storageKey: 'heatwave.garage.v1',
+  /** a garage throttle blip (B): how long the pedal is stabbed before the lift (s) */
+  blipTime: 0.32,
+  /** a garage rev waits this long after the engine is started, while it cranks and catches (s) */
+  startTime: 1.2,
+};
+
+/** exhaust hardware and flames, per garage level */
+export const EXHAUST_FX = {
+  /** per exhaust system (factory .. straight pipe): tip sleeve size, how far it stands out (m), muffler can width (0 none) */
+  hardware: [
+    { scale: 1, stick: 0, can: 1 },
+    { scale: 1.12, stick: 0.035, can: 0.9 },
+    { scale: 1.25, stick: 0.055, can: 0.75 },
+    { scale: 1.35, stick: 0.075, can: 0.45 },
+    { scale: 1.05, stick: 0.1, can: 0 },
+  ],
+  /** per flame setting (off .. extreme): the weakest bang that flames (0..1), life (s), plume length and radius (m) */
+  flames: [
+    { threshold: 9, life: 0, length: 0, width: 0 },
+    { threshold: 0.75, life: 0.06, length: 0.2, width: 0.1 },
+    { threshold: 0.5, life: 0.08, length: 0.34, width: 0.14 },
+    { threshold: 0.3, life: 0.1, length: 0.5, width: 0.18 },
+    { threshold: 0.12, life: 0.13, length: 0.7, width: 0.22 },
+  ],
 };
 
 /** left-behind (loose) cars: how many stay around and when they are towed away */
