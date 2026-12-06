@@ -4,6 +4,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Characters
+- New people: properly proportioned bodies with shaped torsos (male and female), faces with eyes, brows, nose, lips and ears, separate fingers and thumbs up close, and real shoes with soles.
+- Outfits mix and match: T-shirts, long sleeves, open short-sleeve shirts over a tee, shorts, trousers and skirts, six hairstyles, beards, caps, sunglasses, bags and phones, across a wide range of skin tones, builds and heights. Beach-goers wear beachwear.
+- Everyone walks and runs with a full-body stride (hips, knees, ankles, arm swing), and standing people take phone calls, text, cross their arms, put hands on hips and look around. Sunbathers lie on the beach; knocked-down people limp.
+- Three detail levels (about 7k, 3k and 1k triangles); the number of full-detail people scales with the quality preset.
+- The player uses the same detailed body, keeping the pink shirt, cream trousers and shades, with matching walk, run, jump, landing and aim poses.
+
 ### Performance tools
 - F3 toggles a developer performance overlay: current, average and 1% low FPS, a frame-time graph with CPU and GPU lines, CPU time per system (physics, traffic, pedestrians, effects, rendering and more), GPU render time where the browser exposes timer queries, draw calls, triangles, geometries, textures and shader programs, traffic, pedestrian, parked-car and smoke counts, instanced chunks in range and in view, JS heap, renderer, GPU, resolution and preset. Anything the browser does not expose is marked n/a.
 - F4 (or the pause menu) runs a repeatable benchmark: the same seeded world and scripted drive through four scenes every time, with per-scene results compared against the previous run on the same preset, resolution and GPU.

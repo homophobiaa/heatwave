@@ -21,7 +21,11 @@ src/ui/PerfOverlay.ts      F3 developer overlay (stat groups registered by syste
 src/input/Input.ts         keyboard, mouse look, gamepad; edge-triggered presses
 src/camera/ChaseCamera.ts  chase camera + on-foot camera
 src/vehicles/              VehiclePhysics, CarModel (procedural cars), Effects (smoke, skids), CarDamage (health, fire, wrecks)
-src/player/OnFoot.ts       character visual (walk cycle, aim pose, held gun) + controller
+src/player/OnFoot.ts       on-foot controller (movement, jump, collisions); re-exports CharacterVisual
+src/characters/
+  Body.ts                  procedural body: bones, pivots, outfit parts (mask bits), three LODs
+  Crowd.ts                 shader-skinned instanced crowd (gait + poses in GLSL), looks and palettes
+  CharacterRig.ts          posable player body (bone hierarchy, gait, jump, aim, held gun)
 src/weapons/
   Weapons.ts               weapon state, firing, hitscan against peds/traffic/colliders/ground
   WeaponFX.ts              pooled particles (additive + alpha), tracers, shared flash light
@@ -59,6 +63,12 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - `PerfOverlay` (F3) shows FPS (current, average, 1% low), a frame/CPU/GPU graph, per-system times and groups of lines that systems register with `addGroup()` (rendering counters, world entities, instanced chunks in range and in the view frustum, memory, renderer). New systems (LODs, garages) add their own group.
 - `Benchmark` (F4, pause menu, `hbench('ultra')` in the console, or `?benchmark[=preset]` in the URL) reloads with Math.random seeded before world generation, then drives the player car along fixed lane routes through four scenes (Ocean Drive, Downtown day and night, Collins Avenue) at fixed speeds with the simulation advanced in fixed 1/60 s steps, so the world, traffic, pedestrians and effects are identical on every run. Each scene has a 1.5 s warm-up. Results (avg FPS, 1% low, p99, CPU, GPU, draw calls, triangles per scene) are stored in localStorage `heatwave.benchmarks` and compared with the previous run with the same preset, resolution and GPU. The build's git commit is baked in through Vite's `define` (`__COMMIT__`).
 - Only the GPU timer, the renderer counters and the drawing-buffer size are WebGL-specific; a WebGPU backend would replace the timer with timestamp queries and keep the rest.
+
+## Characters
+
+- `Body.ts` builds one body out of tubes, blobs and boxes, every vertex tagged with a bone, a colour slot (skin, top, bottom, shoes, hair, accent) and an optional outfit part. Each look is a bit mask of parts plus packed colours, build and height, so every outfit shares one geometry per LOD.
+- `Crowd` draws pedestrians and beach-goers in three `InstancedMesh` LODs (near, medium, far; counts per quality preset in `QUALITY_PRESETS.crowd`). Per-instance attributes carry the look and animation state (gait phase, stand/walk/run blend, held pose, head yaw); the vertex shader hides masked parts, colours the slots, and poses the bones with forward kinematics. A matching depth material keeps shadows in step. `Life` only feeds positions and state each frame.
+- `CharacterRig.CharacterVisual` splits the near LOD per bone into a `Group` hierarchy for the player, with the same gait as the shader plus jump, landing, aim and gun-hold poses.
 
 ## Rendering
 

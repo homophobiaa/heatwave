@@ -8,6 +8,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+1. **Characters** (`src/characters/`): one detailed procedural body (15 bones) with mask-based outfit parts, three LODs, and a shader-animated instanced crowd; the player is the same body as a posable bone hierarchy. Pedestrian LOD counts are in the F3 overlay.
 1. **Performance tools**: F3 overlay (`src/ui/PerfOverlay.ts`, `src/core/Perf.ts`) with measured frame, CPU, GPU and per-system timings and world/render counters; F4 seeded benchmark (`src/core/Benchmark.ts`) with stored, compared results.
 1. **Fixes pass (autonomous session)**: night roads now look lit rather than covered by solid light slabs (multiply-style lamp pools; shaped, shadowed low beam on High/Ultra); bridge, ramp and junction surfaces are smooth (no wobble at the ends); handling is more consistent (drift assists blend in and out instead of switching, friction circle and load sensitivity so braking in a corner no longer spins the car, centring the wheel ends a drift smoothly); on-foot jumping reworked (`FOOT_CONFIG`).
 1. **Wheels and drifting**: real wheels (rounded tyre, tread, spoked rim, hub, lug nuts; open arch liners fix the "one long tyre" look) on every car; deeper, steadier drifts; throttle + brake power-brake that swings the tail around the front axle; new lit tyre smoke driven by tyre heat, with a pause-menu amount setting (`TYRE_SMOKE`).
@@ -29,6 +30,7 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 - Highway billboards and overhead signs look blank/dark from behind (single-sided faces); seen in the drift screenshot.
 - Pedestrians react to the car and to gunfire, but not to the walker bumping into them. Traffic stops for the walker but does not steer around them.
 - Guns: no shooting from cars; beach-goers cannot be hit; no bullet decals.
+- Character open-shirt sleeves in a contrasting accent colour can read as slightly puffy at a distance; crowd shadows are cast only by the near and medium LODs.
 - Carjacking has no visible driver; the traffic car simply becomes yours. Every car still drives with the supercar's physics.
 - Loose cars (left behind, promoted parked cars, wrecks) accumulate without a cap. A burning car's fire and smoke share pooled particles, so many simultaneous wrecks thin each other out.
 - Explosions very close to the camera at night still bloom out most of the frame for a moment (by design it is a flash, but it may be too much).
