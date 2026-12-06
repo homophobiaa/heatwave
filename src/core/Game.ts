@@ -1059,6 +1059,7 @@ export class Game {
 
   private syncVisual(dt: number) {
     const c = this.car, v = this.visual;
+    v.animatePanels(dt);
     v.root.position.set(c.ix, c.iy, c.iz);
     v.root.rotation.set(0, c.ih, 0);
     v.body.rotation.set(c.pitch - c.groundPitch, 0, -c.roll + c.groundRoll, 'YXZ');

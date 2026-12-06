@@ -43,6 +43,7 @@ const body: BodyDef = {
 
 export const E46: AuthoredModel = {
   body,
+  panels: { hood: { z0: 0.55, z1: 2.17 }, trunk: { z0: -1.75, z1: -2.25 }, door: { z0: 0.62, z1: -0.8 }, engine: 'front', layout: 'I', cover: 0x8a1c1c },
   setup(k) {
     const K = (z: number) => k.b.keys(z);
     // frameless door glass, a slim black divider, then the kinked rear quarter

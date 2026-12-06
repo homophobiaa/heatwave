@@ -8,6 +8,9 @@ import { STOCK_PERF, type PerfMods } from './Performance';
 import { buildWheelGeometry, buildCaliperGeometry, type WheelSpec } from './Wheel';
 import { MODELS } from './body/models';
 import { Kit } from './body/Kit';
+import type { BodyShape } from './body/Body';
+import { splitPanels, type Panel, type PanelName, type Layered } from './body/panels';
+import { buildEngineBays, type EngineBays } from './body/engineBay';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -60,6 +63,7 @@ export interface CarBuildOptions {
 
 /** authored bodies are expensive to build: cache their layers per model and level of detail */
 const authoredCache = new Map<string, Omit<CarGeometry, 'wheel' | 'shape'>>();
+const authoredBodies = new Map<string, BodyShape>();
 
 function buildAuthored(S: CarShape, lod: number): Omit<CarGeometry, 'wheel' | 'shape'> {
   const key = `${S.model}:${lod}`;
@@ -73,9 +77,31 @@ function buildAuthored(S: CarShape, lod: number): Omit<CarGeometry, 'wheel' | 's
     M.build(k, lod === 0);
     g = { body: L.body.build(), glass: L.glass.build(), trim: L.trim.build(), chrome: L.chrome.build(), lights: L.lights.build() };
     authoredCache.set(key, g);
+    authoredBodies.set(S.model!, k.b);
   }
   // callers own (and dispose) what they get
   return { body: g.body.clone(), glass: g.glass.clone(), trim: g.trim.clone(), chrome: g.chrome.clone(), lights: g.lights.clone() };
+}
+
+/** an authored car split into its fixed body and opening panels, with the bays behind them (near detail only) */
+const panelCache = new Map<string, { rest: Layered; panels: Panel[]; bays: EngineBays }>();
+function authoredPanels(S: CarShape) {
+  let r = panelCache.get(S.model!);
+  if (!r) {
+    const M = MODELS[S.model!];
+    const L = buildAuthored(S, 0) as Layered;
+    const b = authoredBodies.get(S.model!)!;
+    const sp = splitPanels(L, b, M.panels!);
+    Object.values(L).forEach((g) => g.dispose());
+    r = { ...sp, bays: buildEngineBays(b, M.panels!, S.frontAxle) };
+    panelCache.set(S.model!, r);
+  }
+  const cl = (l: Partial<Layered>) => Object.fromEntries(Object.entries(l).map(([k, g]) => [k, g!.clone()])) as Partial<Layered>;
+  return {
+    rest: cl(r.rest) as Layered,
+    panels: r.panels.map((p) => ({ name: p.name, pivot: p.pivot.clone(), layers: cl(p.layers) })),
+    bays: { front: r.bays.front?.clone(), rear: r.bays.rear?.clone() } as EngineBays,
+  };
 }
 
 export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
@@ -255,6 +281,13 @@ export class CarVisual {
   custom = false;
   readonly shapeName: string;
   private caliperMat!: THREE.MeshStandardMaterial;
+  /** opening panels (authored cars at near detail): hinge group, how open it is and where it is going */
+  panels: { name: PanelName; group: THREE.Group; open: number; target: number; dihedral: boolean }[] = [];
+  /** engine bay or boot behind the front and rear lids, shown while they are open */
+  bays: { front?: THREE.Mesh; rear?: THREE.Mesh } = {};
+  /** where the engine is, for cameras: under the front lid or the rear one */
+  engineAt: 'front' | 'rear' = 'front';
+  private seeThroughOn = false;
 
   constructor(shapeName = 'supercar', color = 0xff2d7a, detail = 1.4, mods?: Partial<CarMods>) {
     const S = (this.shape = SHAPES[shapeName]);
@@ -288,11 +321,41 @@ export class CarVisual {
       this.body.add(mesh);
       return mesh;
     };
-    add(g.body, this.paint);
-    add(g.glass, this.glass, false);
-    add(g.trim, trimMat);
-    add(g.chrome, chromeMat);
-    add(g.lights, this.lightMat, false);
+    const spec = S.model ? MODELS[S.model]?.panels : undefined;
+    const split = spec && detail >= 1 ? authoredPanels(S) : null;
+    const lay = split ? split.rest : g;
+    if (split) for (const k of ['body', 'glass', 'trim', 'chrome', 'lights'] as const) g[k].dispose();
+    add(lay.body, this.paint);
+    add(lay.glass, this.glass, false);
+    add(lay.trim, trimMat);
+    add(lay.chrome, chromeMat);
+    add(lay.lights, this.lightMat, false);
+    if (split && spec) {
+      const mats = { body: this.paint, glass: this.glass, trim: trimMat, chrome: chromeMat, lights: this.lightMat };
+      for (const p of split.panels) {
+        const group = new THREE.Group();
+        group.position.copy(p.pivot);
+        for (const [k, geo] of Object.entries(p.layers)) {
+          const m = new THREE.Mesh(geo!, mats[k as keyof typeof mats]);
+          m.castShadow = k !== 'glass' && k !== 'lights';
+          m.receiveShadow = true;
+          group.add(m);
+        }
+        this.body.add(group);
+        this.panels.push({ name: p.name, group, open: 0, target: 0, dihedral: !!spec.door?.dihedral });
+      }
+      const bayMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
+      for (const k of ['front', 'rear'] as const) {
+        const geo = split.bays[k];
+        if (!geo) continue;
+        const m = new THREE.Mesh(geo, bayMat);
+        m.visible = false;
+        m.receiveShadow = true;
+        this.body.add(m);
+        this.bays[k] = m;
+      }
+      this.engineAt = spec.engine === 'mid' ? 'rear' : 'front';
+    }
     this.root.add(this.body);
     // cabin and steering wheel for detailed cars; shown when the glass is see-through
     if (detail >= 1) {
@@ -346,6 +409,40 @@ export class CarVisual {
     this.root.add(blob);
   }
 
+  /** open or close a panel ('doors' = both front doors); the hinges swing over the next half second */
+  setPanel(name: PanelName | 'doors', open: boolean) {
+    for (const p of this.panels) if (p.name === name || (name === 'doors' && p.name.startsWith('door'))) p.target = open ? 1 : 0;
+  }
+
+  get hasPanels() { return this.panels.length > 0; }
+  private get doorsOpen() { return this.panels.some((p) => p.name.startsWith('door') && p.open > 0.01); }
+
+  /** swing the panels toward their targets, and show what is behind them while they are open */
+  animatePanels(dt: number) {
+    if (!this.panels.length) return;
+    let changed = false;
+    for (const p of this.panels) {
+      if (p.open === p.target) continue;
+      const d = p.target - p.open, step = dt * 2.2;
+      p.open = Math.abs(d) < step ? p.target : p.open + Math.sign(d) * step;
+      const e = p.open * p.open * (3 - 2 * p.open);
+      const g = p.group;
+      if (p.name === 'hood') g.rotation.set(-e * 0.95, 0, 0);
+      else if (p.name === 'trunk') g.rotation.set(e * 1.05, 0, 0);
+      else {
+        const s = p.name === 'doorR' ? 1 : -1;
+        if (p.dihedral) g.rotation.set(e * 1.25, -s * e * 0.3, 0, 'YXZ');
+        else g.rotation.set(0, -s * e * 1.05, 0);
+      }
+      changed = true;
+    }
+    if (!changed) return;
+    const open = (n: PanelName) => this.panels.some((p) => p.name === n && p.open > 0.01);
+    if (this.bays.front) this.bays.front.visible = open('hood');
+    if (this.bays.rear) this.bays.rear.visible = open('trunk');
+    this.setSeeThrough(this.seeThroughOn);
+  }
+
   /** the paint colour */
   get color() { return this.paint.color.getHex(); }
 
@@ -366,7 +463,8 @@ export class CarVisual {
    * The tint mod sets how dark the windows are.
    */
   setSeeThrough(on: boolean) {
-    const see = on && !!this.interior;
+    this.seeThroughOn = on;
+    const see = (on || this.doorsOpen) && !!this.interior;
     const g = this.glass;
     g.transparent = see;
     g.opacity = see ? 0.8 + 0.18 * this.mods.tint : 1;

@@ -59,6 +59,7 @@ export function dlo(k: Kit, zf: number, zb: number, corner: V2[] = [], zt = zb):
 
 export const G80: AuthoredModel = {
   body,
+  panels: { hood: { z0: 0.62, z1: 2.27 }, trunk: { z0: -1.87, z1: -2.4 }, door: { z0: 0.64, z1: -0.34 }, engine: 'front', layout: 'I', cover: 0x2b2d31 },
   setup(k) {
     // front door glass, from the mirror sail back to the B-pillar
     const front = dlo(k, 0.42, -0.3);

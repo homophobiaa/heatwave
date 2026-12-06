@@ -47,6 +47,7 @@ const M = () => new THREE.Matrix4();
 
 export const JESKO: AuthoredModel = {
   body,
+  panels: { hood: { z0: 1.0, z1: 2.15 }, trunk: { z0: -1.1, z1: -1.85 }, door: { z0: 0.9, z1: -0.56, dihedral: true }, engine: 'mid', layout: 'V' },
   setup(k) {
     const K = (z: number) => k.b.keys(z);
     // teardrop door glass tapering into the hip

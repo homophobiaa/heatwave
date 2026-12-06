@@ -57,6 +57,7 @@ const M = () => new THREE.Matrix4();
 
 export const IONIQ5N: AuthoredModel = {
   body,
+  panels: { hood: { z0: 0.8, z1: 2.3, sides: true }, trunk: { z0: -1.98, z1: -2.36, hatch: { yMin: 0.62 } }, door: { z0: 0.68, z1: -0.32 }, engine: 'ev' },
   setup(k) {
     const K = (z: number) => k.b.keys(z);
     const front = dlo(k, 0.66, -0.28);
