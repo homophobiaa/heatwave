@@ -788,7 +788,7 @@ export class Game {
     else if (this.dealerAt) {
       const d = this.dealerAt, c = this.world.dealers.turntableWorld(d);
       this.dealerMenu.camera(dt, this.camera, { ...c, heading: d.ang + d.turntable.rotation.y, length: d.hero?.shape.length ?? 4.6 });
-    } else this.intro(dt);
+    } else if (!this.started) this.intro(dt);
     if (this.bench) this.bench.camera();
     perf.mark('camera');
     distanceCull(this.camera.position.x, this.camera.position.z);
