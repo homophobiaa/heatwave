@@ -216,6 +216,9 @@ export const QUALITY_PRESETS: Record<Quality, {
   ultra: { pixelRatio: 1.25, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130 }, carInterior: true, carNear: 110 },
 };
 
+/** a preset as the renderer uses it, plus the player's extra graphics options */
+export type QualitySpec = (typeof QUALITY_PRESETS)[Quality] & { reflections?: boolean; bloomStrength?: number };
+
 /** render-scale choices in the pause menu (0 = use the preset's own pixel ratio) */
 export const RENDER_SCALES = [0, 0.67, 0.85, 1, 1.25, 1.5];
 

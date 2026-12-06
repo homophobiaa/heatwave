@@ -182,7 +182,7 @@ export function installShots(game: Game) {
   const reset = () => {
     big = null;
     hide();
-    g.env.setQuality(g.quality);
+    g.env.setQuality(g.quality, g.qualitySpec());
     dispatchEvent(new Event('resize'));
   };
 

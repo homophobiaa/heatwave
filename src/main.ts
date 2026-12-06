@@ -1,3 +1,4 @@
+import { settings } from './core/Settings';
 import '@fontsource/oswald/500.css';
 import '@fontsource/oswald/700.css';
 import '@fontsource/inter/400.css';
@@ -17,6 +18,7 @@ async function boot() {
   const canvas = $('game') as HTMLCanvasElement;
   const game = new Game(canvas);
   (window as any).game = game;
+  if (import.meta.env.DEV) (window as any).settings = settings;
   (window as any).hbench = (preset?: string) => Benchmark.launch(preset as any);
   if (import.meta.env.DEV) import('./dev/shots').then((m) => m.installShots(game));
   if (import.meta.env.DEV) import('./dev/handlingTest').then((m) => {

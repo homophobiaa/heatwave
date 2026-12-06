@@ -1,3 +1,6 @@
+import { keysOf } from './Bindings';
+import { settings } from '../core/Settings';
+
 export class Input {
   keys = new Set<string>();
   pressed = new Set<string>(); // edge-triggered this frame
@@ -51,6 +54,36 @@ export class Input {
     return this.pressed.has(code);
   }
 
+  private bound = new Map<string, string[]>();
+  private codes(id: string) {
+    let c = this.bound.get(id);
+    if (!c) { c = keysOf(id).filter(Boolean); this.bound.set(id, c); }
+    return c;
+  }
+  /** a rebindable action is held */
+  act(id: string) { return this.codes(id).some((c) => this.keys.has(c)); }
+  /** a rebindable action was pressed this frame */
+  actHit(id: string) { return this.codes(id).some((c) => this.pressed.has(c)); }
+  /** forget cached bindings after the player changes one */
+  rebound() { this.bound.clear(); }
+
+  /** camera look this frame from mouse and right stick, with the player's sensitivity and inversion */
+  look() {
+    const ms = settings.num('ctl.mouseSens'), ps = settings.num('ctl.padLook');
+    const gl = this.gamepadLook();
+    return {
+      x: this.mouseDX * ms + gl.x * 14 * ps,
+      y: this.mouseDY * ms * (settings.bool('ctl.invertMouse') ? -1 : 1) + gl.y * 10 * ps * (settings.bool('ctl.invertPad') ? -1 : 1),
+    };
+  }
+
+  /** controller rumble, if the player allows it and the pad supports it */
+  rumble(strong: number, weak: number, ms: number) {
+    if (!settings.bool('ctl.vibration')) return;
+    const act = (this.gamepad as any)?.vibrationActuator;
+    act?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch?.(() => {});
+  }
+
   poll() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     this.gamepad = null;
@@ -58,17 +91,18 @@ export class Input {
   }
 
   drive() {
-    let throttle = this.down('KeyW', 'ArrowUp') ? 1 : 0;
-    let brake = this.down('KeyS', 'ArrowDown') ? 1 : 0;
-    let steer = (this.down('KeyA', 'ArrowLeft') ? 1 : 0) - (this.down('KeyD', 'ArrowRight') ? 1 : 0);
-    let handbrake = this.down('Space');
+    let throttle = this.act('accelerate') ? 1 : 0;
+    let brake = this.act('brake') ? 1 : 0;
+    let steer = (this.act('steerLeft') ? 1 : 0) - (this.act('steerRight') ? 1 : 0);
+    let handbrake = this.act('handbrake');
     const gp = this.gamepad;
+    const dz = settings.num('ctl.deadzone'), curve = settings.num('ctl.steerCurve');
     if (gp) {
       const rt = gp.buttons[7]?.value ?? 0, lt = gp.buttons[6]?.value ?? 0;
       const sx = gp.axes[0] ?? 0;
       if (rt > 0.05) throttle = Math.max(throttle, rt);
       if (lt > 0.05) brake = Math.max(brake, lt);
-      if (Math.abs(sx) > 0.12) steer = -Math.sign(sx) * Math.pow((Math.abs(sx) - 0.12) / 0.88, 1.4);
+      if (Math.abs(sx) > dz) steer = -Math.sign(sx) * Math.pow(Math.min(1, (Math.abs(sx) - dz) / (1 - dz)), curve);
       if (gp.buttons[0]?.pressed || gp.buttons[5]?.pressed) handbrake = true;
       if (rt > 0.05 || lt > 0.05 || Math.abs(sx) > 0.2) this.lastInputTime = performance.now();
     }
@@ -79,7 +113,9 @@ export class Input {
     const gp = this.gamepad;
     if (!gp) return { x: 0, y: 0 };
     const x = gp.axes[2] ?? 0, y = gp.axes[3] ?? 0;
-    return { x: Math.abs(x) > 0.15 ? x : 0, y: Math.abs(y) > 0.15 ? y : 0 };
+    const dz = Math.max(0.08, settings.num('ctl.deadzone') + 0.03);
+    const f = (v: number) => (Math.abs(v) > dz ? Math.sign(v) * (Math.abs(v) - dz) / (1 - dz) : 0);
+    return { x: f(x), y: f(y) };
   }
 
   endFrame() {

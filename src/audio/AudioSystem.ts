@@ -15,6 +15,9 @@ export class AudioSystem {
   private noiseBuf!: AudioBuffer;
   volume = 0.8;
   muted = false;
+  /** mix buses under the master: engine, effects, environment (0..1 each) */
+  busEngine!: GainNode; busFx!: GainNode; busAmb!: GainNode;
+  levels = { engine: 1, effects: 1, ambience: 1 };
   private lastRpm = 0;
   private crackleT = 0;
 
@@ -25,6 +28,8 @@ export class AudioSystem {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4;
     this.master.connect(comp).connect(ctx.destination);
+    this.busEngine = ctx.createGain(); this.busFx = ctx.createGain(); this.busAmb = ctx.createGain();
+    for (const b of [this.busEngine, this.busFx, this.busAmb]) b.connect(this.master);
     this.applyVolume();
     // noise buffer
     const len = ctx.sampleRate * 2;
@@ -40,7 +45,7 @@ export class AudioSystem {
     shaper.curve = this.distCurve(18);
     shaper.oversample = '2x';
     const pre = ctx.createGain(); pre.gain.value = 0.6;
-    pre.connect(shaper).connect(filter).connect(out).connect(this.master);
+    pre.connect(shaper).connect(filter).connect(out).connect(this.busEngine);
     const harmonics = [1, 0.5, 2, 1.5, 3, 4];
     const amps = [0.55, 0.35, 0.3, 0.18, 0.12, 0.06];
     const oscs: OscillatorNode[] = [], gains: GainNode[] = [];
@@ -74,7 +79,7 @@ export class AudioSystem {
       const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 2300; f2.Q.value = 12;
       const g = ctx.createGain(); g.gain.value = 0;
       src.connect(f).connect(g); src.connect(f2).connect(g);
-      g.connect(this.master); src.start();
+      g.connect(this.busFx); src.start();
       this.squeal = { gain: g, filter: f };
     }
     // ---------- wind ----------
@@ -82,7 +87,7 @@ export class AudioSystem {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true; src.playbackRate.value = 0.7;
       const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
       const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(f).connect(g).connect(this.master); src.start();
+      src.connect(f).connect(g).connect(this.busAmb); src.start();
       this.wind = { gain: g, filter: f };
     }
     // ---------- ocean (slow swells) ----------
@@ -94,7 +99,7 @@ export class AudioSystem {
       const lfo2 = ctx.createOscillator(); lfo2.frequency.value = 0.11;
       const lg = ctx.createGain(); lg.gain.value = 0.45;
       lfo2.connect(lg).connect(swell.gain); lfo2.start();
-      src.connect(f).connect(swell).connect(g).connect(this.master); src.start();
+      src.connect(f).connect(swell).connect(g).connect(this.busAmb); src.start();
       this.ocean = { gain: g };
     }
     // ---------- city ambience ----------
@@ -102,7 +107,7 @@ export class AudioSystem {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true; src.playbackRate.value = 0.3;
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 250; f.Q.value = 0.5;
       const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(f).connect(g).connect(this.master); src.start();
+      src.connect(f).connect(g).connect(this.busAmb); src.start();
       this.city = { gain: g };
     }
     // ---------- horn ----------
@@ -114,7 +119,7 @@ export class AudioSystem {
         const og = ctx.createGain(); og.gain.value = 0.12;
         o.connect(og).connect(f); o.start();
       }
-      f.connect(g).connect(this.master);
+      f.connect(g).connect(this.busFx);
       this.horn = { gain: g };
     }
   }
@@ -127,7 +132,11 @@ export class AudioSystem {
 
   applyVolume() {
     if (!this.ctx) return;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.7, this.ctx.currentTime, 0.05);
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.7, t, 0.05);
+    this.busEngine.gain.setTargetAtTime(this.levels.engine, t, 0.05);
+    this.busFx.gain.setTargetAtTime(this.levels.effects, t, 0.05);
+    this.busAmb.gain.setTargetAtTime(this.levels.ambience, t, 0.05);
   }
 
   update(p: { rpm: number; throttle: number; speed: number; slip: number; gearShift: boolean; oceanAmt: number; cityAmt: number; horn: boolean; inAir: boolean; dt: number; engineOn?: boolean; engine?: EngineAudio }) {
@@ -180,7 +189,7 @@ export class AudioSystem {
     const t = ctx.currentTime;
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.busEngine);
     src.start(t, Math.random()); src.stop(t + 0.15);
   }
 
@@ -200,14 +209,14 @@ export class AudioSystem {
       f.frequency.setValueAtTime(freq * 2.5, at); f.frequency.exponentialRampToValueAtTime(Math.max(200, freq * 0.25), at + len);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.002); g.gain.exponentialRampToValueAtTime(0.001, at + len);
-      src.connect(f).connect(g).connect(this.master);
+      src.connect(f).connect(g).connect(this.busFx);
       src.start(at, Math.random() * 1.5); src.stop(at + len + 0.05);
     };
     burst(t, P.vol, P.crack, P.len);
     const o = ctx.createOscillator(); o.type = 'sine';
     o.frequency.setValueAtTime(P.body, t); o.frequency.exponentialRampToValueAtTime(38, t + P.len);
     const og = ctx.createGain(); og.gain.setValueAtTime(P.vol * 0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + P.len * 1.2);
-    o.connect(og).connect(this.master); o.start(t); o.stop(t + P.len * 1.3);
+    o.connect(og).connect(this.busFx); o.start(t); o.stop(t + P.len * 1.3);
     // city slapback
     burst(t + 0.09 + Math.random() * 0.04, P.vol * P.echo, P.crack * 0.4, P.len * 2.2);
   }
@@ -220,7 +229,7 @@ export class AudioSystem {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 4;
       const g = ctx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.04);
-      src.connect(f).connect(g).connect(this.master); src.start(at, Math.random()); src.stop(at + 0.05);
+      src.connect(f).connect(g).connect(this.busFx); src.start(at, Math.random()); src.stop(at + 0.05);
     };
     if (reload) { one(t, 1800, 0.5); one(t + 0.32, 2600, 0.6); one(t + 0.42, 1500, 0.5); }
     else one(t, 3200, 0.35);
@@ -234,7 +243,7 @@ export class AudioSystem {
     const f0 = 1600 + Math.random() * 1400;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.6, t + 0.12);
     const g = ctx.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.16);
+    o.connect(g).connect(this.busFx); o.start(t); o.stop(t + 0.16);
   }
 
   /** big explosion: long low rumble, crackling debris; quieter with distance */
@@ -246,11 +255,11 @@ export class AudioSystem {
     const f = ctx.createBiquadFilter(); f.type = 'lowpass';
     f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(140, t + 1.8);
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.4);
-    src.connect(f).connect(g).connect(this.master); src.start(t, Math.random()); src.stop(t + 2.5);
+    src.connect(f).connect(g).connect(this.busFx); src.start(t, Math.random()); src.stop(t + 2.5);
     const o = ctx.createOscillator(); o.type = 'sine';
     o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(24, t + 1.2);
     const og = ctx.createGain(); og.gain.setValueAtTime(vol * 1.1, t); og.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
-    o.connect(og).connect(this.master); o.start(t); o.stop(t + 1.6);
+    o.connect(og).connect(this.busFx); o.start(t); o.stop(t + 1.6);
     for (let i = 0; i < 6; i++) setTimeout(() => this.pop(vol * 0.25, 300 + Math.random() * 500), 200 + Math.random() * 1400);
   }
 
@@ -262,11 +271,11 @@ export class AudioSystem {
     const o = ctx.createOscillator(); o.type = 'sine';
     o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25);
     const og = ctx.createGain(); og.gain.setValueAtTime(vol * 0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    o.connect(og).connect(this.master); o.start(t); o.stop(t + 0.4);
+    o.connect(og).connect(this.busFx); o.start(t); o.stop(t + 0.4);
     // crunch
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 1500; f.Q.value = 0.7;
     const g = ctx.createGain(); g.gain.setValueAtTime(vol * 0.8, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3 + vol * 0.3);
-    src.connect(f).connect(g).connect(this.master); src.start(t, Math.random()); src.stop(t + 0.7);
+    src.connect(f).connect(g).connect(this.busFx); src.start(t, Math.random()); src.stop(t + 0.7);
   }
 }

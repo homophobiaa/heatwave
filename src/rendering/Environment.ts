@@ -7,7 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createSky, SKY_UNIFORMS } from './Sky';
 import { WATER_UNIFORMS } from '../world/Terrain';
 import { GLOBAL_UNIFORMS } from './shaderChunks';
-import { QUALITY_PRESETS, type Quality } from '../config';
+import { QUALITY_PRESETS, type Quality, type QualitySpec } from '../config';
 
 export type TimeOfDay = 'afternoon' | 'golden' | 'sunset' | 'night';
 export const TIMES: TimeOfDay[] = ['golden', 'sunset', 'night', 'afternoon'];
@@ -102,25 +102,33 @@ export class Environment {
   }
 
   setupComposer() {
-    const q = QUALITY_PRESETS[this.quality];
+    const q = this.spec;
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: q.msaa });
+    const samples = Math.min(q.msaa, this.renderer.capabilities.maxSamples ?? 4);
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32 * (q.bloomStrength ?? 1), 0.55, 0.92);
     this.bloom.enabled = q.bloom;
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.grade);
     this.composer.addPass(new OutputPass());
   }
 
-  /** player's render-scale override (0 = the preset's pixel ratio) */
+  /** player's render-scale override (0 = the preset's pixel ratio); shown by the perf overlay */
   renderScale = 0;
+  /** the resolved graphics settings in use (a preset, or a preset with the player's overrides) */
+  spec: QualitySpec = { ...QUALITY_PRESETS.high };
+  /** exposure multiplier from the brightness setting */
+  brightness = 1;
+  /** chromatic aberration at speed */
+  speedFx = true;
 
-  setQuality(q: Quality) {
+  /** apply a graphics preset; `spec` carries the player's individual overrides (default: the pure preset) */
+  setQuality(q: Quality, spec: QualitySpec = { ...QUALITY_PRESETS[q] }) {
     this.quality = q;
-    const p = QUALITY_PRESETS[q];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * (this.renderScale || p.pixelRatio));
+    const p = (this.spec = spec);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * p.pixelRatio);
     this.sun.castShadow = p.shadows;
     this.renderer.shadowMap.enabled = p.shadows;
     this.sun.shadow.mapSize.set(p.shadowSize, p.shadowSize);
@@ -147,6 +155,16 @@ export class Environment {
     this.renderer.setSize(w, h);
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(w, h);
+  }
+
+  /** re-apply the current look (after a brightness change) */
+  refreshLook() { this.applyLook(this.cur); }
+
+  /** live bloom strength without rebuilding the composer */
+  setBloom(on: boolean, strength: number) {
+    this.spec.bloom = on; this.spec.bloomStrength = strength;
+    this.bloom.enabled = on;
+    this.bloom.strength = 0.32 * strength;
   }
 
   setTime(t: TimeOfDay, instant = false) {
@@ -184,7 +202,7 @@ export class Environment {
     WATER_UNIFORMS.uShallow.value.set(L.shallow);
     WATER_UNIFORMS.uDeep.value.set(L.deep);
     WATER_UNIFORMS.uWaterLight.value = L.waterLight;
-    this.renderer.toneMappingExposure = L.exposure;
+    this.renderer.toneMappingExposure = L.exposure * this.brightness;
     this.scene.environmentIntensity = L.envI;
     this.lightDir.copy(L.sunEl > 0 ? dir : new THREE.Vector3(-0.4, 0.6, -0.5).normalize());
   }
@@ -233,7 +251,8 @@ export class Environment {
     this.sky.position.copy(this.camera.position);
     // env map refresh (throttled)
     this.envTimer -= dt;
-    if (this.envDirty && this.envTimer <= 0) {
+    if (this.spec.reflections === false) { if (this.scene.environment) { this.scene.environment = null; this.envRT?.dispose(); this.envRT = null; } this.envDirty = true; }
+    else if (this.envDirty && this.envTimer <= 0) {
       this.envTimer = 0.5;
       this.envDirty = false;
       const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 100);
@@ -242,7 +261,7 @@ export class Environment {
       this.envRT = rt;
     }
     (this.grade.uniforms as any).uTime.value += dt;
-    (this.grade.uniforms as any).uAberration.value = Math.min(1, Math.max(0, (speed - 45) / 40)) * 0.06;
+    (this.grade.uniforms as any).uAberration.value = this.speedFx ? Math.min(1, Math.max(0, (speed - 45) / 40)) * 0.06 : 0;
   }
 
   render() {

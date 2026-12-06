@@ -146,6 +146,7 @@ export class Life {
     let best = tMax, hit = -1;
     const a = dx * dx + dz * dz;
     for (let i = 0; i < this.peds.length; i++) {
+      if (!this.on(i)) continue;
       const p = this.peds[i];
       const fx = ox - p.x, fz = oz - p.z;
       // quick reject: closest approach in plan view
@@ -177,8 +178,9 @@ export class Life {
 
   /** gunfire or an explosion nearby: people run away */
   panic(x: number, z: number, r: number) {
-    for (const p of this.peds) {
-      if (p.down > 0) continue;
+    for (let i = 0; i < this.peds.length; i++) {
+      const p = this.peds[i];
+      if (p.down > 0 || !this.on(i)) continue;
       if ((p.x - x) ** 2 + (p.z - z) ** 2 > r * r) continue;
       if (p.panic <= 0) this.fleeFrom(p, x, z);
       p.panic = COMBAT_CONFIG.panicTime;
@@ -188,11 +190,17 @@ export class Life {
   /** explosion: knock down everyone close, scare everyone around */
   blast(x: number, z: number, r: number) {
     this.peds.forEach((p, i) => {
+      if (!this.on(i)) return;
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
       if (d < r) this.knock(i, dx / (d || 1), dz / (d || 1), 9 * (1 - d / r) + 2);
     });
     this.panic(x, z, r * 5);
   }
+
+  /** share of people out and about (pedestrian density setting): the rest are skipped entirely */
+  density = 1;
+  /** a stable pseudo-random slice of the population, so the same people stay home as density drops */
+  private on(i: number) { return this.density >= 1 || ((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) < this.density; }
 
   /** pedestrians simulated and drawn in full near the player this frame / all pedestrians */
   nearCount = 0;
@@ -205,6 +213,7 @@ export class Life {
     const crowd = this.crowd;
     crowd.begin();
     for (let i = 0; i < this.peds.length; i++) {
+      if (!this.on(i)) continue;
       const p = this.peds[i];
       const dxp = p.x - px, dzp = p.z - pz;
       const d2 = dxp * dxp + dzp * dzp;
@@ -279,7 +288,9 @@ export class Life {
       const lookYaw = p.standing && !down ? Math.sin(t * 0.25 + p.phase) * 0.45 : 0;
       crowd.add(p.look, Math.sqrt(d2), p.x, p.y + (tilt ? 0.11 * Math.sin(tilt) : 0), p.z, p.ang, tilt, p.anim, down ? 0 : p.gait, pose, lookYaw);
     }
-    for (const b of this.beach) {
+    for (let i = 0; i < this.beach.length; i++) {
+      if (!this.on(i + 7919)) continue;
+      const b = this.beach[i];
       const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
       if (d2 > 260 * 260) continue;
       crowd.add(b.look, Math.sqrt(d2), b.x, b.y, b.z, b.ang, b.lying ? Math.PI / 2 : 0, 0, 0, b.pose, 0);

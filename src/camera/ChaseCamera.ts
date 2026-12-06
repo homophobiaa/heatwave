@@ -16,6 +16,10 @@ export class ChaseCamera {
   freeYaw = 0; freePitch = 0;
   private freeTimer = 0;
   trauma = 0;
+  /** player settings: resting field of view, shake multiplier, seconds before free-look recentres */
+  baseFov = CC.baseFov;
+  shakeScale = 1;
+  recenter = CC.freeLookReturnDelay;
   private t = 0;
   private yFollow = 0;
   lookBack = false;
@@ -31,7 +35,7 @@ export class ChaseCamera {
     if (dx === 0 && dy === 0) return;
     this.freeYaw = wrapAngle(this.freeYaw - dx * CC.mouseSensitivity);
     this.freePitch = clamp(this.freePitch + dy * CC.mouseSensitivity, -0.5, 0.9);
-    this.freeTimer = CC.freeLookReturnDelay;
+    this.freeTimer = this.recenter;
   }
 
   snap(car: VehiclePhysics) {
@@ -119,7 +123,7 @@ export class ChaseCamera {
     const st = car.surface.type;
     if (!car.airborne && (st === 'grass' || st === 'sand')) this.trauma = Math.max(this.trauma, Math.min(0.35, speed / 90));
     if (car.landed > 0.2) this.trauma = Math.max(this.trauma, car.landed * 0.7);
-    const sp = clamp((speed - CC.shakeStart) / 40, 0, 1) * CC.shakeAmount + this.trauma * this.trauma * 0.35;
+    const sp = (clamp((speed - CC.shakeStart) / 40, 0, 1) * CC.shakeAmount + this.trauma * this.trauma * 0.35) * this.shakeScale;
     const sx = noise2(this.t * 18, 1.3) * sp, sy = noise2(this.t * 21, 7.7) * sp;
     this.camera.position.copy(this.pos);
     this.camera.position.y += sy * 0.6;
@@ -128,7 +132,7 @@ export class ChaseCamera {
     this.camera.position.addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), sx);
 
     // FOV
-    const tf = CC.baseFov + CC.maxFovBoost * clamp(speed / CC.fovSpeedRef, 0, 1) ** 1.3 + clamp(car.accelLong, 0, 10) * 0.25 + (bumper ? 8 : 0);
+    const tf = this.baseFov + CC.maxFovBoost * clamp(speed / CC.fovSpeedRef, 0, 1) ** 1.3 + clamp(car.accelLong, 0, 10) * 0.25 + (bumper ? 8 : 0);
     this.fov += (tf - this.fov) * damp(3, dt);
     this.camera.fov = this.fov;
     this.camera.updateProjectionMatrix();
@@ -182,7 +186,7 @@ export class ChaseCamera {
     // gunfire and explosion shake
     this.t += dt;
     this.trauma = Math.max(0, this.trauma - dt * 2.2);
-    const sk = this.trauma * this.trauma;
+    const sk = this.trauma * this.trauma * this.shakeScale;
     if (sk > 0) {
       this.camera.rotateX(noise2(this.t * 30, 3.1) * sk * 0.05);
       this.camera.rotateY(noise2(this.t * 30, 8.4) * sk * 0.05);

@@ -20,7 +20,10 @@ import { Minimap } from '../ui/Minimap';
 import { createBaseMap, Router, BigMap, routeLen, type Pt } from '../ui/WorldMap';
 import { Smoke, SkidMarks } from '../vehicles/Effects';
 import { districtAt, shoreEast, urbanFactor } from '../world/geo';
-import { PHYSICS_HZ, QUALITY_PRESETS, RENDER_SCALES, type Quality } from '../config';
+import { PHYSICS_HZ, QUALITY_PRESETS, type Quality, type QualitySpec } from '../config';
+import { settings } from './Settings';
+import { keysOf, keyLabel } from '../input/Bindings';
+import { PauseMenu } from '../ui/PauseMenu';
 import { Traffic } from '../traffic/Traffic';
 import { distanceCull, CULL_SCALE, CULL_LIST } from '../utils/chunked';
 import { PerfStats, gpuLabel } from './Perf';
@@ -78,6 +81,7 @@ export class Game {
   foot!: OnFoot;
   private engineOffTimer = 0;
   private ybWas = false;
+  private startWas = false;
   fx = new WeaponFX();
   weapons!: Weapons;
   private padWas: boolean[] = [];
@@ -114,14 +118,8 @@ export class Game {
   }
 
   async load(progress: (p: number, m: string) => void) {
-    const saved = ((localStorage.getItem('heatwave.quality') ?? localStorage.getItem('leonida.quality')) as Quality) || 'high';
-    this.quality = Benchmark.preset ?? (QUALITY_PRESETS[saved] ? saved : 'high');
-    const rs = +(localStorage.getItem('heatwave.renderScale') ?? 0);
-    // a benchmark run measures the preset as defined, without the player's override
-    this.env.renderScale = !Benchmark.preset && RENDER_SCALES.includes(rs) ? rs : 0;
-    const smokeSaved = localStorage.getItem('heatwave.smoke');
-    if (smokeSaved !== null && isFinite(+smokeSaved)) this.smoke.amount = +smokeSaved;
-    await this.world.build(progress, QUALITY_PRESETS[this.quality].vegetation);
+    this.syncPreset();
+    await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);
     this.car = new VehiclePhysics(this.world.net, this.world.colliders);
     this.visual = this.loadSavedCar();
@@ -161,9 +159,10 @@ export class Game {
     for (const p of this.world.parked) this.parkedByCol.set(p.col, p);
     this.spawn();
     this.applyQuality(false);
-    this.env.setTime('golden', true);
+    this.env.setTime(settings.get('gp.time') as TimeOfDay, true);
     progress(1, 'Welcome to Leonida');
     this.setupMenu();
+    this.applySettings();
     this.setupPerfOverlay();
     // warm up shaders
     this.renderer.compile(this.scene, this.camera);
@@ -215,12 +214,27 @@ export class Game {
     this.toastTimer = 1.8;
   }
 
-  /** apply the current graphics preset to every system that scales with it */
+  /** the preset name shown and benchmarked: a Custom setup reports the preset it started from */
+  private syncPreset() {
+    const p = settings.get<string>('gfx.preset');
+    this.quality = Benchmark.preset ?? (QUALITY_PRESETS[p as Quality] ? (p as Quality) : this.quality);
+    // a benchmark run measures the preset as defined, without the player's overrides
+    this.env.renderScale = Benchmark.preset ? 0 : settings.num('gfx.scale');
+  }
+
+  /** graphics in effect: the player's settings, or the pure preset during a benchmark */
+  qualitySpec(): QualitySpec {
+    return Benchmark.preset ? { ...QUALITY_PRESETS[Benchmark.preset] } : settings.quality();
+  }
+
+  /** apply the current graphics settings to every system that scales with them */
   applyQuality(live: boolean) {
-    const q = QUALITY_PRESETS[this.quality];
-    this.env.setQuality(this.quality);
+    this.syncPreset();
+    const q = this.qualitySpec();
+    this.env.setQuality(this.quality, q);
     CULL_SCALE.v = q.propsDistance / 650;
     this.traffic.setDensity(q.traffic);
+    this.env.setBloom(q.bloom, q.bloomStrength ?? 1);
     this.world.life.crowd.setDetail(q.crowd.near, q.crowd.nearMax, q.crowd.mid);
     if (live) this.world.palms.traverse((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).count = Math.floor(m.userData.full * q.vegetation); });
     if (this.visual.headlight) configureHeadlight(this.visual.headlight, this.visual.shape, q.headlightShadows);
@@ -231,51 +245,88 @@ export class Game {
     this.world.setCarNear(q.carNear);
   }
 
+  pauseMenu!: PauseMenu;
+  /** graphics settings changed: rebuild once at the start of the next frame */
+  private qualityDirty = false;
+  /** frame-rate cap (0 = none) and time-of-day cycle state */
+  private fpsLimit = 0;
+  private nextFrame = 0;
+  private cycleT = 0;
+
   setupMenu() {
-    const pause = $('pause');
-    const mark = () => {
-      document.querySelectorAll('#opt-quality button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.q === this.quality));
-      document.querySelectorAll('#opt-scale button').forEach((b) => b.classList.toggle('on', +((b as HTMLElement).dataset.rs ?? -1) === this.env.renderScale));
-      document.querySelectorAll('#opt-time button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === this.env.time));
-      document.querySelectorAll('#opt-units button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.u === this.units));
-      document.querySelectorAll('#opt-smoke button').forEach((b) => b.classList.toggle('on', +((b as HTMLElement).dataset.s ?? -1) === this.smoke.amount));
-      $('opt-mute').textContent = this.audio.muted ? 'Unmute' : 'Mute';
-      $('opt-perf').classList.toggle('on', this.perfOverlay.visible);
-    };
-    pause.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('button') as HTMLElement | null;
-      if (!b) return;
-      if (b.dataset.act === 'resume') this.setPaused(false);
-      if (b.dataset.q) {
-        this.quality = b.dataset.q as Quality;
-        localStorage.setItem('heatwave.quality', this.quality);
-        this.applyQuality(true);
-      }
-      if (b.dataset.rs) {
-        this.env.renderScale = +b.dataset.rs;
-        localStorage.setItem('heatwave.renderScale', b.dataset.rs);
-        this.env.setQuality(this.quality);
-      }
-      if (b.dataset.t) this.env.setTime(b.dataset.t as TimeOfDay);
-      if (b.dataset.u) this.units = b.dataset.u as 'mph' | 'kmh';
-      if (b.dataset.s) { this.smoke.amount = +b.dataset.s; localStorage.setItem('heatwave.smoke', b.dataset.s); }
-      if (b.id === 'opt-mute') { this.audio.muted = !this.audio.muted; this.audio.applyVolume(); }
-      if (b.id === 'opt-perf') this.perfOverlay.toggle();
-      if (b.id === 'opt-bench') Benchmark.launch();
-      mark();
+    this.pauseMenu = new PauseMenu(this.input, {
+      resume: () => this.setPaused(false),
+      map: () => { this.setPaused(false); this.bigmap.toggle(true); },
+      resetCar: () => { this.setPaused(false); this.resetToRoad(); },
+      perf: () => this.perfOverlay.toggle(),
+      perfOn: () => this.perfOverlay.visible,
+      bench: () => Benchmark.launch(),
+      internalRes: () => {
+        const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+        return `${db.x}×${db.y}`;
+      },
     });
-    ($('opt-volume') as HTMLInputElement).addEventListener('input', (e) => {
-      this.audio.volume = +(e.target as HTMLInputElement).value / 100;
-      this.audio.applyVolume();
+    settings.onChange((id) => this.applySetting(id));
+    document.addEventListener('fullscreenchange', () => settings.set('disp.fullscreen', !!document.fullscreenElement, false));
+    document.addEventListener('visibilitychange', () => {
+      if (!this.audio.ctx || this.paused) return;
+      if (document.hidden && !settings.bool('aud.unfocused')) this.audio.ctx.suspend();
+      else if (!document.hidden) this.audio.ctx.resume();
     });
-    (this as any).markMenu = mark;
-    mark();
+  }
+
+  /** push every saved setting into the game (startup) */
+  private applySettings() {
+    for (const id of ['gfx.motion', 'gfx.particles', 'disp.fpsLimit', 'disp.fpsCounter', 'disp.brightness', 'disp.fov', 'disp.minimap', 'disp.speedo', 'disp.hints',
+      'aud.master', 'gp.peds', 'gp.units', 'gp.shake', 'gp.recenter', 'ast.traction']) this.applySetting(id);
+  }
+
+  /** one setting changed: apply it where it lives */
+  private applySetting(id: string) {
+    const S = settings;
+    if (id.startsWith('key.')) { this.input.rebound(); if (this.started) this.setHint(this.onFoot); return; }
+    if (id.startsWith('gfx.')) {
+      if (id === 'gfx.bloom' || id === 'gfx.bloomStrength') this.env.setBloom(S.bool('gfx.bloom'), S.num('gfx.bloomStrength'));
+      else if (id === 'gfx.motion') this.env.speedFx = S.bool('gfx.motion');
+      else if (id === 'gfx.particles') this.smoke.amount = S.num('gfx.particles');
+      else this.qualityDirty = true;
+      return;
+    }
+    if (id.startsWith('aud.')) {
+      const a = this.audio;
+      a.volume = S.num('aud.master'); a.muted = S.bool('aud.mute');
+      a.levels = { engine: S.num('aud.engine'), effects: S.num('aud.effects'), ambience: S.num('aud.ambience') };
+      a.applyVolume();
+      return;
+    }
+    if (id.startsWith('ast.')) { this.applyCarPhysics(); return; }
+    switch (id) {
+      case 'disp.fullscreen': {
+        const on = S.bool(id);
+        if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => S.set(id, false, false));
+        else if (!on && document.fullscreenElement) document.exitFullscreen?.();
+        break;
+      }
+      case 'disp.fpsLimit': this.fpsLimit = S.num(id); break;
+      case 'disp.fpsCounter': document.body.classList.toggle('hud-no-fps', !S.bool(id)); break;
+      case 'disp.brightness': this.env.brightness = S.num(id); this.env.refreshLook(); break;
+      case 'disp.fov': this.chase.baseFov = S.num(id); break;
+      case 'disp.minimap': document.body.classList.toggle('hud-no-minimap', !S.bool(id)); break;
+      case 'disp.speedo': document.body.classList.toggle('hud-no-speedo', !S.bool(id)); break;
+      case 'disp.hints': document.body.classList.toggle('hud-no-hints', !S.bool(id)); break;
+      case 'gp.traffic': if (!Benchmark.preset) this.traffic.setDensity(S.num(id)); break;
+      case 'gp.peds': this.world.life.density = Benchmark.preset ? 1 : S.num(id); break;
+      case 'gp.units': this.units = S.get(id) as 'mph' | 'kmh'; break;
+      case 'gp.time': if (this.env.time !== S.get(id)) this.env.setTime(S.get(id) as TimeOfDay); this.cycleT = 0; break;
+      case 'gp.shake': this.chase.shakeScale = S.num(id); break;
+      case 'gp.recenter': this.chase.recenter = S.num(id); break;
+    }
   }
 
   setPaused(p: boolean) {
     this.paused = p;
-    $('pause').classList.toggle('hidden', !p);
-    if (p) { document.exitPointerLock?.(); (this as any).markMenu?.(); this.audio.ctx?.suspend(); }
+    this.pauseMenu.show(p);
+    if (p) { document.exitPointerLock?.(); this.audio.ctx?.suspend(); }
     else this.audio.ctx?.resume();
   }
 
@@ -347,12 +398,12 @@ export class Game {
         v.perf = { ...STOCK_PERF, ...(s.perf ?? {}) };
         v.custom = true;
         this.savedVisual = v;
-        this.car.C = carConfig(id, v.perf, v.mods.drop);
+        this.car.C = this.withAssists(carConfig(id, v.perf, v.mods.drop));
         return v;
       }
     } catch { /* a broken save just means a stock car */ }
     const v = new CarVisual(DEFAULT_VEHICLE, 0xff2d7a);
-    this.car.C = carConfig(DEFAULT_VEHICLE);
+    this.car.C = this.withAssists(carConfig(DEFAULT_VEHICLE));
     return v;
   }
 
@@ -367,7 +418,18 @@ export class Game {
 
   /** physics for the car the player is in: its upgrades applied to its base configuration */
   private applyCarPhysics() {
-    this.car.C = carConfig(this.visual.shapeName, this.visual.perf, this.visual.mods.drop);
+    this.car.C = this.withAssists(carConfig(this.visual.shapeName, this.visual.perf, this.visual.mods.drop));
+  }
+
+  /** the player's driving-assist levels applied to a car's tuned values (1 = as tuned) */
+  private withAssists<C extends ReturnType<typeof carConfig>>(C: C): C {
+    const tc = settings.num('ast.traction'), sa = settings.num('ast.stability'), cs = settings.num('ast.countersteer');
+    return { ...C,
+      tractionControl: C.tractionControl * tc,
+      stabilityAssist: C.stabilityAssist * sa,
+      highSpeedYawDamp: C.highSpeedYawDamp * (0.4 + 0.6 * sa),
+      counterSteerAssist: C.counterSteerAssist * cs,
+    };
   }
 
   /** swap the player's car model (keeps the lights; disposes the old model) */
@@ -611,7 +673,7 @@ export class Game {
         if (p && !p.taken) st = this.promoteParked(p).st;
       }
     }
-    if (st) damageCar(st, dmg);
+    if (st && !(st === this.ownSt && !settings.bool('gp.damage'))) damageCar(st, dmg);
   }
 
   toggleVehicle(force = false) {
@@ -693,8 +755,15 @@ export class Game {
   loop = () => {
     requestAnimationFrame(this.loop);
     const now = performance.now();
+    // frame-rate cap: skip display refreshes until the next slot (1 ms slack absorbs vsync jitter)
+    if (this.fpsLimit && !this.bench) {
+      if (now < this.nextFrame - 1) return;
+      const iv = 1000 / this.fpsLimit;
+      this.nextFrame = Math.max(this.nextFrame + iv, now);
+      if (this.nextFrame > now + iv) this.nextFrame = now + iv;
+    }
     // the benchmark advances the simulation in fixed steps so every run sees the same world
-    const dt = this.bench ? 1 / 60 : Math.min(0.1, (now - this.last) / 1000);
+    const dt = this.bench ? 1 / 60 : Math.max(0, Math.min(0.1, (now - this.last) / 1000));
     this.last = now;
     this.frame(dt);
   };
@@ -718,12 +787,13 @@ export class Game {
     if (this.fpsAcc > 0.5) { $('fps').textContent = `${Math.round(this.fpsFrames / this.fpsAcc)} fps`; this.fpsAcc = 0; this.fpsFrames = 0; }
     this.input.poll();
     const inp = this.input;
+    if (this.qualityDirty) { this.qualityDirty = false; this.applyQuality(true); }
     const back = !!inp.gamepad?.buttons[8]?.pressed;
     if (this.bigmap) {
       const P0 = this.focus();
       this.bigmap.player = { x: P0.x, z: P0.z, heading: this.onFoot ? this.foot.heading : this.car.ih };
     }
-    if (this.started && !this.paused && (inp.hit('KeyM') || inp.hit('Tab') || (back && !this.backWas))) this.bigmap.toggle();
+    if (this.started && !this.paused && (inp.actHit('map') || (back && !this.backWas))) this.bigmap.toggle();
     this.backWas = back;
     if (this.bigmap?.open) {
       if (this.bigmap.keys((...c: string[]) => inp.down(...c), (c: string) => inp.hit(c), dt, inp.gamepad)) this.bigmap.toggle(false);
@@ -735,28 +805,37 @@ export class Game {
     const inGarage = !!this.garageAt || !!this.dealerAt;
     if (this.garageAt) this.garageMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)), (...c: string[]) => inp.down(...c), dt);
     else if (this.dealerAt) this.dealerMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)), (...c: string[]) => inp.down(...c), dt);
-    else if (this.started && inp.hit('Escape')) this.setPaused(!this.paused);
+    else if (this.started && !this.paused && (inp.hit('Escape') || (!!inp.gamepad?.buttons[9]?.pressed && !this.startWas))) this.setPaused(true);
+    else if (this.paused && this.pauseMenu.keys(dt)) this.setPaused(false);
+    this.startWas = !!inp.gamepad?.buttons[9]?.pressed;
     if (this.paused) { inp.endFrame(); return; }
     GLOBAL_UNIFORMS.uTime.value += dt;
+    // time passes on its own when the player chose a cycle length
+    const cyc = settings.num('gp.cycle');
+    if (cyc > 0 && this.started && !this.bench) {
+      this.cycleT += dt;
+      if (this.cycleT > cyc) settings.set('gp.time', TIMES[(TIMES.indexOf(this.env.time) + 1) % TIMES.length]);
+    }
     SKY_UNIFORMS.uTime.value = GLOBAL_UNIFORMS.uTime.value;
 
     if (this.started && !inGarage) {
-      if (inp.hit('KeyC')) { this.chase.cycle(); this.toast(['STANDARD', 'FAR', 'CLOSE', 'BUMPER'][this.chase.mode] + ' CAMERA'); }
-      if (inp.hit('KeyL')) { this.headlights = !this.headlights; this.toast(this.headlights ? 'HEADLIGHTS ON' : 'HEADLIGHTS OFF'); }
-      if (inp.hit('KeyR')) { if (this.onFoot && this.weapons.current) this.weapons.reload(); else this.resetToRoad(); }
-      if (inp.hit('KeyT')) {
+      if (inp.actHit('camera')) { this.chase.cycle(); this.toast(['STANDARD', 'FAR', 'CLOSE', 'BUMPER'][this.chase.mode] + ' CAMERA'); }
+      if (inp.actHit('lights')) { this.headlights = !this.headlights; this.toast(this.headlights ? 'HEADLIGHTS ON' : 'HEADLIGHTS OFF'); }
+      if (this.onFoot && this.weapons.current && inp.actHit('reload')) this.weapons.reload();
+      else if (inp.actHit('reset')) this.resetToRoad();
+      if (inp.actHit('timeOfDay')) {
         const i = TIMES.indexOf(this.env.time);
         const t = TIMES[(i + 1) % TIMES.length];
-        this.env.setTime(t);
+        settings.set('gp.time', t);
         this.toast(({ golden: 'GOLDEN HOUR', sunset: 'SUNSET', night: 'NIGHT', afternoon: 'AFTERNOON' } as any)[t]);
       }
-      this.chase.lookBack = inp.down('KeyV');
-      const gl = inp.gamepadLook();
-      if (this.onFoot) this.chase.footLook(inp.mouseDX + gl.x * 14, inp.mouseDY + gl.y * 10);
-      else this.chase.addLook(inp.mouseDX + gl.x * 14, inp.mouseDY + gl.y * 10);
+      this.chase.lookBack = inp.act('lookBack');
+      const lk = inp.look();
+      if (this.onFoot) this.chase.footLook(lk.x, lk.y);
+      else this.chase.addLook(lk.x, lk.y);
       const yb = !!inp.gamepad?.buttons[3]?.pressed;
-      if (this.dealerHere && inp.hit('KeyE')) this.enterDealer(this.dealerHere);
-      else if (inp.hit('KeyF') || inp.hit('Enter') || (yb && !this.ybWas)) this.toggleVehicle();
+      if (this.dealerHere && inp.actHit('interact')) this.enterDealer(this.dealerHere);
+      else if (inp.actHit('enterExit') || (yb && !this.ybWas)) this.toggleVehicle();
       this.ybWas = yb;
     }
 
@@ -779,18 +858,19 @@ export class Game {
     perf.mark('physics');
     if (this.onFoot && !this.dealerAt) {
       const gp = inp.gamepad;
-      let fwd = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
-      let right = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
+      let fwd = (inp.act('forward') ? 1 : 0) - (inp.act('back') ? 1 : 0);
+      let right = (inp.act('right') ? 1 : 0) - (inp.act('left') ? 1 : 0);
       if (gp) {
-        if (Math.abs(gp.axes[1] ?? 0) > 0.15) fwd = -(gp.axes[1] ?? 0);
-        if (Math.abs(gp.axes[0] ?? 0) > 0.15) right = gp.axes[0] ?? 0;
+        const dz = Math.max(0.1, settings.num('ctl.deadzone'));
+        if (Math.abs(gp.axes[1] ?? 0) > dz) fwd = -(gp.axes[1] ?? 0);
+        if (Math.abs(gp.axes[0] ?? 0) > dz) right = gp.axes[0] ?? 0;
       }
       const c = this.car;
       const OS = this.visual.shape;
       const obstacles = [{ x: c.x, z: c.z, hx: OS.width / 2, hz: OS.length / 2, ang: c.heading, y0: c.y, y1: c.y + 1.3, ref: 'own' as unknown },
         ...this.abandoned.map((a) => ({ x: a.x, z: a.z, hx: a.visual.shape.width / 2, hz: a.visual.shape.length / 2, ang: a.ang, y0: a.h, y1: a.h + 1.4, ref: a as unknown }))];
-      const sprint = inp.down('ShiftLeft', 'ShiftRight') || !!gp?.buttons[0]?.pressed;
-      const jump = inp.hit('Space') || !!gp?.buttons[2]?.pressed;
+      const sprint = inp.act('sprint') || !!gp?.buttons[0]?.pressed;
+      const jump = inp.actHit('jump') || !!gp?.buttons[2]?.pressed;
       this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);
       const aiming = this.weapons.aiming;
       this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming, jump, aim: aiming }, this.chase.footYaw, obstacles);
@@ -823,6 +903,7 @@ export class Game {
     // impacts
     if (this.car.impact > 2.5) {
       this.audio.impact(this.car.impact);
+      if (!this.onFoot) inp.rumble(this.car.impact / 14, this.car.impact / 9, 120 + this.car.impact * 12);
       this.chase.trauma = Math.min(1, this.chase.trauma + this.car.impact / 18);
     }
     this.car.impact = 0;
@@ -857,7 +938,7 @@ export class Game {
     this.audio.update({
       rpm: this.car.rpm, throttle: this.car.throttle, speed: this.car.speed,
       slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),
-      gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.down('KeyH'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt, engine: vehicle(this.visual.shapeName).audio,
+      gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.act('horn'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt, engine: vehicle(this.visual.shapeName).audio,
     });
     perf.mark('audio');
     this.camera.updateMatrixWorld();
@@ -932,8 +1013,8 @@ export class Game {
     const inp = this.input, gp = inp.gamepad, W = this.weapons;
     const pad = (i: number) => { const now = !!gp?.buttons[i]?.pressed; const was = this.padWas[i]; this.padWas[i] = now; return now && !was; };
     if (this.started) {
-      if (inp.hit('Digit1')) W.select(null);
-      WEAPON_ORDER.forEach((id, i) => { if (inp.hit(`Digit${i + 2}`)) W.select(id); });
+      if (inp.actHit('unarmed')) W.select(null);
+      WEAPON_ORDER.forEach((id, i) => { if (inp.actHit(`weapon${i + 1}`)) W.select(id); });
       if (inp.wheel) W.cycle(inp.wheel > 0 ? 1 : -1);
       if (pad(5)) W.cycle(1);
       if (pad(4)) W.cycle(-1);
@@ -942,11 +1023,11 @@ export class Game {
     const rtHit = pad(7);
     W.setMoving(moving);
     W.update(dt, {
-      trigger: this.started && (inp.down('Mouse0') || rt),
-      triggerHit: this.started && (inp.hit('Mouse0') || rtHit),
-      aim: this.started && (inp.down('Mouse2') || lt),
+      trigger: this.started && (inp.act('shoot') || rt),
+      triggerHit: this.started && (inp.actHit('shoot') || rtHit),
+      aim: this.started && (inp.act('aim') || lt),
     }, this.camera, this.foot, this.foot.visual, obstacles);
-    if (W.kick || W.shake) this.chase.recoil(W.kick, W.shake);
+    if (W.kick || W.shake) { this.chase.recoil(W.kick, W.shake); inp.rumble(W.shake * 0.6, W.shake, 70); }
     const v = this.foot.visual;
     v.setWeapon(W.current);
     v.aim = W.aim;
@@ -992,7 +1073,7 @@ export class Game {
         hurryFuse(st);
       };
       // the player's car: damage, and a shove while driving
-      hurt(this.ownSt, this.car.x, this.car.z);
+      if (settings.bool('gp.damage')) hurt(this.ownSt, this.car.x, this.car.z);
       const dc = Math.hypot(this.car.x - e.x, this.car.z - e.z);
       if (!this.onFoot && dc < R && dc > 0.5) {
         const f = (1 - dc / R) * 8;
@@ -1009,9 +1090,12 @@ export class Game {
 
   private setHint(foot: boolean) {
     $('hud').classList.toggle('foot', foot);
-    $('hint').innerHTML = foot
-      ? '<b>WASD</b> move &nbsp; <b>SHIFT</b> sprint &nbsp; <b>SPACE</b> jump &nbsp; <b>1–4</b> / <b>WHEEL</b> weapons &nbsp; <b>RMB</b> aim &nbsp; <b>LMB</b> shoot &nbsp; <b>R</b> reload &nbsp; <b>F</b> enter car &nbsp; <b>ESC</b> menu'
-      : '<b>W/S</b> drive &nbsp; <b>A/D</b> steer &nbsp; <b>SPACE</b> handbrake &nbsp; <b>C</b> camera &nbsp; <b>V</b> look back &nbsp; <b>F</b> exit car &nbsp; <b>M</b> map &nbsp; <b>H</b> horn &nbsp; <b>L</b> lights &nbsp; <b>T</b> time of day &nbsp; <b>R</b> reset &nbsp; <b>ESC</b> menu';
+    const k = (...ids: string[]) => ids.map((id) => keyLabel(keysOf(id).find(Boolean) ?? '').toUpperCase()).join('/');
+    const h = (keys: string, what: string) => `<b>${keys}</b> ${what}`;
+    $('hint').innerHTML = (foot
+      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump'), h(`${k('unarmed')}–${k('weapon3')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim'), h(k('shoot'), 'shoot'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
+      : [h(k('accelerate', 'brake'), 'drive'), h(k('steerLeft', 'steerRight'), 'steer'), h(k('handbrake'), 'handbrake'), h(k('camera'), 'camera'), h(k('lookBack'), 'look back'), h(k('enterExit'), 'exit car'), h(k('map'), 'map'), h(k('horn'), 'horn'), h(k('lights'), 'lights'), h(k('timeOfDay'), 'time of day'), h(k('reset'), 'reset'), h('ESC', 'menu')]
+    ).join(' &nbsp; ');
     $('hint').classList.remove('gone');
     this.hintTimer = 0;
   }
