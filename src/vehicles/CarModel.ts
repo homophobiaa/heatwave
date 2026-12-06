@@ -359,7 +359,9 @@ export class CarVisual {
     this.root.add(this.body);
     // cabin and steering wheel for detailed cars; shown when the glass is see-through
     if (detail >= 1) {
-      const it = buildInterior(carProfile(S));
+      // with opening doors the cabin gets a floor at sill height, seen through the open door
+      const ab = split && spec?.door ? authoredBodies.get(S.model!) : undefined;
+      const it = buildInterior(carProfile(S), ab && spec?.door ? { floorY: ab.keys((spec.door.z0 + spec.door.z1) / 2)[2][1] + 0.08, dashZ: spec.door.z0 + 0.25 } : undefined);
       const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
       this.interior = new THREE.Mesh(it.geo, im);
       this.interior.receiveShadow = true;

@@ -535,18 +535,23 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
 export interface Interior { geo: THREE.BufferGeometry; wheel: THREE.BufferGeometry; wheelPos: THREE.Vector3; wheelTilt: number; seat: THREE.Vector3 }
 
 /** dashboard, seats, console, door tops, floor and headliner seen through the windows */
-export function buildInterior(P: CarProfile): Interior {
+/** fit = an authored body with opening doors: a floor at sill height and the dash placed from the door hinge */
+export function buildInterior(P: CarProfile, fit?: { floorY: number; dashZ: number }): Interior {
+  const floorY = fit?.floorY;
   const S = P.S, st = styleOf(P);
   const B = new GeoBuilder();
   const cz0 = S.cabinRear, cz1 = S.cabinFront, belt = S.belt;
   const dark = 0x1b1c1f, seatC = st.brightTrim ? 0x6b5643 : 0x222226, liner = 0x8c887f, floor = 0x141416;
   const inW = (z: number) => P.halfW(z) * 0.86;
-  // floor over the body top inside the cabin (hides the painted belt surface)
+  // floor over the body top inside the cabin (hides the painted belt surface); a car whose doors
+  // open gets a real floor at sill height instead, seen through the open door
   B.setColor(floor);
-  const fz0 = cz0 + 0.32, fz1 = cz1 - 0.02, steps = 8;
+  const fy = floorY ?? belt + 0.004;
+  const fz0 = cz0 + (floorY !== undefined ? 0.1 : 0.32), fz1 = cz1 - 0.02, steps = 8;
+  const fw = (z: number) => inW(z) * (floorY !== undefined ? 1.12 : 1);
   for (let i = 0; i < steps; i++) {
     const z0 = fz0 + ((fz1 - fz0) * i) / steps, z1 = fz0 + ((fz1 - fz0) * (i + 1)) / steps;
-    B.quad([[-inW(z0), belt + 0.004, z0], [inW(z0), belt + 0.004, z0], [inW(z1), belt + 0.004, z1], [-inW(z1), belt + 0.004, z1]].reverse());
+    B.quad([[-fw(z0), fy, z0], [fw(z0), fy, z0], [fw(z1), fy, z1], [-fw(z1), fy, z1]].reverse());
   }
   // headliner: the roof panel seen from inside
   B.setColor(liner);
@@ -567,7 +572,8 @@ export function buildInterior(P: CarProfile): Interior {
   // dashboard under the windshield, instrument binnacle on the driver's side (+X)
   // pulled back until the windshield clears the dash top, so it never pokes through the glass
   let dzf = cz1 - 0.02;
-  while (dzf > cz1 - 0.8 && P.roofTop(dzf) - P.yTop(dzf) < 0.16) dzf -= 0.02;
+  if (fit) dzf = fit.dashZ;
+  else while (dzf > cz1 - 0.8 && P.roofTop(dzf) - P.yTop(dzf) < 0.16) dzf -= 0.02;
   const dz = dzf - 0.28, drvX = Math.min(0.38, inW(dz) * 0.48);
   B.setColor(dark);
   bx(B, 0, belt + 0.03, dz + 0.08, inW(dz) * 2, 0.12, 0.42);
@@ -600,6 +606,30 @@ export function buildInterior(P: CarProfile): Interior {
   // centre console
   B.setColor(dark);
   bx(B, 0, belt - 0.05, (seatZ + dz) / 2, 0.2, 0.16, dz - seatZ);
+  if (floorY !== undefined) {
+    // the lower cabin for open doors: cushions on pedestals, console and footwell down to the floor, carpet
+    const cush = belt - 0.4;
+    for (const sx of [1, -1]) {
+      B.setColor(seatC);
+      bx(B, sx * drvX, cush, seatZ + 0.24, 0.48, 0.12, 0.46, 0, 0.08);
+      for (const s of [1, -1]) { B.setColor(dark); bx(B, sx * drvX + s * 0.21, cush + 0.05, seatZ + 0.24, 0.06, 0.12, 0.46, 0, 0.08); }
+      B.setColor(dark);
+      bx(B, sx * drvX, (fy + cush - 0.06) / 2, seatZ + 0.22, 0.34, Math.max(0.02, cush - 0.06 - fy), 0.36);
+    }
+    if (st.doors === 4 && seatZ - 0.85 > cz0 + 0.25) {
+      B.setColor(seatC);
+      const rz = seatZ - 0.85;
+      bx(B, 0, cush, rz + 0.24, inW(rz) * 1.8, 0.14, 0.46, 0, 0.06);
+      B.setColor(dark);
+      bx(B, 0, (fy + cush) / 2, rz + 0.24, inW(rz) * 1.7, Math.max(0.02, cush - fy), 0.4);
+    }
+    B.setColor(dark);
+    bx(B, 0, (fy + belt - 0.13) / 2, (seatZ + dz) / 2, 0.24, Math.max(0.02, belt - 0.13 - fy), dz - seatZ + 0.3);
+    // footwell: the dash's lower face and a toe board sloping to the floor
+    bx(B, 0, (fy + belt - 0.03) / 2 + 0.05, dz + 0.32, inW(dz) * 2, Math.max(0.02, belt - fy - 0.1), 0.04, 0, -0.5);
+    B.setColor(0x26272b);
+    for (const sx of [1, -1]) bx(B, sx * drvX, fy + 0.01, seatZ + 0.7, 0.4, 0.02, 0.5);
+  }
   // steering wheel: rim, hub, three spokes (built facing +Z, tilted towards the driver by the caller)
   const wb = new GeoBuilder();
   wb.setColor(0x0e0e10);

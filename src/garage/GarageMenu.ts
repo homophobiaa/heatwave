@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { PAINTS, FINISHES, RIM_STYLES, RIM_COLORS, CALIPER_COLORS, type CarMods } from '../vehicles/CarMods';
 import { PERF_LEVELS, perfStats, applyPerformance, type PerfMods, type CarConfig } from '../vehicles/Performance';
 import type { Garage } from './Garages';
+import { worldToPlot } from '../world/plots';
+import type { CarVisual } from '../vehicles/CarModel';
 
 /** what the garage needs from the game */
 export interface GarageHost {
@@ -16,7 +18,7 @@ export interface GarageHost {
   exit(): void;
 }
 
-type Cam = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'engine' | 'top';
+type Cam = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'engine' | 'top' | 'interior' | 'stance' | 'exhaust';
 interface Item { label: string; count: number; get(): number; set(i: number): void; value(i: number): string; cam: Cam; rebuild?: boolean; swatch?: (i: number) => number }
 interface Menu { title: string; cam: Cam; items: Item[] }
 
@@ -30,9 +32,27 @@ const CAMS: Record<Cam, [number, number, number, number, number, number]> = {
   rear: [Math.PI - 0.5, 4.3, 1.3, 0.6, 0, -0.45],
   side: [Math.PI / 2, 5.0, 1.0, 0.5, 0, 0],
   wheel: [1.35, 2.3, 0.6, 0.3, 1, 0.6],
-  engine: [0.25, 4.0, 2.2, 0.6, 0, 0.3],
+  engine: [0.12, 3.3, 2.5, 0.7, 0, 0.55],
   top: [0.6, 3.8, 3.4, 0.3, 0, 0],
+  // through the open driver's door into the cabin
+  interior: [Math.PI / 2 + 0.3, 1.9, 1.5, 0.72, 0.15, -0.02],
+  // low along the side at wheel height, to read ride height and fitment
+  stance: [1.15, 4.6, 0.32, 0.45, 0, 0.1],
+  // low behind the car: tips and diffuser
+  exhaust: [Math.PI - 0.3, 2.9, 0.45, 0.4, 0, -0.75],
 };
+if (import.meta.env.DEV) (window as unknown as { __garageCams: typeof CAMS }).__garageCams = CAMS;
+/** the same engine view for a mid-engined car: over the open rear cover */
+const ENGINE_REAR: [number, number, number, number, number, number] = [Math.PI - 0.35, 2.4, 3.3, 0.7, 0, -0.32];
+
+/** the view chips along the bottom (keys 1-6) */
+const VIEWS: { name: string; cam: Cam }[] = [
+  { name: 'Overview', cam: 'overview' }, { name: 'Engine', cam: 'engine' }, { name: 'Interior', cam: 'interior' },
+  { name: 'Wheels', cam: 'wheel' }, { name: 'Rear', cam: 'exhaust' }, { name: 'Stance', cam: 'stance' },
+];
+
+/** the workshop's inside (plot-local metres) the camera stays in */
+const ROOM = { x: 6.0, z0: -8.0, z1: 8.0, y0: 0.18, y1: 5.3 };
 
 const SPOILERS = ['Stock', 'Removed', 'Lip', 'Ducktail', 'Wing', 'GT wing'];
 const FRONTS = ['Stock', 'Sport lip', 'Race splitter'];
@@ -55,11 +75,17 @@ export class GarageMenu {
   private stack: number[] = [];
   private sel = 0;
   private garage: Garage | null = null;
-  private yaw = 0.8; private dist = 5.6; private height = 1.8; private look = 0.55;
+  private yaw = 0.8; private dist = 5.6; private elev = 0.2; private look = 0.55;
   private tx = 0; private tz = 0;
-  private orbit = 0;
+  /** the player's orbit on top of the framed view: yaw, elevation and zoom factor */
+  private uYaw = 0; private uEl = 0; private uZoom = 1;
+  private get manual() { return this.uYaw !== 0 || this.uEl !== 0 || this.uZoom !== 1; }
+  /** a view chip picked by the player, until the selection changes */
+  private view: Cam | null = null;
+  private lastKey: Cam | null = null;
   private t = 0;
   private dragging = false;
+  private views: HTMLElement;
 
   constructor(private host: GarageHost) {
     this.el = document.createElement('div');
@@ -103,10 +129,32 @@ export class GarageMenu {
         perfItem('Brakes', 'brakes'), perfItem('Tyres', 'tyres'), perfItem('Suspension', 'suspension'),
       ] },
     ];
-    // mouse: drag to orbit; rows and arrows are clickable
-    addEventListener('mousedown', (e) => { if (this.garage && !(e.target as HTMLElement).closest('#garage')) this.dragging = true; });
+    // view chips
+    this.views = document.createElement('div');
+    this.views.id = 'garage-views';
+    this.views.className = 'hidden';
+    document.body.appendChild(this.views);
+    this.views.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-view]') as HTMLElement | null;
+      if (b) this.pickView(+b.dataset.view!);
+    });
+    // mouse: drag to orbit and tilt, wheel to zoom, double-click to reset; rows and arrows are clickable
+    const onUi = (e: Event) => !!(e.target as HTMLElement).closest('#garage, #garage-views');
+    addEventListener('mousedown', (e) => { if (this.garage && !onUi(e)) this.dragging = true; });
     addEventListener('mouseup', () => (this.dragging = false));
-    addEventListener('mousemove', (e) => { if (this.garage && this.dragging) this.orbit -= e.movementX * 0.006; });
+    addEventListener('mousemove', (e) => {
+      if (!this.garage || !this.dragging) return;
+      this.uYaw -= e.movementX * 0.006;
+      this.uEl += e.movementY * 0.005;
+      this.clampOrbit();
+      this.renderViews();
+    });
+    addEventListener('wheel', (e) => {
+      if (!this.garage || onUi(e)) return;
+      this.uZoom = Math.max(0.45, Math.min(2.2, this.uZoom * Math.exp(e.deltaY * 0.001)));
+      this.renderViews();
+    });
+    addEventListener('dblclick', (e) => { if (this.garage && !onUi(e)) this.resetOrbit(); });
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       const row = t.closest('[data-row]') as HTMLElement | null;
@@ -124,8 +172,10 @@ export class GarageMenu {
     this.garage = g;
     this.stack = [];
     this.sel = 0;
-    this.orbit = 0;
+    this.view = null;
+    this.resetOrbit();
     this.el.classList.remove('hidden');
+    this.views.classList.remove('hidden');
     document.exitPointerLock?.();
     this.render();
   }
@@ -133,14 +183,39 @@ export class GarageMenu {
   close() {
     this.garage = null;
     this.el.classList.add('hidden');
+    this.views.classList.add('hidden');
+  }
+
+  private clampOrbit() {
+    this.uEl = Math.max(-0.5, Math.min(1.1, this.uEl));
+  }
+
+  private resetOrbit() {
+    this.uYaw = 0; this.uEl = 0; this.uZoom = 1;
+    this.renderViews();
+  }
+
+  /** frame one of the view chips (and open what it looks into) */
+  private pickView(i: number) {
+    const v = VIEWS[i];
+    if (!v) return;
+    this.view = v.cam;
+    this.resetOrbit();
+  }
+
+  private renderViews() {
+    if (!this.views) return;
+    const key = this.camKey();
+    this.views.innerHTML = VIEWS.map((v, i) => `<button data-view="${i}" class="${v.cam === key && !this.manual ? 'on' : ''}"><kbd>${i + 1}</kbd>${v.name}</button>`).join('') +
+      (this.manual ? `<button data-view="${Math.max(0, VIEWS.findIndex((v) => v.cam === key))}" class="on g-free">Free orbit · reset</button>` : '');
   }
 
   /** keyboard input; returns false once the player leaves */
   keys(hit: (...c: string[]) => boolean, down: (...c: string[]) => boolean, dt: number) {
     if (!this.garage) return false;
     const rows = this.rowCount();
-    if (hit('ArrowUp', 'KeyW')) { this.sel = (this.sel + rows - 1) % rows; this.render(); }
-    if (hit('ArrowDown', 'KeyS')) { this.sel = (this.sel + 1) % rows; this.render(); }
+    if (hit('ArrowUp', 'KeyW')) { this.sel = (this.sel + rows - 1) % rows; this.view = null; this.render(); }
+    if (hit('ArrowDown', 'KeyS')) { this.sel = (this.sel + 1) % rows; this.view = null; this.render(); }
     if (this.current) {
       if (hit('ArrowLeft', 'KeyA')) this.change(-1);
       if (hit('ArrowRight', 'KeyD')) this.change(1);
@@ -149,8 +224,16 @@ export class GarageMenu {
       if (hit('Enter', 'Space', 'ArrowRight', 'KeyD')) this.enter();
       if (hit('Escape', 'Backspace')) this.host.exit();
     }
-    if (down('KeyQ')) this.orbit += dt * 1.4;
-    if (down('KeyE')) this.orbit -= dt * 1.4;
+    for (let i = 0; i < VIEWS.length; i++) if (hit('Digit' + (i + 1), 'Numpad' + (i + 1))) this.pickView(i);
+    const turn = (down('KeyQ') ? 1 : 0) - (down('KeyE') ? 1 : 0), tilt = (down('KeyX') ? 1 : 0) - (down('KeyZ') ? 1 : 0);
+    const zoom = (down('Minus', 'NumpadSubtract') ? 1 : 0) - (down('Equal', 'NumpadAdd') ? 1 : 0);
+    if (turn || tilt || zoom) {
+      this.uYaw += turn * dt * 1.4;
+      this.uEl += tilt * dt * 0.9;
+      this.uZoom = Math.max(0.45, Math.min(2.2, this.uZoom * Math.exp(zoom * dt * 1.2)));
+      this.clampOrbit();
+      this.renderViews();
+    }
     return !!this.garage;
   }
 
@@ -174,19 +257,56 @@ export class GarageMenu {
   }
 
   private camKey(): Cam {
+    if (this.view) return this.view;
     const m = this.current;
     if (!m) return this.sel < this.menus.length ? this.menus[this.sel].cam : 'overview';
     return m.items[this.sel]?.cam ?? m.cam;
   }
 
-  /** frame the car: eases to the preset for the selected item, with a slow drift and mouse orbit */
-  camera(dt: number, cam: THREE.PerspectiveCamera, car: { x: number; y: number; z: number; heading: number; track: number; length: number }) {
+  /** how far the camera may go from the orbited point towards `to` before leaving the workshop (0..1) */
+  private reach(g: Garage, from: THREE.Vector3, to: THREE.Vector3) {
+    const a = worldToPlot(g, from.x, from.z), b = worldToPlot(g, to.x, to.z);
+    let t = 1;
+    const slab = (p0: number, p1: number, lo: number, hi: number) => {
+      const d = p1 - p0;
+      if (d > 1e-6 && p1 > hi) t = Math.min(t, (hi - p0) / d);
+      if (d < -1e-6 && p1 < lo) t = Math.min(t, (lo - p0) / d);
+    };
+    slab(a.lx, b.lx, -ROOM.x, ROOM.x);
+    slab(a.lz, b.lz, ROOM.z0, ROOM.z1);
+    slab(from.y, to.y, g.y + ROOM.y0, g.y + ROOM.y1);
+    return Math.max(0.15, t);
+  }
+
+  /**
+   * frame the car: eases to the preset for the selected item or view chip, adds the player's
+   * orbit (drag, wheel, Q/E, Z/X, +/-), stays inside the workshop, and opens the hood, doors or
+   * trunk the view looks into.
+   */
+  camera(dt: number, cam: THREE.PerspectiveCamera, car: { x: number; y: number; z: number; heading: number; track: number; length: number }, vis?: CarVisual) {
     this.t += dt;
-    const [yaw, dist, h, look, fx, fz] = CAMS[this.camKey()];
+    const key = this.camKey();
+    if (key !== this.lastKey) {
+      // a new part to look at: drop the free orbit so the framing shows it
+      if (this.lastKey !== null && !this.view) { this.uYaw = 0; this.uEl = 0; this.uZoom = 1; }
+      this.lastKey = key;
+      this.renderViews();
+    }
+    const rearEngine = vis?.engineAt === 'rear';
+    const [yaw, dist, h, look, fx, fz] = key === 'engine' && rearEngine ? ENGINE_REAR : CAMS[key];
+    if (vis?.hasPanels) {
+      vis.setPanel('hood', key === 'engine' && !rearEngine);
+      vis.setPanel('trunk', key === 'engine' && rearEngine);
+      vis.setPanel('doors', key === 'interior');
+    }
     const k = 1 - Math.exp(-dt * 3);
-    this.yaw += (yaw + this.orbit + Math.sin(this.t * 0.25) * 0.1 - this.yaw) * k;
-    this.dist += (dist - this.dist) * k;
-    this.height += (h - this.height) * k;
+    const drift = this.manual ? 0 : Math.sin(this.t * 0.25) * 0.1;
+    const el = Math.max(0.03, Math.atan2(h - look, dist) + this.uEl), d = Math.hypot(dist, h - look) * this.uZoom;
+    let dy = yaw + this.uYaw + drift - this.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    this.yaw += dy * k;
+    this.dist += (d - this.dist) * k;
+    this.elev += (el - this.elev) * k;
     this.look += (look - this.look) * k;
     this.tx += (fx * car.track / 2 - this.tx) * k;
     this.tz += (fz * car.length / 2 - this.tz) * k;
@@ -194,9 +314,14 @@ export class GarageMenu {
     const sh = Math.sin(car.heading), ch = Math.cos(car.heading);
     const px = car.x + sh * this.tz + ch * this.tx, pz = car.z + ch * this.tz - sh * this.tx;
     const a = car.heading + this.yaw;
-    cam.position.set(px + Math.sin(a) * this.dist, car.y + this.height, pz + Math.cos(a) * this.dist);
+    const from = new THREE.Vector3(px, car.y + this.look, pz);
+    const ce = Math.cos(this.elev);
+    const to = new THREE.Vector3(px + Math.sin(a) * ce * this.dist, car.y + this.look + Math.sin(this.elev) * this.dist, pz + Math.cos(a) * ce * this.dist);
+    const g = this.garage;
+    if (g) to.lerp(from, 1 - this.reach(g, from, to) * 0.96);
+    cam.position.copy(to);
     // aim a little left of the subject so it sits to the right of the menu
-    const shift = this.dist * 0.2;
+    const shift = this.dist * 0.2 * Math.min(1, from.distanceTo(to) / Math.max(0.1, this.dist));
     cam.lookAt(px - Math.cos(a) * shift, car.y + this.look, pz + Math.sin(a) * shift);
   }
 
@@ -223,7 +348,7 @@ export class GarageMenu {
       const bar = (n: string, a: number, b: number) => `<div class="g-stat"><span>${n}</span><div class="g-bar"><i style="width:${Math.round(b * 100)}%"></i><em style="width:${Math.round(Math.max(0, a - b) * 100)}%;left:${Math.round(b * 100)}%"></em></div></div>`;
       html += `<div class="g-stats">${bar('Acceleration', now.acceleration, stock.acceleration)}${bar('Top speed', now.topSpeed, stock.topSpeed)}${bar('Braking', now.braking, stock.braking)}${bar('Grip', now.grip, stock.grip)}</div>`;
     }
-    html += `<div class="g-help">↑↓ select · ${m ? '←→ change · Esc back' : 'Enter open · Esc leave'} · drag or Q/E to turn the camera · hold R to rev</div>`;
+    html += `<div class="g-help">↑↓ select · ${m ? '←→ change · Esc back' : 'Enter open · Esc leave'} · drag, Q/E, Z/X to orbit · scroll or +/- to zoom · 1-6 views · hold R to rev</div>`;
     this.el.innerHTML = html;
   }
 }

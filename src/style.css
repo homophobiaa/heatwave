@@ -192,6 +192,13 @@ input[type=range] { accent-color: #ff5f9e; width: 200px; }
 /* tuning garage */
 #garage { position: fixed; left: 48px; top: 50%; transform: translateY(-50%); width: 400px; z-index: 9; font-family: 'Oswald', sans-serif; text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 #garage.hidden { display: none; }
+#garage-views { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 9; display: flex; gap: 6px; font-family: 'Oswald', sans-serif; }
+#garage-views.hidden { display: none; }
+#garage-views button { background: rgba(12, 6, 24, 0.72); border: 1px solid rgba(255,255,255,0.14); color: rgba(255,255,255,0.78); font-family: inherit; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+#garage-views button:hover { color: #fff; background: rgba(255, 45, 122, 0.3); }
+#garage-views button.on { color: #fff; background: rgba(255, 45, 122, 0.45); border-color: #ff2d7a; }
+#garage-views button.g-free { background: rgba(255, 138, 61, 0.35); border-color: #ff8a3d; }
+#garage-views kbd { font-family: 'Inter', sans-serif; font-size: 10px; padding: 0 4px; margin-right: 7px; border: 1px solid rgba(255,255,255,0.4); border-radius: 3px; opacity: 0.8; }
 #garage .g-head { background: linear-gradient(100deg, #ff2d7a, #ff8a3d); padding: 14px 18px 12px; transform: skewX(-6deg); box-shadow: 0 8px 30px rgba(255, 45, 122, 0.35); }
 #garage .g-shop { font-size: 30px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; }
 #garage .g-crumb { font-family: 'Inter', sans-serif; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.9; margin-top: 6px; }

@@ -135,7 +135,7 @@ export function splitPanels(L: Layered, b: BodyShape, P: PanelSpec): { rest: Lay
   for (const p of panels.values()) {
     if (!p.layers.body) continue;
     const door = p.name.startsWith('door');
-    const skin = innerSkin(p.layers.body, door ? 0.05 : 0.025, door ? 0x2a2b2f : 0x1a1b1e);
+    const skin = innerSkin(p.layers.body, door ? 0.05 : 0.025, door ? 0x4a4641 : 0x3a3c41);
     p.layers.trim = p.layers.trim ? mergeGeos([p.layers.trim, skin]) : mergeGeos([skin]);
   }
   return { rest, panels: [...panels.values()] };

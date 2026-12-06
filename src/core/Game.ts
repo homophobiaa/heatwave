@@ -428,6 +428,7 @@ export class Game {
     const g = this.garageAt;
     if (!g) return;
     this.garageMenu.close();
+    this.visual.setPanel('hood', false); this.visual.setPanel('trunk', false); this.visual.setPanel('doors', false);
     document.body.classList.remove('in-garage');
     // the mechanic turns the car round while the door is down; drive out forwards
     const p = this.world.garages.exitPose(g);
@@ -831,7 +832,7 @@ export class Game {
     perf.mark('effects');
     if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
     else if (this.started) this.chase.update(dt, this.car);
-    if (this.garageAt) this.garageMenu.camera(dt, this.camera, { x: this.car.ix, y: this.car.iy, z: this.car.iz, heading: this.car.ih, track: this.visual.shape.track, length: this.visual.shape.length });
+    if (this.garageAt) this.garageMenu.camera(dt, this.camera, { x: this.car.ix, y: this.car.iy, z: this.car.iz, heading: this.car.ih, track: this.visual.shape.track, length: this.visual.shape.length }, this.visual);
     else if (this.dealerAt) {
       const d = this.dealerAt, c = this.world.dealers.turntableWorld(d);
       this.dealerMenu.camera(dt, this.camera, { ...c, heading: d.ang + d.turntable.rotation.y, length: d.hero?.shape.length ?? 4.6 });
