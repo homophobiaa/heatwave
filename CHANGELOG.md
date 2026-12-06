@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Every car gets a real body
+- The 27 roster cars that still used the old generic shape now have lofted bodies like the hero cars, drawn from each car's own proportions: real glass outlines and pillars, wheel arches, opening doors, hood and boot, and their own lamps, grilles, badges and trim. Pickups get a load bed, the work van gets framed windows in its rear doors.
+
 ### Ragdoll falls
 - People knocked down by a car, a blast or a blow now topple with gravity instead of snapping flat: the fall starts with the hit, speeds up as they tip, lands with a small bounce and settles, while their arms fling and their legs buckle and go limp. A kick to someone lying down jolts the body.
 

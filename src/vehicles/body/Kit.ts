@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../../utils/GeoBuilder';
+import type { CarMods } from '../CarMods';
 import { BodyShape, TAG, projectN, type BodyDef, type Proj, type V2 } from './Body';
 
 /** the mesh layers a car is built from (same split as the template cars) */
@@ -108,6 +109,8 @@ export class Kit {
   skip = new Set<string>();
   /** exhaust tip tint override (garage tip finish) */
   tipTint?: number;
+  /** the garage parts the car is built with (generated bodies build their aero from them) */
+  mods?: CarMods;
   constructor(def: BodyDef, public L: Layers, public detail: number) {
     this.b = new BodyShape(def);
     this.hi = detail >= 0.8;
@@ -231,6 +234,11 @@ export class Kit {
     };
     topPanel(def.windshield);
     if (def.backlight) topPanel(def.backlight);
+    for (const p of def.rearGlass ?? []) {
+      T.setColor(0x060607);
+      this.decal(T, 'rear', p, { off: 0.003 });
+      this.decal(G, 'rear', inset(p, frit * 0.6), { off: 0.006, maxEdge: this.hi ? 0.09 : 0.2 });
+    }
     for (const p of def.topGlass ?? []) {
       T.setColor(0x060607);
       this.decal(T, 'top', p, { off: 0.004, holes: [inset(p, frit)] });

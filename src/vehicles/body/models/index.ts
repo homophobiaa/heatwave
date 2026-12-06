@@ -15,6 +15,10 @@ export interface AuthoredModel {
   build(k: Kit, hi: boolean): void;
   /** opening hood, trunk and doors, and what is under them */
   panels?: PanelSpec;
+  /** builds its own stock and garage aero (generated bodies) */
+  ownAero?: boolean;
+  /** where the dashboard's front edge sits (default: just behind the door hinge) */
+  dashZ?: number;
 }
 
 export const MODELS: Record<string, AuthoredModel> = { g80: G80, e46: E46, ioniq5n: IONIQ5N, jesko: JESKO };

@@ -57,6 +57,8 @@ export interface BodyDef {
   sideGlass: V2[][];
   /** extra holes in the top surface filled with glass, as (x, z) outlines (glass roofs, canopies) */
   topGlass?: V2[][];
+  /** windows painted on a near-vertical tail (van rear doors), as (x, y) outlines seen from behind; no hole is cut */
+  rearGlass?: V2[][];
   /** section resolution multiplier */
   res?: number;
 }

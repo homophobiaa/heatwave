@@ -3,7 +3,8 @@ import { GeoBuilder } from '../utils/GeoBuilder';
 import { NIGHT_LIGHT } from '../config';
 import { carProfile } from './CarProfile';
 import { addExterior, buildInterior, type CarStyle } from './CarDetails';
-import { buildAero, TIP_TINTS, FLARE_TRACK, type AeroFrame } from './aero';
+import { buildAero, TIP_TINTS, FLARE_TRACK } from './aero';
+import { bodyFrame } from './body/dress';
 import { STOCK_MODS, withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, CAMBER, UNDERGLOW, INTERIORS, type CarMods } from './CarMods';
 import { STOCK_PERF, type PerfMods } from './Performance';
 import { buildWheelGeometry, buildCaliperGeometry, rimRadius, type WheelSpec } from './Wheel';
@@ -73,17 +74,6 @@ function aeroKey(m: CarMods) {
   return v.every((x) => !x) ? '' : v.join(',');
 }
 
-/** the aero frame of an authored body */
-function bodyFrame(b: BodyShape, S: CarShape): AeroFrame {
-  const hl = b.hl;
-  return {
-    W: 2 * Math.max(b.keys(S.frontAxle)[3][0], b.keys(0)[3][0], b.keys(S.rearAxle)[3][0]), hl,
-    yF0: b.keys(hl - 0.12)[0][1], yR0: b.keys(-hl + 0.12)[0][1],
-    frontAxle: S.frontAxle, rearAxle: S.rearAxle, wheelR: S.wheelR, track: S.track, sill: b.keys(0)[2][1],
-    endZ: (x, y, dir) => b.endZ(x, y, dir), topY: (z) => b.topY(0, z), rockerX: (z) => b.keys(z)[2][0], twin: true,
-  };
-}
-
 function buildAuthored(S: CarShape, lod: number, mods: CarMods = STOCK_MODS): Omit<CarGeometry, 'wheel' | 'shape'> {
   const ak = aeroKey(mods);
   const key = `${S.model}:${lod}:${ak}`;
@@ -96,10 +86,11 @@ function buildAuthored(S: CarShape, lod: number, mods: CarMods = STOCK_MODS): Om
     const rep: [keyof CarMods, string][] = [['frontBumper', 'front'], ['rearBumper', 'rear'], ['skirts', 'skirts'], ['exhaust', 'exhaust'], ['spoiler', 'spoiler']];
     for (const [m, part] of rep) if (mods[m]) k.skip.add(part);
     if (mods.tips) k.tipTint = TIP_TINTS[mods.tips];
+    k.mods = mods;
     M.setup?.(k);
     k.shell();
     M.build(k, lod === 0);
-    if (ak) buildAero(L, bodyFrame(k.b, S), {
+    if (ak && !M.ownAero) buildAero(L, bodyFrame(k.b, S), {
       front: mods.frontBumper, rear: mods.rearBumper, skirts: mods.skirts === 1 ? 1 : 0, exhaust: mods.exhaust,
       spoiler: mods.spoiler, canards: mods.canards, flares: mods.flares, mat: mods.aeroMat - 1, tips: mods.tips,
     }, lod === 0);
@@ -131,6 +122,15 @@ function authoredPanels(S: CarShape, mods: CarMods) {
     panels: r.panels.map((p) => ({ name: p.name, pivot: p.pivot.clone(), layers: cl(p.layers) })),
     bays: { front: r.bays.front?.clone(), rear: r.bays.rear?.clone() } as EngineBays,
   };
+}
+
+/** a generated body's dash: from the windscreen base back until the glass clears its top */
+function dashFit(S: CarShape, b: BodyShape) {
+  let z = MODELS[S.model!]?.dashZ;
+  if (z === undefined) return undefined;
+  const stop = z - 0.6;
+  while (z > stop && b.topY(0, z - 0.4) - S.belt < 0.2) z -= 0.02;
+  return z;
 }
 
 export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
@@ -400,7 +400,7 @@ export class CarVisual {
       const ab = split && spec?.door ? authoredBodies.get(S.model!) : undefined;
       const ic = INTERIORS[this.mods.interior];
       const cols = ic && ic.seat >= 0 ? { seat: ic.seat, dash: ic.dash } : undefined;
-      const it = buildInterior(carProfile(S), ab && spec?.door ? { floorY: ab.keys((spec.door.z0 + spec.door.z1) / 2)[2][1] + 0.08, dashZ: spec.door.z0 + 0.25 } : undefined, cols);
+      const it = buildInterior(carProfile(S), ab && spec?.door ? { floorY: ab.keys((spec.door.z0 + spec.door.z1) / 2)[2][1] + 0.08, dashZ: dashFit(S, ab) ?? spec.door.z0 + 0.25 } : undefined, cols);
       const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
       this.interior = new THREE.Mesh(it.geo, im);
       this.interior.receiveShadow = true;
