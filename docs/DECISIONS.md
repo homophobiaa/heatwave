@@ -69,6 +69,12 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 
 **Car-to-car collisions use a small custom solver, not a physics engine.** (Agent, owner asked for a collision overhaul and to check whether custom code is enough first.) The root causes were missing masses and an ad-hoc traffic shove, not the lack of an engine. Non-player cars are planar rigid bodies only while they move (promoted on contact, asleep again at rest), so hundreds of parked and traffic cars cost nothing until touched, and the player's tuned VehiclePhysics stays as it is. Revisit if roll-overs or stacking need real 3D dynamics.
 
+**Dents bend copies of the shared body, not the shared body.** (Agent, owner asked for damage and deformation.) Car bodies are cached per model and shared, so the first dent gives a car private position and normal attributes (index, colours and uvs stay shared) and pushes vertices in body space; dents are stored as data in the car's state so a rebuilt visual re-applies them and a repair just restores the shared geometry. Rejected: a physics-driven soft body, and vertex-shader dents (they would not survive rebuilds or show in shadows correctly).
+
+**Tracks fake their depth.** (Agent, owner asked for ruts.) Tyre tracks are multiply-blended quads shaded from a cross-section profile and the sun direction, so they read as pressed in without touching the terrain mesh, its collision or the physics. Rejected: displacing the terrain (chunked meshes shared with physics heights, far more costly).
+
+**Street furniture breaks by sweep, not by collision response.** (Agent, owner asked for destructible props.) The car's box is swept against a grid of breakable props before each physics step, so a prop goes over before the solver could bounce the car off it; standing props stay instanced and only knocked-down ones become meshes from a pool compiled at load. Rejected: giving every prop a rigid body or collider.
+
 ## Project and process
 
 **Licence: GPL-3.0** (Owner chose it when creating the repository). `package.json` says `GPL-3.0-only`; confirm if `-or-later` was intended.

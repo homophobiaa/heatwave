@@ -24,6 +24,9 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 - Opening hood, doors and trunk with modelled engine bays on the authored cars.
 - Compact world pass (removed the empty west, rounded coast, new north streets).
 - Public repository, CI (typecheck + build), screenshots, agent instructions and project docs.
+- Exhaust tuning (five systems, pops and bangs, flames from the real tailpipes, garage rev preview) and the engine-whine fix.
+- First person in the car (wheel, hands, gauges, mirror, head motion) and on foot (guns, aiming, reload, fists).
+- Tyre tracks and ruts in sand and grass; crash deformation with a free garage repair; clear entrances and knock-over street furniture.
 
 ## In progress
 
