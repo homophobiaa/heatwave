@@ -16,6 +16,7 @@ import { chunkedInstances, type InstSpec, type CullEntry } from '../utils/chunke
 import type { Col } from '../physics/Colliders';
 import { Detail } from './Detail';
 import { GrassField } from './Grass';
+import { Venues } from './venues/Venues';
 import { Life } from './Life';
 import { Garages } from '../garage/Garages';
 import { registerPois } from './pois';
@@ -33,6 +34,7 @@ export class World {
   props!: Props;
   palms!: THREE.Group;
   grass!: GrassField;
+  venues!: Venues;
   buildingCount = 0;
   life!: Life;
   garages!: Garages;
@@ -96,7 +98,9 @@ export class World {
     this.group.add(this.garages.group);
     this.dealers = new Dealers(this.net, this.colliders).build();
     this.group.add(this.dealers.group);
-    registerPois(this.net, this.garages.list, this.dealers.list);
+    this.venues = new Venues(this.net, this.colliders).build(spots.parked);
+    this.group.add(this.venues.group);
+    registerPois(this.net, this.garages.list, this.dealers.list, this.venues.list);
     const bs = new BuildingSystem(this.net, this.colliders, spots);
     bs.generate();
     this.buildingCount = bs.count;
@@ -110,16 +114,17 @@ export class World {
     const detail = new Detail(this.net, this.colliders, spots).build().group;
     this.group.add(detail);
     // grass grows only where nothing is drawn over the terrain
-    this.grass = new GrassField(terrain, [roads.roadMesh, roads.walkMesh, roads.concreteMesh, this.garages.group, this.dealers.group, bs.group, this.props.group, detail]);
+    this.grass = new GrassField(terrain, [roads.roadMesh, roads.walkMesh, roads.concreteMesh, this.garages.group, this.dealers.group, bs.group, this.props.group, detail, this.venues.group]);
     this.group.add(this.grass.group);
     this.life = new Life(this.net).build();
     this.group.add(this.life.group);
     this.addStreetParking(spots);
     this.garages.releaseDriveways();
     this.dealers.releaseDriveways();
+    this.venues.releaseReserved();
     // keep garage driveways and dealer forecourts clear of parked cars
     spots.parked = spots.parked.filter((p) => this.garages.list.every((g) => Math.hypot(p.x - g.front.x, p.z - g.front.z) > 11)
-      && this.dealers.list.every((d) => Math.hypot(p.x - d.x, p.z - d.z) > 22));
+      && this.dealers.list.every((d) => Math.hypot(p.x - d.x, p.z - d.z) > 22) && this.venues.keepsClear(p.x, p.z));
     this.palms = createPalms(spots.palms, vegetation);
     this.group.add(this.palms);
     this.group.add(createBushes(spots.bushes, spots.hedges));

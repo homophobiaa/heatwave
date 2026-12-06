@@ -117,6 +117,9 @@ export class OnFoot {
 
   /** move: input relative to camera yaw */
   /** while aiming the character faces the camera and strafes at walking pace */
+  /** extra walkable floors (building interiors): height at (x, z), or -Infinity */
+  floorAt?: (x: number, z: number) => number;
+
   update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean; crouch?: boolean; face?: number | null }, camYaw: number, obstacles: Obb[]): void {
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     // camera right = (-cos, sin) in our convention (local -x)
@@ -239,7 +242,7 @@ export class OnFoot {
     }
 
     // vertical: snappy arcade gravity, heavier on the way down so jumps do not float
-    const ground = Math.max(this.net.surfaceAt(this.x, this.z, this.y + 0.1, this.surf).h, roof);
+    const ground = Math.max(this.net.surfaceAt(this.x, this.z, this.y + 0.1, this.surf).h, roof, this.floorAt?.(this.x, this.z) ?? -Infinity);
     const g = F.gravity * (this.vy < 0 || !this.jumping ? F.fallGravity : 1);
     this.vy = Math.max(this.vy - g * dt, -F.maxFall);
     let ny = this.y + this.vy * dt;

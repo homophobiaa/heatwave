@@ -342,6 +342,32 @@ export const CLEANUP_CONFIG = {
 };
 
 /** car dealerships: showrooms with a browsing menu and a delivery bay out front */
+/**
+ * Enterable buildings: requested spots (each claims the nearest free roadside plot within
+ * searchRadius), with the kind of interior and the name on the sign. Interiors are drawn within
+ * showDistance of the camera; doors open when the player walks within doorRadius.
+ */
+export const VENUE_CONFIG = {
+  searchRadius: 260,
+  showDistance: 75,
+  doorRadius: 3.2,
+  sites: [
+    { kind: 'shop', at: [640, 400], name: 'Sunshine Mart' },
+    { kind: 'cafe', at: [640, 20], name: 'Café Flamingo' },
+    { kind: 'club', at: [600, -320], name: 'Neon Tide' },
+    { kind: 'hotel', at: [470, 200], name: 'Coral Palms Hotel' },
+    { kind: 'petrol', at: [420, -220], name: 'Gulf Breeze Gas' },
+    { kind: 'apartment', at: [-200, 420], name: 'Biscayne Apartments' },
+    { kind: 'cafe', at: [-500, 420], name: 'Café Cubano' },
+    { kind: 'house', at: [-300, 800], name: '' },
+    { kind: 'house', at: [-650, 300], name: '' },
+    { kind: 'shop', at: [-100, 100], name: 'Downtown Deli & Market' },
+    { kind: 'warehouse', at: [-300, -760], alt: [[-700, -400], [100, -600], [-800, 100], [200, 600]], name: 'Port of Vice Storage' },
+    { kind: 'parking', at: [-450, -250], alt: [[-100, -400], [200, -100], [-600, 0], [-300, 600]], name: 'City Center Parking' },
+    { kind: 'petrol', at: [-720, 520], name: 'Havana Fuel' },
+  ] as { kind: import('./world/venues/furnish').VenueKind; at: [number, number]; alt?: [number, number][]; name: string }[],
+};
+
 export const DEALER_CONFIG = {
   /** requested spots (the nearest free roadside plot is used) and what each sells */
   sites: [

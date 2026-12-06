@@ -27,7 +27,22 @@ export class GeoBuilder {
     this.color = [col.r * mul, col.g * mul, col.b * mul];
   }
 
+  /** optional frame for everything added next: a translation and a turn about Y (null to clear) */
+  private fr: { x: number; y: number; z: number; c: number; s: number } | null = null;
+  frame(x: number, y: number, z: number, ang: number) {
+    this.fr = { x, y, z, c: Math.cos(ang), s: Math.sin(ang) };
+  }
+  clearFrame() {
+    this.fr = null;
+  }
+
   vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) {
+    const f = this.fr;
+    if (f) {
+      const px = x, pnx = nx;
+      x = f.x + px * f.c + z * f.s; z = f.z - px * f.s + z * f.c; y += f.y;
+      nx = pnx * f.c + nz * f.s; nz = -pnx * f.s + nz * f.c;
+    }
     this.pos.push(x, y, z);
     this.nor.push(nx, ny, nz);
     this.uv.push(u, v);

@@ -189,7 +189,7 @@ const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, UP: 12, DOWN: 
  */
 /** pictograms as images for the DOM (sidebar, panel), drawn once with the map's own icon code */
 const ICON_URLS = new Map<string, string>();
-const CATEGORY_ICON: Record<PoiCategory, PoiIcon> = { garage: 'spray', dealer: 'car', landmark: 'star' };
+const CATEGORY_ICON: Record<PoiCategory, PoiIcon> = { garage: 'spray', dealer: 'car', landmark: 'star', place: 'door' };
 function iconUrl(cat: PoiCategory, icon: PoiIcon = CATEGORY_ICON[cat]) {
   const key = cat + icon;
   let u = ICON_URLS.get(key);

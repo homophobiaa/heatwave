@@ -4,6 +4,7 @@ import { CLASS_LABEL, type VehicleClass } from '../vehicles/VehicleDef';
 import type { RoadNetwork } from './roads/RoadNetwork';
 import type { Garage } from '../garage/Garages';
 import type { Dealer } from '../dealer/Dealers';
+import { venueBlurb, type Venue } from './venues/Venues';
 
 /** what every tuning garage does (the garage menu's sections) */
 const GARAGE_SERVICES = [
@@ -37,7 +38,7 @@ const LANDMARKS = [
 ];
 
 /** register the world's places on the map; call once the garages and dealerships exist */
-export function registerPois(net: RoadNetwork, garages: Garage[], dealers: Dealer[]) {
+export function registerPois(net: RoadNetwork, garages: Garage[], dealers: Dealer[], venues: Venue[] = []) {
   const where = (x: number, z: number) => districtAt(x, z);
   garages.forEach((g, i) => {
     const d = where(g.front.x, g.front.z);
@@ -58,6 +59,11 @@ export function registerPois(net: RoadNetwork, garages: Garage[], dealers: Deale
       blurb: `${dl.tagline.charAt(0)}${dl.tagline.slice(1).toLowerCase()}. ${dl.stock.length} models on sale. Stop on the forecourt or walk in to browse.`,
       listTitle: 'Vehicle types', list,
     });
+  });
+  venues.forEach((v, i) => {
+    const d = where(v.door.x, v.door.z);
+    const name = v.name && v.kind !== 'house' ? v.name : v.kind === 'house' ? `House on ${d.name}` : v.kind;
+    addPoi({ id: `venue-${i}`, name, category: 'place', icon: 'door', x: v.x, z: v.z, entrance: v.front, district: d.name, sub: d.sub, blurb: venueBlurb(v.kind) });
   });
   for (const L of LANDMARKS) {
     const n = net.nearest(L.door.x, L.door.z, 400);

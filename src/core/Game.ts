@@ -11,6 +11,7 @@ import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE } from '../
 import { GarageMenu } from '../garage/GarageMenu';
 import type { Garage } from '../garage/Garages';
 import { DealerMenu } from '../dealer/DealerMenu';
+import type { Venue } from '../world/venues/Venues';
 import type { Dealer } from '../dealer/Dealers';
 import { STOCK_PERF } from '../vehicles/Performance';
 import { withStock } from '../vehicles/CarMods';
@@ -164,6 +165,7 @@ export class Game {
     };
     this.traffic = new Traffic(this.world.net, this.scene);
     this.foot = new OnFoot(this.world.net, this.world.colliders);
+    this.foot.floorAt = (x, z) => this.world.venues.inside(x, z)?.y ?? -Infinity;
     this.foot.visual.root.visible = false;
     this.scene.add(this.foot.visual.root);
     this.scene.add(this.fx.group);
@@ -568,6 +570,8 @@ export class Game {
   private dealerAt: Dealer | null = null;
   /** the dealer whose showroom or forecourt the player is in (can press E to browse) */
   private dealerHere: Dealer | null = null;
+  /** the enterable building the player is in (indoor acoustics, lights) */
+  indoor: Venue | null = null;
 
   private setupDealer() {
     const game = this;
@@ -1024,6 +1028,7 @@ export class Game {
       const g = this.world.garages.update(dt, F, this.started && !this.onFoot && !this.ownSt.burnt ? this.car : null, this.garageAt);
       if (g && !this.garageAt) this.enterGarage(g);
       this.dealerHere = this.world.dealers.update(dt, F, this.onFoot, this.car.speed, this.dealerAt, this.dealerMenu.spinning);
+      this.indoor = this.world.venues.update(dt, F, this.onFoot, this.camera.position);
       $('dealer-prompt').classList.toggle('show', this.started && !!this.dealerHere && !this.dealerAt && !this.ownSt.burnt);
     }
     perf.mark('traffic');

@@ -4,8 +4,8 @@
  * about it; the map and radar only read the list.
  */
 
-export type PoiCategory = 'garage' | 'dealer' | 'landmark';
-export type PoiIcon = 'spray' | 'car' | 'anchor' | 'sun' | 'star';
+export type PoiCategory = 'garage' | 'dealer' | 'landmark' | 'place';
+export type PoiIcon = 'spray' | 'car' | 'anchor' | 'sun' | 'star' | 'door';
 
 export interface Poi {
   id: string;
@@ -32,6 +32,7 @@ export const CATEGORIES: CategoryInfo[] = [
   { id: 'garage', label: 'Tuning garages', one: 'Tuning garage', color: '#ff2d7a', key: '1' },
   { id: 'dealer', label: 'Car dealerships', one: 'Car dealership', color: '#2ee6d6', key: '2' },
   { id: 'landmark', label: 'Landmarks', one: 'Landmark', color: '#ffb347', key: '3' },
+  { id: 'place', label: 'Places to walk into', one: 'Open building', color: '#a98bff', key: '4' },
 ];
 export const categoryInfo = (c: PoiCategory) => CATEGORIES.find((k) => k.id === c)!;
 
@@ -91,6 +92,13 @@ export function drawPoiIcon(c: CanvasRenderingContext2D, x: number, y: number, p
         if (i) c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr + 0.3 * u); else c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr + 0.3 * u);
       }
       c.closePath(); c.fill();
+      break;
+    case 'door':
+      c.fillRect(-3.4 * u, -4.6 * u, 6.8 * u, 9.4 * u);
+      c.fillStyle = categoryInfo(p.category).color;
+      c.fillRect(-2.2 * u, -3.4 * u, 4.4 * u, 8.2 * u);
+      c.fillStyle = '#fff';
+      c.beginPath(); c.arc(1.2 * u, 0.6 * u, 0.8 * u, 0, Math.PI * 2); c.fill();
       break;
     case 'sun':
       c.beginPath(); c.arc(0, -0.5 * u, 2.6 * u, 0, Math.PI * 2); c.fill();
