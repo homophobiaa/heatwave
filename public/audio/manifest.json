@@ -1,0 +1,140 @@
+{
+ "step_concrete": {
+  "file": "step_concrete.ogg",
+  "slot": 0.4,
+  "count": 6,
+  "bytes": 21315
+ },
+ "step_gravel": {
+  "file": "step_gravel.ogg",
+  "slot": 0.75,
+  "count": 3,
+  "bytes": 28677
+ },
+ "step_grass": {
+  "file": "step_grass.ogg",
+  "slot": 0.5,
+  "count": 6,
+  "bytes": 27673
+ },
+ "step_wood": {
+  "file": "step_wood.ogg",
+  "slot": 0.4,
+  "count": 8,
+  "bytes": 23106
+ },
+ "step_sand": {
+  "file": "step_sand.ogg",
+  "slot": 0.45,
+  "count": 8,
+  "bytes": 38587
+ },
+ "hit_metal": {
+  "file": "hit_metal.ogg",
+  "slot": 1.0,
+  "count": 9,
+  "bytes": 22768
+ },
+ "crash_metal": {
+  "file": "crash_metal.ogg",
+  "slot": 1.6,
+  "count": 9,
+  "bytes": 41366
+ },
+ "glass": {
+  "file": "glass.ogg",
+  "slot": 1.4,
+  "count": 5,
+  "bytes": 35333
+ },
+ "glass_hit": {
+  "file": "glass_hit.ogg",
+  "slot": 0.8,
+  "count": 2,
+  "bytes": 8248
+ },
+ "hit_wood": {
+  "file": "hit_wood.ogg",
+  "slot": 0.8,
+  "count": 6,
+  "bytes": 14568
+ },
+ "hit_generic": {
+  "file": "hit_generic.ogg",
+  "slot": 0.8,
+  "count": 13,
+  "bytes": 34332
+ },
+ "debris": {
+  "file": "debris.ogg",
+  "slot": 1.6,
+  "count": 6,
+  "bytes": 43392
+ },
+ "scrape": {
+  "file": "scrape.ogg",
+  "slot": 1.2,
+  "count": 8,
+  "bytes": 101963
+ },
+ "clink": {
+  "file": "clink.ogg",
+  "slot": 0.75,
+  "count": 4,
+  "bytes": 12751
+ },
+ "starter": {
+  "file": "starter.ogg",
+  "slot": 1.9,
+  "count": 2,
+  "bytes": 33538
+ },
+ "door_open": {
+  "file": "door_open.ogg",
+  "slot": 1.0,
+  "count": 1,
+  "bytes": 13142
+ },
+ "door_close": {
+  "file": "door_close.ogg",
+  "slot": 0.75,
+  "count": 1,
+  "bytes": 6645
+ },
+ "explosion": {
+  "file": "explosion.ogg",
+  "slot": 5.7,
+  "count": 2,
+  "bytes": 36700
+ },
+ "splash": {
+  "file": "splash.ogg",
+  "slot": 2.6,
+  "count": 2,
+  "bytes": 22819
+ },
+ "waves": {
+  "file": "waves.ogg",
+  "slot": 4.0,
+  "count": 4,
+  "bytes": 94525
+ },
+ "amb_traffic": {
+  "file": "amb_traffic.ogg",
+  "loop": true,
+  "seconds": 40.0,
+  "bytes": 331870
+ },
+ "amb_crickets": {
+  "file": "amb_crickets.ogg",
+  "loop": true,
+  "seconds": 9.0,
+  "bytes": 145690
+ },
+ "amb_birds": {
+  "file": "amb_birds.ogg",
+  "loop": true,
+  "seconds": 36.0,
+  "bytes": 480261
+ }
+}
