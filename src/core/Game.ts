@@ -1094,6 +1094,11 @@ export class Game {
     const driving = this.started && !this.onFoot && !inGarage && !this.dealerAt;
     const cands = this.crashCandidates(driving);
     const wake = (cd: Candidate) => this.wakeCar(cd);
+    // street furniture in the car's way goes over before the physics would bounce off it
+    if (driving) {
+      const c = this.car, slow = this.world.props.breakables.sweep(c.x, c.z, c.heading, c.C.halfWidth, c.C.halfLength, c.vx, c.vz, dt);
+      if (slow > 0) { c.vx *= 1 - slow; c.vz *= 1 - slow; }
+    }
     while (this.acc >= step && n < 12) {
       this.car.savePrev();
       this.car.step(step, drive);
@@ -1410,6 +1415,7 @@ export class Game {
       const d = Math.hypot(e.x - P.x, e.z - P.z);
       this.audio.explosion(d, e.x, e.y, e.z);
       this.world.life.blast(e.x, e.z, R);
+      this.world.props.breakables.blast(e.x, e.y, e.z, R);
       this.traffic.blast(e.x, e.z, R);
       this.chase.trauma = Math.min(1, this.chase.trauma + Math.max(0, 1 - d / 60) * 0.9);
       const hurt = (st: CarState, x: number, z: number) => {
@@ -1593,6 +1599,23 @@ export class Game {
     }
     this.smoke.update(dt);
     this.pressTracks(dt);
+    this.knockedProps(dt);
+  }
+
+  /** knocked-down street furniture: tumble it, and make each hit heard and seen */
+  private knockedProps(dt: number) {
+    const br = this.world.props.breakables, net = this.world.net;
+    br.update(dt, (x, z) => net.surfaceAt(x, z, 50, this.trackSurf).h, this.camera.position);
+    for (const e of br.events) {
+      const metal = e.kind !== 'bench';
+      this.audio.impact(Math.min(8, e.speed * 0.45), metal ? 'pole' : 'tree', e.x, e.y, e.z);
+      this.fx.impact(new THREE.Vector3(e.x, e.y, e.z), new THREE.Vector3(0, 1, 0), metal ? 'metal' : 'wall');
+      if (e.kind === 'lamp') this.chase.trauma = Math.min(1, this.chase.trauma + 0.25);
+    }
+    // water shares the effects' particles with smoke and fire: only the nearest few hydrants spray
+    const cam = this.camera.position;
+    const near = br.sprays.map((s) => ({ s, d: Math.hypot(s.x - cam.x, s.z - cam.z) })).filter((o) => o.d < 150).sort((a, b) => a.d - b.d);
+    for (let i = 0; i < Math.min(3, near.length); i++) this.fx.spray(near[i].s.x, near[i].s.y, near[i].s.z, dt);
   }
 
   /** each wheel rolling over sand or grass presses a print into it (TyreTracks) */

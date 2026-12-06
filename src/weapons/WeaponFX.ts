@@ -194,6 +194,15 @@ export class WeaponFX {
     if (Math.random() < dt * 14 * Math.max(0.5, amount)) this.puff.emit(x + r(0.5), y + 1.2, z + r(0.5), r(0.4) + 0.3, 2.2 + Math.random(), r(0.4), { life: 3.5, size: 1, grow: 5, alpha: 0.65, color: SMOKE, drag: 0.5 });
   }
 
+  /** a burst hydrant: a column of water that falls back as spray */
+  spray(x: number, y: number, z: number, dt: number) {
+    let n = dt * 65;
+    while (n > 0) {
+      if (n >= 1 || Math.random() < n) this.puff.emit(x + r(0.08), y, z + r(0.08), r(0.8), 7.5 + Math.random() * 3, r(0.8), { life: 1.4, size: 0.24, grow: 0.9, alpha: 0.85, color: WATER, grav: 9.8, drag: 0.3 });
+      n -= 1;
+    }
+  }
+
   /** light grey smoke from a damaged engine */
   smoulder(x: number, y: number, z: number, dt: number) {
     if (Math.random() < dt * 8) this.puff.emit(x + r(0.4), y, z + r(0.4), r(0.3), 1.2 + Math.random() * 0.6, r(0.3), { life: 2.2, size: 0.4, grow: 2.2, alpha: 0.3, color: LIGHT_SMOKE, drag: 0.6 });

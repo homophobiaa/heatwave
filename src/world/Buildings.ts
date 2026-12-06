@@ -19,11 +19,29 @@ export interface Spots {
   parked: { x: number; z: number; ang: number; h: number }[];
   ac: { x: number; y: number; z: number; ang: number }[];
   hedges: { x: number; z: number; ang: number; len: number }[];
+  /** ground that street props must leave free: doorways and driveways out to the road (oriented boxes) */
+  clear: ClearZone[];
+}
+
+/** an oriented box: centre, half width (local x), half length (local z), angle */
+export interface ClearZone { x: number; z: number; hw: number; hl: number; ang: number }
+
+/** whether (x, z), with a margin r, lies inside any of the zones */
+export function inClearZone(zones: ClearZone[], x: number, z: number, r = 0) {
+  for (const q of zones) {
+    const dx = x - q.x, dz = z - q.z;
+    if (Math.abs(dx) > q.hw + q.hl + r || Math.abs(dz) > q.hw + q.hl + r) continue;
+    const c = Math.cos(q.ang), s = Math.sin(q.ang);
+    if (Math.abs(dx * c - dz * s) < q.hw + r && Math.abs(dx * s + dz * c) < q.hl + r) return true;
+  }
+  return false;
 }
 
 interface Facade { style: number; cellW: number; cellH: number; winW: number; winH: number; ground: number; store: number; glass: THREE.Color; top: number }
 
 const CHUNK = 450;
+/** how far a doorway or driveway is kept clear from the building's front, out across the sidewalk (m) */
+const DOOR_PATH = 13;
 
 export class BuildingSystem {
   group = new THREE.Group();
@@ -163,6 +181,9 @@ export class BuildingSystem {
 
   private build(zone: Zone, cx: number, cz: number, ang: number, W: number, D: number, road: { x: number; z: number; sw: number; edge: RoadEdge }) {
     this.count++;
+    // the front door looks onto the road: keep a path from it across the sidewalk free of props
+    const door = this.L(cx, cz, ang, 0, D / 2 + DOOR_PATH / 2 - 1);
+    this.spots.clear.push({ x: door.x, z: door.z, hw: 1.9, hl: DOOR_PATH / 2, ang });
     switch (zone) {
       case 'deco': return this.deco(cx, cz, ang, W, D, road);
       case 'condo': return this.condo(cx, cz, ang, W, D);
@@ -525,6 +546,9 @@ export class BuildingSystem {
     const dwc = this.L(front.x, front.z, ang, gx, 0);
     const dwp = this.L(dwc.x, dwc.z, ang, 0, hd / 2 + dwLen / 2);
     this.flatQuad(dwp.x, dwp.z, 5, dwLen + 2.5, ang, 0xcfcac0, 0.025);
+    // the car has to get from the garage to the street: no lamp, palm or bench across the drive
+    const dwk = this.L(dwc.x, dwc.z, ang, 0, hd / 2 + (dwLen + DOOR_PATH) / 2);
+    this.spots.clear.push({ x: dwk.x, z: dwk.z, hw: 3, hl: (dwLen + DOOR_PATH) / 2, ang });
     void dw;
     if (r.chance(0.55)) {
       const car = this.L(dwc.x, dwc.z, ang, 0, hd / 2 + 3.8);

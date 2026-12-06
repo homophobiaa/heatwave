@@ -6,7 +6,7 @@ import { KINDS } from './roads/roadTypes';
 import { StaticColliders } from '../physics/Colliders';
 import { landSD, outerD, mainEast } from './geo';
 import { chunkedInstances } from '../utils/chunked';
-import type { Spots } from './Buildings';
+import { inClearZone, type Spots } from './Buildings';
 
 const FLOWERS = [0xd94f9a, 0xe0457b, 0xff6fae, 0xc2185b, 0xffb703, 0xf25c54, 0x9b5de5];
 
@@ -16,8 +16,17 @@ export class Detail {
   private rng = new RNG(4242);
   constructor(private net: RoadNetwork, private col: StaticColliders, private spots: Spots) {}
 
+  private hits: any[] = [];
+  /** a sidewalk planter may not stand across a doorway, driveway or reserved entrance, or on a road */
+  private blocked(x: number, z: number) {
+    if (inClearZone(this.spots.clear, x, z, 1.2) || this.net.surfaceAt(x, z).type === 'road') return true;
+    this.hits.length = 0;
+    this.col.collideBox(x, z, 1.2, 1.2, 0, 0, 3, this.hits);
+    return this.hits.some((h: { tag?: string }) => h.tag === 'reserved');
+  }
+
   private free(x: number, z: number, r: number) {
-    if (landSD(x, z) < 3) return false;
+    if (landSD(x, z) < 3 || inClearZone(this.spots.clear, x, z, r)) return false;
     const s = this.net.surfaceAt(x, z);
     if (s.type === 'road' || s.type === 'sidewalk') return false;
     const out: any[] = [];
@@ -49,7 +58,7 @@ export class Detail {
         const sd = r.pick([-1, 1]);
         const off = e.halfW + k.sidewalk - 0.9;
         const x = p.x - p.tz * off * sd, z = p.z + p.tx * off * sd;
-        if (landSD(x, z) < 2) continue;
+        if (landSD(x, z) < 2 || this.blocked(x, z)) continue;
         const ang = Math.atan2(p.tx, p.tz);
         boxes.push({ matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, p.h + 0.16, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), new THREE.Vector3(1, 1, 1)) });
         for (let i = 0; i < 3; i++) {

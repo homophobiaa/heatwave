@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Knock it over
+- Street lamps topple when you hit them hard enough, and bins, fire hydrants, parking meters and benches go flying and tumble to rest, each with its own crash and sparks. Broken hydrants shoot a column of water for half a minute. Explosions flatten them too. Everything is back in place a while later, once you have driven away.
+- Lamps, palms, benches, bins, hydrants, meters, planters and trees no longer stand across doorways, house driveways, or the entrances of garages, dealerships and the places you can walk into, or on the road itself: a lamp or palm in the way moves a few metres along the kerb instead.
+
 ### Crumpled bodywork, free repairs
 - Crashes now bend your car where they hit: bonnets buckle, bumpers and lights fold in, doors cave in, and the harder the hit the deeper and wider the damage. Cars you leave in the street dent when they are hit too.
 - Any tuning garage straightens the body and restores the car's health for free: choose Repair in the garage menu, which shows how damaged the car is.

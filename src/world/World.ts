@@ -88,7 +88,7 @@ export class World {
     this.group.add(createWater());
     // world edge walls
     for (const [x, z, hx, hz] of [[0, -1790, 1800, 5], [0, 1790, 1800, 5], [-1790, 0, 5, 1800], [1790, 0, 5, 1800]]) this.colliders.addBox(x, z, hx, hz, 0, -50, 200, 'wall');
-    const spots: Spots = { palms: [], bushes: [], seating: [], parked: [], ac: [], hedges: [] };
+    const spots: Spots = { palms: [], bushes: [], seating: [], parked: [], ac: [], hedges: [], clear: [] };
     progress(0.35, 'Raising Art Deco hotels');
     await tick();
     // props first (lamps/palms colliders keep lots clear of furniture)

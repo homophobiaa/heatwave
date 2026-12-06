@@ -383,6 +383,26 @@ export const DEFORM_CONFIG = {
   wrecked: 1.6,
 };
 
+/** street furniture a car can knock over (Breakables.ts) */
+export const BREAK_CONFIG = {
+  /** footprint radius per kind (m) */
+  radius: { lamp: 0.25, bin: 0.35, hydrant: 0.25, meter: 0.15, bench: 0.9 } as Record<string, number>,
+  /** slowest hit that knocks it over (m/s); slower and a lamp stops the car like a wall */
+  minSpeed: { lamp: 7, bin: 1.5, hydrant: 3, meter: 2, bench: 2.5 } as Record<string, number>,
+  /** share of the car's speed the hit takes */
+  slow: { lamp: 0.22, bin: 0.02, hydrant: 0.08, meter: 0.03, bench: 0.06 } as Record<string, number>,
+  /** how fast it is thrown, as a share of the car's speed */
+  throw: { lamp: 0.08, bin: 0.75, hydrant: 0.35, meter: 0.55, bench: 0.4 } as Record<string, number>,
+  /** tumble per m/s */
+  spin: { lamp: 0, bin: 0.7, hydrant: 0.35, meter: 0.6, bench: 0.25 } as Record<string, number>,
+  /** knocked-down pieces simulated and drawn at once */
+  maxDebris: 40,
+  /** seconds before a knocked-down prop can stand again, and how far the camera must be (m) */
+  respawn: 90, respawnDistance: 120,
+  /** seconds a broken hydrant sprays */
+  sprayTime: 30,
+};
+
 /** tyre tracks pressed into sand and grass */
 export const TRACKS_CONFIG = {
   /** segments kept (ring buffer, one draw call) */

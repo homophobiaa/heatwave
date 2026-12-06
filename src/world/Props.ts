@@ -3,12 +3,13 @@ import { GeoBuilder } from '../utils/GeoBuilder';
 import { RNG } from '../utils/math';
 import { RoadNetwork } from './roads/RoadNetwork';
 import { KINDS } from './roads/roadTypes';
-import { StaticColliders } from '../physics/Colliders';
+import { StaticColliders, type Contact, type Col } from '../physics/Colliders';
 import { shoreEast, MARINA, landSD, terrainHeight } from './geo';
-import type { Spots } from './Buildings';
+import { inClearZone, type Spots } from './Buildings';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { createBillboardAtlas } from '../rendering/Atlases';
-import { chunkedInstances } from '../utils/chunked';
+import { chunkedInstances, type InstSpec } from '../utils/chunked';
+import { Breakables, type BreakKind } from './Breakables';
 import { NIGHT_LIGHT } from '../config';
 
 /** an overhead lamp's ground illuminance (cos^3 law), normalised to reach exactly zero at the edge */
@@ -33,7 +34,8 @@ function lampFalloffTexture(size = 128) {
   return t;
 }
 
-type Inst = { x: number; y: number; z: number; ang: number; s?: number; color?: number };
+type Ref = { mesh: THREE.InstancedMesh; index: number };
+type Inst = { x: number; y: number; z: number; ang: number; s?: number; color?: number; ref?: Ref; extra?: Ref[]; col?: Col };
 
 function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadow = true): THREE.InstancedMesh {
   const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
@@ -54,13 +56,27 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[],
 
 function chunked(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadow = true) {
   const up = new THREE.Vector3(0, 1, 0);
-  return chunkedInstances(geo, mat, list.map((p) => ({
+  const specs = list.map((p) => ({
     matrix: new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(up, p.ang), new THREE.Vector3(p.s ?? 1, p.s ?? 1, p.s ?? 1)),
     color: p.color !== undefined ? new THREE.Color(p.color) : undefined,
-  })), { cast: shadow, maxDist: shadow ? 520 : 320 });
+  }) as InstSpec);
+  const g = chunkedInstances(geo, mat, specs, { cast: shadow, maxDist: shadow ? 520 : 320 });
+  // each instance learns its batch and slot, so a knocked-down prop can be hidden
+  specs.forEach((s, i) => (list[i].ref = s.ref));
+  return g;
+}
+
+/** a batch of props that can be knocked over: drawn instanced, and registered with Breakables */
+function breakable(br: Breakables, kind: BreakKind, geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[]) {
+  const g = chunked(geo, mat, list);
+  br.add(kind, geo, mat, list);
+  return g;
 }
 
 const vc = (color = 0xffffff) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1, color });
+
+/** offsets along the kerb (m) tried, in order, when a lamp or palm's spot must stay clear */
+const SLIDE = [0, 3.5, -3.5, 7, -7];
 
 export interface SignalHead { node: number; axis: 0 | 1; idx: number }
 
@@ -73,7 +89,26 @@ export class Props {
   nodeAxis = new Map<number, number[]>(); // node -> per-edge axis
   private rng = new RNG(99);
 
-  constructor(private net: RoadNetwork, private col: StaticColliders, private spots: Spots) {}
+  /** street furniture cars can knock over */
+  readonly breakables: Breakables;
+
+  constructor(private net: RoadNetwork, private col: StaticColliders, private spots: Spots) {
+    this.breakables = new Breakables(col);
+    this.group.add(this.breakables.group);
+  }
+
+  private hits: Contact[] = [];
+  /**
+   * A street prop of radius r may not stand at (x, z): across a doorway or driveway, in a garage,
+   * dealer or venue entrance (their reserved colliders), or (unless it belongs there) on a road.
+   */
+  private blocked(x: number, z: number, r: number, roadOk = false) {
+    if (inClearZone(this.spots.clear, x, z, r)) return true;
+    if (!roadOk && this.net.surfaceAt(x, z).type === 'road') return true;
+    this.hits.length = 0;
+    this.col.collideBox(x, z, r, r, 0, 0, 3, this.hits);
+    return this.hits.some((h) => h.tag === 'reserved');
+  }
 
   build() {
     const net = this.net, r = this.rng;
@@ -86,7 +121,15 @@ export class Props {
       if (e.length - tA - tB < 4) continue;
       // street lamps
       let side = 1;
-      for (let s = tA + r.range(0, 10); s < e.length - tB; s += k.lampSpacing) {
+      for (let s0 = tA + r.range(0, 10); s0 < e.length - tB; s0 += k.lampSpacing) {
+        // a lamp that would stand across a doorway or driveway moves along the kerb to the nearest free spot
+        let s = s0;
+        if (!k.barrier) {
+          const off = e.halfW + 0.7;
+          const at = (t: number) => { const q = net.pointAt(e, t); return this.blocked(q.x - q.tz * off * side, q.z + q.tx * off * side, 0.4, true); };
+          s = SLIDE.map((d) => s0 + d).find((t) => t > tA && t < e.length - tB && !at(t)) ?? -1;
+          if (s < 0) { side = -side; continue; }
+        }
         const p = net.pointAt(e, s);
         const rx = -p.tz, rz = p.tx;
         if (k.barrier) {
@@ -101,8 +144,7 @@ export class Props {
         const off = e.halfW + 0.7;
         const y = p.h + 0.16;
         const x = p.x + rx * off * side, z = p.z + rz * off * side;
-        lamps.push({ x, y, z, ang: Math.atan2(-rx * side, -rz * side) });
-        this.col.addCircle(x, z, 0.22, y - 1, y + 9, 'pole');
+        lamps.push({ x, y, z, ang: Math.atan2(-rx * side, -rz * side), col: this.col.addCircle(x, z, 0.22, y - 1, y + 9, 'pole') });
         side = -side;
       }
       if (e.elevated || k.sidewalk === 0) continue;
@@ -116,11 +158,19 @@ export class Props {
           for (const sd of [-1, 1]) {
             if (e.kind === 'oceandrive' && sd * rx < 0) continue; // only on the promenade side handled below
             const off = e.halfW + k.sidewalk - 1.2;
-            const x = p.x + rx * off * sd, z = p.z + rz * off * sd;
-            if (landSD(x, z) < 2) continue;
-            palmsStreet.push({ x, z, s: r.range(0.95, 1.3) });
+            const sc = r.range(0.95, 1.3);
+            // slide along the sidewalk out of a doorway or driveway
+            for (const d of SLIDE) {
+              const t = s + d;
+              if (t <= tA || t >= e.length - tB) continue;
+              const q = d ? net.pointAt(e, t) : p;
+              const x = q.x - q.tz * off * sd, z = q.z + q.tx * off * sd;
+              if (landSD(x, z) < 2 || this.blocked(x, z, 0.8)) continue;
+              palmsStreet.push({ x, z, s: sc });
+              break;
+            }
           }
-          if (k.medianPalms) palmsStreet.push({ x: p.x, z: p.z, s: r.range(1.0, 1.35) });
+          if (k.medianPalms && !this.blocked(p.x, p.z, 0.8, true)) palmsStreet.push({ x: p.x, z: p.z, s: r.range(1.0, 1.35) });
         }
       }
       // furniture
@@ -133,7 +183,9 @@ export class Props {
         const ang = Math.atan2(-rx * sd, -rz * sd);
         const t = r.next();
         const it = { x, y: p.h + 0.16, z, ang };
-        if (t < 0.3) benches.push({ ...it, x: p.x + rx * (off + 1.2) * sd, z: p.z + rz * (off + 1.2) * sd, ang: ang + Math.PI });
+        const bx = p.x + rx * (off + 1.2) * sd, bz = p.z + rz * (off + 1.2) * sd;
+        if (t < 0.3 ? this.blocked(bx, bz, 1.1) : this.blocked(x, z, 0.5)) continue;
+        if (t < 0.3) benches.push({ ...it, x: bx, z: bz, ang: ang + Math.PI });
         else if (t < 0.55) bins.push(it);
         else if (t < 0.75) hydrants.push(it);
         else if (e.kind === 'oceandrive' || e.kind === 'avenue') meters.push(it);
@@ -142,7 +194,8 @@ export class Props {
     for (const p of palmsStreet) this.col.addCircle(p.x, p.z, 0.35, -1, 8, 'palm');
     this.spots.palms.push(...palmsStreet);
 
-    this.group.add(chunked(this.lampGeo(), vc(), lamps));
+    const lampGeo = this.lampGeo(), lampMat = vc();
+    this.group.add(chunked(lampGeo, lampMat, lamps));
     this.group.add(chunked(this.highwayLampGeo(), vc(), hwLamps));
     // lamp heads (emissive) & night light pools
     const heads: Inst[] = [];
@@ -185,11 +238,15 @@ export class Props {
     this.lightPools = instanced(poolGeo, poolMat, pools, false);
     this.lightPools.renderOrder = 3;
     this.group.add(this.lightPools);
+    // a street lamp's head and pool go down with it (heads and pools start with the street lamps, in order)
+    lamps.forEach((l, i) => (l.extra = [{ mesh: this.lampHeads, index: i }, { mesh: this.lightPools, index: i }]));
+    this.breakables.add('lamp', lampGeo, lampMat, lamps);
 
-    this.group.add(chunked(this.benchGeo(), vc(), benches));
-    this.group.add(chunked(this.binGeo(), vc(), bins));
-    this.group.add(chunked(this.hydrantGeo(), vc(), hydrants));
-    this.group.add(chunked(this.meterGeo(), vc(), meters));
+    const br = this.breakables;
+    this.group.add(breakable(br, 'bench', this.benchGeo(), vc(), benches));
+    this.group.add(breakable(br, 'bin', this.binGeo(), vc(), bins));
+    this.group.add(breakable(br, 'hydrant', this.hydrantGeo(), vc(), hydrants));
+    this.group.add(breakable(br, 'meter', this.meterGeo(), vc(), meters));
 
     this.buildSignals();
     this.buildBeach();
