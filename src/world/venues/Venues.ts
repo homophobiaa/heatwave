@@ -512,6 +512,24 @@ export class Venues {
     return tex;
   }
 
+  /** the people behind the counter, hidden until the room is shown */
+  private buildStaff(v: Venue) {
+    v.staff = v.staffSpots.map((s) => {
+      const c = new CharacterVisual(LOOKS[s.role] ?? LOOKS.clerk);
+      const w = plotToWorld(v, s.x, s.z);
+      c.root.position.set(w.x, v.y, w.z);
+      c.root.rotation.y = v.ang + s.a;
+      c.root.visible = false;
+      this.group.add(c.root);
+      return c;
+    });
+  }
+
+  /** build every venue's staff while loading, so walking up to a door doesn't stall a frame */
+  prebuildStaff() {
+    for (const v of this.list) if (!v.staff) this.buildStaff(v);
+  }
+
   /**
    * Show the furniture and staff near the camera, open doors for the player and light the room
    * the player is in (or next to). Returns the venue the player is inside.
@@ -539,17 +557,8 @@ export class Venues {
         else if (l.type === 'swing') l.obj.rotation.y = e * 1.45;
         else l.obj.rotation.y = -l.side * e * 1.45;
       }
-      // staff: built the first time the camera comes near, animated only close up
-      if (v.inside.visible && !v.staff && v.staffSpots.length) {
-        v.staff = v.staffSpots.map((s) => {
-          const c = new CharacterVisual(LOOKS[s.role] ?? LOOKS.clerk);
-          const w = plotToWorld(v, s.x, s.z);
-          c.root.position.set(w.x, v.y, w.z);
-          c.root.rotation.y = v.ang + s.a;
-          this.group.add(c.root);
-          return c;
-        });
-      }
+      // staff are animated only close up
+      if (v.inside.visible && !v.staff) this.buildStaff(v);
       if (v.staff) for (const c of v.staff) { c.root.visible = v.inside.visible; if (dc < 40) c.animate(dt, 0, false); }
     }
     if (lit) {

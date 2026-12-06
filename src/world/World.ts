@@ -131,6 +131,7 @@ export class World {
     progress(0.85, 'Parking supercars');
     await tick();
     this.group.add(this.createParkedCars(spots.parked));
+    this.venues.prebuildStaff();
     progress(0.95, 'Polishing chrome');
     await tick();
     // authored car bodies take a moment to build: do it now rather than when one first drives by

@@ -190,8 +190,36 @@ export class Game {
     this.setupMenu();
     this.applySettings();
     this.setupPerfOverlay();
-    // warm up shaders
-    this.renderer.compile(this.scene, this.camera);
+    this.warmShaders();
+  }
+
+  /**
+   * During loading, compile every shader and upload every mesh and texture, including things
+   * hidden right now (room interiors, distant chunks, detailed car models). three.js otherwise does
+   * both lazily the first time something appears, which stalled that frame: walking up to the club
+   * took 4.9 to 6.5 s to compile its dance floor (in Chrome on Direct3D) and over 100 ms to upload
+   * the new area. One offscreen render of the whole scene without culling does it all up front.
+   */
+  private warmShaders() {
+    // settings applied at load may have queued a quality change, which would rebuild every program
+    if (this.qualityDirty) { this.qualityDirty = false; this.applyQuality(true); }
+    const hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) { hidden.push(o); o.visible = true; }
+      if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+    });
+    // render into the buffer the scene really uses (post-processing, linear colour): programs
+    // built for the canvas would be sRGB variants that are never used
+    const prev = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.env.composer.renderTarget1);
+    try {
+      this.renderer.compile(this.scene, this.camera);
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      this.renderer.setRenderTarget(prev);
+      for (const o of hidden) o.visible = false;
+      for (const o of culled) o.frustumCulled = true;
+    }
   }
 
   spawn() {
