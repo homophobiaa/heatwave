@@ -5,7 +5,7 @@
  */
 
 export type PoiCategory = 'garage' | 'dealer' | 'landmark';
-export type PoiIcon = 'spray' | 'car' | 'anchor' | 'sun';
+export type PoiIcon = 'spray' | 'car' | 'anchor' | 'sun' | 'star';
 
 export interface Poi {
   id: string;
@@ -83,6 +83,14 @@ export function drawPoiIcon(c: CanvasRenderingContext2D, x: number, y: number, p
       c.beginPath(); c.arc(0, -4 * u, 1.4 * u, 0, Math.PI * 2); c.stroke();
       c.beginPath(); c.moveTo(0, -2.6 * u); c.lineTo(0, 5 * u); c.moveTo(-2.8 * u, -1 * u); c.lineTo(2.8 * u, -1 * u); c.stroke();
       c.beginPath(); c.arc(0, 1 * u, 4.4 * u, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+      break;
+    case 'star':
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = (i % 2 ? 2.4 : 5.6) * u;
+        if (i) c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr + 0.3 * u); else c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr + 0.3 * u);
+      }
+      c.closePath(); c.fill();
       break;
     case 'sun':
       c.beginPath(); c.arc(0, -0.5 * u, 2.6 * u, 0, Math.PI * 2); c.fill();

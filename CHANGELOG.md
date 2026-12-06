@@ -5,10 +5,15 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 ## Unreleased
 
 ### Map: interactive places
+- A GTA-style Map Index down the left: icon tabs for each kind of place, then its places nearest first with district and distance. The selected place is a white row and is centred on the map; hovering a row lights its icon, hovering an icon lights its row. Press L (or d-pad right) to drive it with the arrows or d-pad. The selected place's card shows distance and road distance as figures, a description, what it offers and the waypoint action; prompts along the bottom right show only what applies, with pad glyphs when a gamepad is in use.
 - Garages, dealerships and landmarks on the map are now places you can hover and click: a panel shows the name, district, distance (straight and by road), a description, and the services or vehicle types on offer. Set or remove a GPS waypoint that leads to the entrance.
 - The legend lists each kind of place and cycles through them nearest first (click, or 1-3 and Z/X on the keyboard). The map is fully usable with a gamepad (stick, triggers, A/B/X/Y, bumpers, d-pad).
 - The radar uses the same icons and keeps the place you are heading to on its edge; arriving names it.
 - Fixed: the map opened where you last closed it instead of on you.
+
+### Garage camera
+- Drag to orbit and tilt, scroll to zoom (or Q/E, Z/X, +/-); double-click resets. The camera stays inside the workshop.
+- Views 1-6: Overview, Engine (opens the hood, or the rear cover on a mid-engined car), Interior (opens the doors onto a modelled cabin), Wheels, Rear, Stance.
 
 ### Opening panels
 - On the four hero cars the hood, doors and trunk open on their hinges (forward-and-up doors on the Jarl), revealing a modelled engine bay: inline six, V8 or electric drive unit, or a luggage tub.
