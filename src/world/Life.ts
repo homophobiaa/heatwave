@@ -17,9 +17,14 @@ interface Ped {
   down: number; fall: number; kx: number; kz: number; ky: number; kvx: number; kvz: number;
   /** running away from a threat */
   panic: number;
+  /** walking back to the path after a dive: seconds left and where the dive ended */
+  ret: number; rx: number; rz: number;
   /** appearance, held pose, gait phase (rad) and smoothed gait speed (0 stand, 1 walk, 2 run) */
   look: CrowdLook; pose: Pose; anim: number; gait: number;
 }
+
+/** the player's car as pedestrians see it: pose, half extents, velocity */
+export interface CarBox { x: number; y: number; z: number; h: number; hx: number; hz: number; vx: number; vz: number; speed: number }
 
 interface BeachGoer { x: number; y: number; z: number; ang: number; lying: boolean; look: CrowdLook; pose: Pose }
 
@@ -56,7 +61,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
     }
     // beach-goers (static, standing or lying)
     const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];
@@ -206,7 +211,41 @@ export class Life {
   nearCount = 0;
   get total() { return this.peds.length; }
 
-  update(dt: number, px: number, pz: number, speed: number, t: number) {
+  /**
+   * The player's car against pedestrian i: knocked down if the car's body (plus a margin) is on
+   * them and it is moving; otherwise a dive sideways out of its path if it is coming at them.
+   */
+  private carCheck(i: number, c: CarBox) {
+    const p = this.peds[i];
+    if (c.speed < 2.5 || Math.abs(p.y - c.y) > 1.6) return;
+    const dx = p.x - c.x, dz = p.z - c.z;
+    const sh = Math.sin(c.h), ch = Math.cos(c.h);
+    const lx = dx * ch - dz * sh, lz = dx * sh + dz * ch;
+    // moving forwards or backwards: the end of the car that leads
+    const dir = c.vx * sh + c.vz * ch >= 0 ? 1 : -1;
+    const m = 0.35;
+    if (Math.abs(lx) < c.hx + m && Math.abs(lz) < c.hz + m) {
+      if (c.speed < 4) return;
+      // thrown along the car's travel, and off to the side they were on
+      const side = lx >= 0 ? 1 : -1, v = c.speed;
+      const ux = c.vx / v + ch * side * 0.35, uz = c.vz / v - sh * side * 0.35, ul = Math.hypot(ux, uz) || 1;
+      const f = Math.min(8, v * 0.45);
+      // already down and sliding: the car shoves them along, it does not keep adding speed
+      if (p.down > 0 && Math.hypot(p.kvx, p.kvz) > f * 0.7) return;
+      if (p.down > 0) { p.kvx = 0; p.kvz = 0; }
+      this.knock(i, ux / ul, uz / ul, f, 3.5);
+      return;
+    }
+    // in the path ahead (or behind when reversing) and close: dive out of the way
+    // only the alert ones react, late (about half a second out), and not always fast enough
+    const ahead = lz * dir - c.hz, alert = (p.phase * 7.31) % 1;
+    if (alert > 0.45 && p.down <= 0 && p.fall <= 0 && p.flee <= 0 && ahead > 0 && ahead < c.speed * 0.5 && Math.abs(lx) < c.hx + 0.6) {
+      const side = lx >= 0 ? 1 : -1, sp = 2.5 + 3.5 * alert;
+      p.flee = 0.8; p.fvx = ch * side * sp; p.fvz = -sh * side * sp;
+    }
+  }
+
+  update(dt: number, px: number, pz: number, car: CarBox | null, t: number) {
     this.nearCount = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     const pos = new THREE.Vector3();
@@ -230,6 +269,7 @@ export class Life {
       let tilt = 0, v = 0;
       if (p.down > 0 || p.fall > 0) {
         // knocked down: topple backwards, slide, lie still, then get up and run
+        if (car && p.down > 0 && d2 < 196) this.carCheck(i, car);
         if (p.down > 0) {
           p.down -= dt;
           p.fall = Math.min(1, p.fall + dt * 4.5);
@@ -257,10 +297,8 @@ export class Life {
         p.fvx *= 1 - dt * 2; p.fvz *= 1 - dt * 2;
         p.ang = Math.atan2(p.fvx, p.fvz);
         v = Math.max(4.5, Math.hypot(p.fvx, p.fvz));
-        if (p.flee <= 0) { // return to path
-          const pt = this.net.pointAt(p.e, p.s);
-          p.x = pt.x - pt.tz * p.off; p.z = pt.z + pt.tx * p.off;
-        }
+        if (p.flee <= 0) { p.ret = 0.8; p.rx = p.x; p.rz = p.z; } // walk back to the path
+        if (car) this.carCheck(i, car);
       } else {
         const running = p.panic > 0;
         if (running) p.panic -= dt;
@@ -273,12 +311,16 @@ export class Life {
         p.y = pt.h + SIDEWALK_Y;
         p.ang = Math.atan2(pt.tx * p.dir, pt.tz * p.dir) + (p.standing && !running ? 1.2 : 0);
         v = running ? 5.2 : p.standing ? 0 : p.speed;
-        // react to the player car
-        if (d2 < 49 && speed > 2.5) {
-          const d = Math.sqrt(d2) || 1;
-          if (d2 < 3.2 && speed > 7) this.knock(i, dxp / d, dzp / d, Math.min(6, speed * 0.4), 3.5);
-          else { p.flee = 1.1; p.fvx = (dxp / d) * 5.5; p.fvz = (dzp / d) * 5.5; }
+        if (p.ret > 0) {
+          // after a dive: ease back onto the path instead of snapping to it
+          const w = p.ret / 0.8, e = w * w * (3 - 2 * w);
+          const bx = p.rx - p.x, bz = p.rz - p.z;
+          p.x += bx * e; p.z += bz * e;
+          if (Math.hypot(bx, bz) > 0.05) { p.ang = Math.atan2(-bx, -bz); v = Math.max(v, 2.2); }
+          p.ret -= dt;
         }
+        // react to the player car
+        if (car && d2 < 196) this.carCheck(i, car);
       }
       // gait: phase advances with the distance covered; speed eases between stand, walk and run
       p.anim = (p.anim + strideRate(v) * dt) % (TAU * 64);

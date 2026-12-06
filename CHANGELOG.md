@@ -9,6 +9,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Traffic no longer flies 50 m when touched: it skids to a stop on its tyres and stays there.
 - Hard crashes damage both cars (the lighter one more); crashes between other cars are heard nearby.
 - Fixed: hitting a parked car could leave a second copy of it behind (a car was woken more than once in one frame's physics steps).
+- Fixed: pedestrians could pass through the car and jump back onto the pavement, falling only on a second hit. Hits now test the car's whole body in every state (walking, diving, lying), dives go sideways out of the car's path late and not always in time, and a pedestrian who dived walks back instead of snapping.
 
 ### Garage: aero and widebody
 - Body parts now fit every car, the detailed hero cars included, replacing their own parts: race splitters, dive planes, bolt-on arch flares or a full widebody, side skirts, diffusers, a swan-neck wing, side-exit exhausts and tip finishes, in carbon, gloss black or body colour.
