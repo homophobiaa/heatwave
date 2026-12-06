@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Crouching
+- Press C on foot (left stick click on a gamepad) to crouch: you sneak at walking-pace-and-a-half, the camera drops with you, and you fit under lower things. Sprinting or jumping stands you back up; you stay down where there is no room to stand. C still changes the camera in a car.
+
 ### Climbing onto cars
 - On foot you can now get onto and over cars, like in GTA: jump in front of a car and you climb up onto its hood or roof; jump at a car and you catch the edge and pull yourself up. Walk across and drop off the other side. Works on parked cars, traffic, your own car and cars you left behind. Before, the jump (about 0.9 m) could never reach the top of a car, and parked cars were 1.6 m walls.
 

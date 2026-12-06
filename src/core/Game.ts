@@ -825,7 +825,7 @@ export class Game {
     SKY_UNIFORMS.uTime.value = GLOBAL_UNIFORMS.uTime.value;
 
     if (this.started && !inGarage) {
-      if (inp.actHit('camera')) { this.chase.cycle(); this.toast(['STANDARD', 'FAR', 'CLOSE', 'BUMPER'][this.chase.mode] + ' CAMERA'); }
+      if (!this.onFoot && inp.actHit('camera')) { this.chase.cycle(); this.toast(['STANDARD', 'FAR', 'CLOSE', 'BUMPER'][this.chase.mode] + ' CAMERA'); }
       if (inp.actHit('lights')) { this.headlights = !this.headlights; this.toast(this.headlights ? 'HEADLIGHTS ON' : 'HEADLIGHTS OFF'); }
       if (this.onFoot && this.weapons.current && inp.actHit('reload')) this.weapons.reload();
       else if (inp.actHit('reset')) this.resetToRoad();
@@ -880,9 +880,10 @@ export class Game {
       for (const t of this.traffic.cars) if (t.active && near(t.x, t.z)) obstacles.push(carObb(this.traffic.shapes[t.variant], t.x, t.z, t.heading, t.y, t));
       const sprint = inp.act('sprint') || !!gp?.buttons[0]?.pressed;
       const jump = inp.actHit('jump') || !!gp?.buttons[2]?.pressed;
+      const crouch = inp.act('crouch') || !!gp?.buttons[10]?.pressed;
       this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);
       const aiming = this.weapons.aiming;
-      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming, jump, aim: aiming }, this.chase.footYaw, obstacles);
+      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming, jump, aim: aiming, crouch }, this.chase.footYaw, obstacles);
     }
 
     perf.mark('player');
@@ -920,7 +921,7 @@ export class Game {
     this.syncVisual(dt);
     this.effects(dt);
     perf.mark('effects');
-    if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
+    if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y - 0.38 * this.foot.crouchW, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
     else if (this.started) this.chase.update(dt, this.car);
     if (this.garageAt) this.garageMenu.camera(dt, this.camera, { x: this.car.ix, y: this.car.iy, z: this.car.iz, heading: this.car.ih, track: this.visual.shape.track, length: this.visual.shape.length }, this.visual);
     else if (this.dealerAt) {
@@ -1102,7 +1103,7 @@ export class Game {
     const k = (...ids: string[]) => ids.map((id) => keyLabel(keysOf(id).find(Boolean) ?? '').toUpperCase()).join('/');
     const h = (keys: string, what: string) => `<b>${keys}</b> ${what}`;
     $('hint').innerHTML = (foot
-      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump'), h(`${k('unarmed')}–${k('weapon3')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim'), h(k('shoot'), 'shoot'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
+      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump/climb'), h(k('crouch'), 'crouch'), h(`${k('unarmed')}–${k('weapon3')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim'), h(k('shoot'), 'shoot'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
       : [h(k('accelerate', 'brake'), 'drive'), h(k('steerLeft', 'steerRight'), 'steer'), h(k('handbrake'), 'handbrake'), h(k('camera'), 'camera'), h(k('lookBack'), 'look back'), h(k('enterExit'), 'exit car'), h(k('map'), 'map'), h(k('horn'), 'horn'), h(k('lights'), 'lights'), h(k('timeOfDay'), 'time of day'), h(k('reset'), 'reset'), h('ESC', 'menu')]
     ).join(' &nbsp; ');
     $('hint').classList.remove('gone');

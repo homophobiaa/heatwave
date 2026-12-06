@@ -33,6 +33,8 @@ export class CharacterVisual {
   private weapon: WeaponId | null = null;
   /** 0 = relaxed, 1 = arms up aiming */
   aim = 0;
+  /** 0..1 how far crouched (eased by the controller) */
+  crouch = 0;
   /** aim pitch in radians (+ = up) */
   aimPitch = 0;
   private kick = 0;
@@ -137,6 +139,18 @@ export class CharacterVisual {
       E[Bone.RShin].set(0.4 + 0.5 * knee, 0, 0);
       for (const [th, kn, ft] of [[Bone.LThigh, Bone.LShin, Bone.LFoot], [Bone.RThigh, Bone.RShin, Bone.RFoot]]) E[ft].set(-(E[th].x + E[kn].x) * 0.6, 0, 0);
       E[Bone.Chest].x = 0.45 * (1 - 0.5 * climb);
+    } else if (this.crouch > 0.001 && land <= 0) {
+      // crouched: knees bent and hips low (feet stay flat), the stride kept short; chest and arms forward
+      const cw = this.crouch;
+      for (const [th, kn, ft] of [[Bone.LThigh, Bone.LShin, Bone.LFoot], [Bone.RThigh, Bone.RShin, Bone.RFoot]]) {
+        E[th].x = E[th].x * (1 - 0.45 * cw) - 1.0 * cw;
+        E[kn].x = E[kn].x * (1 - 0.45 * cw) + 1.75 * cw;
+        E[ft].x = E[ft].x * (1 - cw) - (E[th].x + E[kn].x) * cw;
+      }
+      E[Bone.Chest].x += 0.32 * cw;
+      E[Bone.LUpper].x = E[Bone.LUpper].x * (1 - 0.5 * cw) - 0.35 * cw;
+      E[Bone.RUpper].x = E[Bone.RUpper].x * (1 - 0.5 * cw) - 0.35 * cw;
+      E[Bone.LFore].x -= 0.5 * cw; E[Bone.RFore].x -= 0.5 * cw;
     } else if (land > 0) {
       // landing: knees absorb the impact, hips drop, chest leans forward
       for (const [th, kn, ft] of [[Bone.LThigh, Bone.LShin, Bone.LFoot], [Bone.RThigh, Bone.RShin, Bone.RFoot]]) {
@@ -175,6 +189,6 @@ export class CharacterVisual {
     // pelvis height: stride bob and the landing dip
     const pel = this.bones[Bone.Pelvis];
     const bob = airborne ? 0 : (Math.abs(Math.sin(this.cycle)) - 0.6) * (0.035 * this.walkW + 0.05 * this.runW);
-    pel.position.y = PIVOTS[Bone.Pelvis][1] + bob - land * 0.16;
+    pel.position.y = PIVOTS[Bone.Pelvis][1] + bob * (1 - 0.6 * this.crouch) - land * 0.16 - (airborne || climb >= 0 ? 0 : 0.31 * this.crouch);
   }
 }

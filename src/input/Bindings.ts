@@ -27,7 +27,9 @@ export const ACTIONS: ActionDef[] = [
   { id: 'left', label: 'Walk left', group: 'On foot', keys: ['KeyA', 'ArrowLeft'] },
   { id: 'right', label: 'Walk right', group: 'On foot', keys: ['KeyD', 'ArrowRight'] },
   { id: 'sprint', label: 'Sprint', group: 'On foot', keys: ['ShiftLeft', 'ShiftRight'] },
-  { id: 'jump', label: 'Jump', group: 'On foot', keys: ['Space'] },
+  { id: 'jump', label: 'Jump / climb', group: 'On foot', keys: ['Space'] },
+  // C, not Ctrl: Ctrl+W would close the browser tab while walking
+  { id: 'crouch', label: 'Crouch', group: 'On foot', keys: ['KeyC'] },
   { id: 'shoot', label: 'Shoot', group: 'Weapons', keys: ['Mouse0'] },
   { id: 'aim', label: 'Aim', group: 'Weapons', keys: ['Mouse2'] },
   { id: 'reload', label: 'Reload', group: 'Weapons', keys: ['KeyR'] },
@@ -65,7 +67,8 @@ export function bind(id: string, slot: number, code: string) {
 export function conflicts(id: string, code: string): ActionDef[] {
   const a = BY_ID.get(id);
   if (!a || !code) return [];
-  const ctx = (g: string) => (g === 'On foot' || g === 'Weapons' ? 'foot' : g === 'Driving' ? 'car' : 'any');
+  // the camera keys only act in a car, so on-foot actions may share them
+  const ctx = (g: string) => (g === 'On foot' || g === 'Weapons' ? 'foot' : g === 'Driving' || g === 'Camera' ? 'car' : 'any');
   const mine = ctx(a.group);
   return ACTIONS.filter((b) => b.id !== id && keysOf(b.id).includes(code) && (mine === 'any' || ctx(b.group) === 'any' || ctx(b.group) === mine));
 }

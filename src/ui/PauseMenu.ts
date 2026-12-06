@@ -34,7 +34,7 @@ const padGlyph = (b: string) => `<span class="pm-pad pm-pad-${b.toLowerCase()}">
 const PAD_REF: [string, string][] = [
   ['Right trigger', 'Accelerate · shoot on foot'], ['Left trigger', 'Brake and reverse · aim on foot'], ['Left stick', 'Steer · walk'],
   ['Right stick', 'Camera'], ['A', 'Handbrake · sprint'], ['RB', 'Handbrake · next weapon'], ['LB', 'Previous weapon'],
-  ['X', 'Jump'], ['Y', 'Enter / exit vehicle'], ['View / Back', 'Map'], ['Start / Menu', 'Pause menu'],
+  ['X', 'Jump / climb'], ['Left stick press', 'Crouch'], ['Y', 'Enter / exit vehicle'], ['View / Back', 'Map'], ['Start / Menu', 'Pause menu'],
 ];
 const MOUSE_REF: [string, string][] = [
   ['Mouse', 'Free-look (click the game to lock the pointer; right-drag works too)'], ['Mouse wheel', 'Change weapon'],

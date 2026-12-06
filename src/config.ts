@@ -147,6 +147,8 @@ export const FOOT_CONFIG = {
   jumpBuffer: 0.15, // s a jump press is remembered before landing
   stepDown: 0.4, // m drop the walker sticks to without going airborne (kerbs, slopes)
   hardLanding: 9, // m/s impact above which landing costs a moment of control
+  crouchSpeed: 1.5, // m/s sneaking
+  crouchHeight: 1.15, // m: collision height while crouched (standing is 1.7)
   hopHeight: 0.75, // m: anything lower is jumped onto; higher (up to climbReach) is climbed
   climbReach: 1.7, // m above the feet a standing jump can climb onto (a car roof)
   grabReach: 1.25, // m above the feet a hand can catch an edge in mid-air

@@ -41,6 +41,10 @@ export class OnFoot {
   /** vertical speed at the last touchdown (for effects/camera) */
   landedSpeed = 0;
   private contacts: Contact[] = [];
+  /** crouched (toggled), and how far into the crouch the body is (eased, 0..1) */
+  crouched = false;
+  crouchW = 0;
+  private prevCrouch = false;
   /** climbing onto a car: progress, duration and the path from the start to the spot on top */
   climb: { t: number; dur: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number } | null = null;
   /** 0..1 progress of the current climb, or -1 (for the animation) */
@@ -57,7 +61,7 @@ export class OnFoot {
     this.vx = this.vz = this.vy = 0;
     this.airborne = false;
     this.jumping = false; this.jumpQueued = 0; this.land = 0; this.recover = 0; this.sinceGround = 0;
-    this.climb = null;
+    this.climb = null; this.crouched = false;
   }
 
   /**
@@ -87,6 +91,11 @@ export class OnFoot {
     return best;
   }
 
+  /** room to stand up here (nothing static overhead within standing height) */
+  private canStand() {
+    return !this.col.collideBox(this.x, this.z, 0.25, 0.25, 0, this.y + FOOT_CONFIG.crouchHeight, this.y + 1.7, this.contacts).some((c) => c.tag !== 'car');
+  }
+
   private startClimb(to: { x: number; y: number; z: number }) {
     const h = to.y - this.y;
     this.climb = { t: 0, dur: 0.3 + 0.5 * clamp(h / 1.4, 0, 1), x0: this.x, y0: this.y, z0: this.z, x1: to.x, y1: to.y, z1: to.z };
@@ -97,7 +106,7 @@ export class OnFoot {
 
   /** move: input relative to camera yaw */
   /** while aiming the character faces the camera and strafes at walking pace */
-  update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean }, camYaw: number, obstacles: Obb[]): void {
+  update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean; crouch?: boolean }, camYaw: number, obstacles: Obb[]): void {
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     // camera right = (-cos, sin) in our convention (local -x)
     const rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
@@ -124,7 +133,17 @@ export class OnFoot {
       return;
     }
     this.recover = Math.max(0, this.recover - dt);
-    const maxSpeed = (inp.aim ? F.aimSpeed : inp.sprint ? F.runSpeed : F.walkSpeed) * (this.recover > 0 ? 0.45 : 1);
+    // crouch: toggled; sprinting off or jumping stands back up (a jump from a crouch only stands)
+    let want = this.crouched;
+    if (inp.crouch && !this.prevCrouch && !this.airborne) want = !want;
+    this.prevCrouch = !!inp.crouch;
+    if (want && inp.sprint && Math.hypot(inp.fwd, inp.right) > 0.3) want = false;
+    if (want && inp.jump && !this.prevJump) { want = false; this.prevJump = true; }
+    // no headroom (under something low): stay down
+    this.crouched = want || (this.crouched && !this.canStand());
+    this.crouchW += ((this.crouched ? 1 : 0) - this.crouchW) * Math.min(1, dt * 9);
+    this.visual.crouch = this.crouchW;
+    const maxSpeed = (this.crouched ? F.crouchSpeed : inp.aim ? F.aimSpeed : inp.sprint ? F.runSpeed : F.walkSpeed) * (this.recover > 0 ? 0.45 : 1);
     const tvx = mx * maxSpeed, tvz = mz * maxSpeed;
     // in the air the jump can be steered a little but keeps its take-off momentum
     const accel = this.airborne ? F.airControl : 12;
@@ -160,7 +179,7 @@ export class OnFoot {
     else { this.vx = 0; this.vz = 0; }
 
     // static collisions
-    const cs = this.col.collideBox(this.x, this.z, 0.28, 0.28, 0, this.y + 0.35, this.y + 1.7, this.contacts);
+    const cs = this.col.collideBox(this.x, this.z, 0.28, 0.28, 0, this.y + 0.35, this.y + (this.crouched ? F.crouchHeight : 1.7), this.contacts);
     for (const c of cs) {
       if (c.tag === 'car') continue; // parked cars come in as obstacles (with a top to climb onto)
       this.x += c.nx * c.depth; this.z += c.nz * c.depth;
