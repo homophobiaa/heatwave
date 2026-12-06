@@ -48,6 +48,13 @@ export class VehiclePhysics {
   steerVisual = 0; // front wheel angle shown on the model (steer plus a driver's corrections in a donut)
   private steerWobble = 0;
   landed = 0;
+  /**
+   * Parked and immobilised (tuning bay, showroom): no tyre, drive, brake or slope forces act,
+   * the car keeps its pose exactly and the engine idles. rev (0..1) blips the throttle for a
+   * rev preview without driving the wheels.
+   */
+  held = false;
+  rev = 0;
   private contacts: Contact[] = [];
   private prevGround = 0;
   private driftTimer = 0;
@@ -93,6 +100,35 @@ export class VehiclePhysics {
     return this.net.surfaceAt(wx, wz, this.y + 0.3, out).h;
   }
 
+  /** immobilised: settle the suspension, zero every motion, free-rev the engine */
+  private holdStep(dt: number) {
+    const C = this.C;
+    this.vx = this.vz = this.vy = 0;
+    this.yawRate = 0;
+    this.vLong = this.vLat = 0;
+    this.accelLong = this.accelLat = 0;
+    this.steer = moveTowards(this.steer, 0, dt * 2);
+    this.steerVisual = this.steer;
+    this.steerInput = 0;
+    this.brake = 0;
+    this.throttle = moveTowards(this.throttle, this.rev, dt * (this.rev > this.throttle ? 6 : 4));
+    this.gear = 1;
+    // free revving: no load, so the needle climbs fast and falls back slower
+    const target = C.idleRpm + this.throttle * (C.redline * 0.88 - C.idleRpm);
+    this.rpm += (target - this.rpm) * Math.min(1, dt * (target > this.rpm ? 9 : 3.5));
+    this.wheelSpin = this.frontSpin = 0;
+    this.rearSlip = this.frontSlip = this.wheelspinAmt = 0;
+    this.rearSlipSpeed = this.frontSlipSpeed = 0;
+    this.reversing = this.braking = this.powerBrake = false;
+    this.pbTime = 0; this.driftTimer = 0; this.driftAmt = 0;
+    this.airborne = false; this.airTime = 0;
+    // let any pitch and roll die away (springs settle on a level floor)
+    const k = Math.min(1, dt * 6);
+    this.pitch -= this.pitch * k; this.roll -= this.roll * k;
+    this.pitchVel = this.rollVel = 0;
+    this.impact = 0;
+  }
+
   /** engine torque: rises from idle to the torque peak, then held to the power limit */
   torqueAt(rpm: number) {
     const C = this.C;
@@ -102,6 +138,7 @@ export class VehiclePhysics {
   }
 
   step(dt: number, inp: DriveInput) {
+    if (this.held) { this.holdStep(dt); return; }
     const C = this.C;
     const fx = this.fwdX, fz = this.fwdZ;
     const rx = Math.cos(this.heading), rz = -Math.sin(this.heading); // local +x (left)

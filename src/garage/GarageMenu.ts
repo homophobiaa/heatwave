@@ -223,7 +223,7 @@ export class GarageMenu {
       const bar = (n: string, a: number, b: number) => `<div class="g-stat"><span>${n}</span><div class="g-bar"><i style="width:${Math.round(b * 100)}%"></i><em style="width:${Math.round(Math.max(0, a - b) * 100)}%;left:${Math.round(b * 100)}%"></em></div></div>`;
       html += `<div class="g-stats">${bar('Acceleration', now.acceleration, stock.acceleration)}${bar('Top speed', now.topSpeed, stock.topSpeed)}${bar('Braking', now.braking, stock.braking)}${bar('Grip', now.grip, stock.grip)}</div>`;
     }
-    html += `<div class="g-help">↑↓ select · ${m ? '←→ change · Esc back' : 'Enter open · Esc leave'} · drag or Q/E to turn the camera</div>`;
+    html += `<div class="g-help">↑↓ select · ${m ? '←→ change · Esc back' : 'Enter open · Esc leave'} · drag or Q/E to turn the camera · hold R to rev</div>`;
     this.el.innerHTML = html;
   }
 }

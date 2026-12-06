@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wrapAngle } from '../utils/math';
 import { World } from '../world/World';
 import { Environment, TIMES, type TimeOfDay } from '../rendering/Environment';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
@@ -409,6 +410,8 @@ export class Game {
     host.color = v.color; host.mods = { ...v.mods }; host.perf = { ...v.perf };
     host.base = baseConfig(v.shapeName);
     this.garageAt = g;
+    // immobilise the car and glide it onto the lift: no drive, brake or slope forces while tuning
+    this.holdCar(this.world.garages.servicePose(g), g.y);
     this.world.garages.serve(g, this.car.x, this.car.z, true);
     this.garageMenu.open(g);
     document.body.classList.add('in-garage');
@@ -421,6 +424,7 @@ export class Game {
     document.body.classList.remove('in-garage');
     // the mechanic turns the car round while the door is down; drive out forwards
     const p = this.world.garages.exitPose(g);
+    this.releaseCar();
     this.car.place(p.x, p.z, p.heading);
     this.car.y = g.y;
     this.car.savePrev(); this.car.interp(1);
@@ -430,6 +434,36 @@ export class Game {
     this.world.garages.serve(g, 0, 0, false);
     this.garageAt = null;
     this.toast(this.visual.custom ? 'CAR SAVED' : 'SEE YOU AGAIN');
+  }
+
+  // ---------- holding the car still (tuning bay, showroom) ----------
+  private hold: { fx: number; fz: number; fh: number; tx: number; tz: number; th: number; y: number; t: number } | null = null;
+  /** seconds since the last rev preview; the engine is off while held otherwise */
+  private revIdle = 99;
+
+  /** immobilise the player's car and ease it into a pose (the physics stops acting on it) */
+  private holdCar(to: { x: number; z: number; heading: number }, y: number) {
+    const c = this.car;
+    c.held = true; c.rev = 0;
+    this.hold = { fx: c.x, fz: c.z, fh: c.heading, tx: to.x, tz: to.z, th: to.heading, y, t: 0 };
+    this.revIdle = 99;
+  }
+
+  private releaseCar() {
+    this.car.held = false; this.car.rev = 0;
+    this.hold = null;
+  }
+
+  private updateHold(dt: number) {
+    const h = this.hold, c = this.car;
+    if (!h) return;
+    h.t = Math.min(1, h.t + dt / 0.9);
+    const k = h.t * h.t * (3 - 2 * h.t);
+    c.x = h.fx + (h.tx - h.fx) * k;
+    c.z = h.fz + (h.tz - h.fz) * k;
+    c.heading = h.fh + wrapAngle(h.th - h.fh) * k;
+    c.y = h.y;
+    c.savePrev(); c.interp(1);
   }
 
   // ---------- dealerships ----------
@@ -449,6 +483,8 @@ export class Game {
 
   private enterDealer(d: Dealer) {
     this.dealerAt = d;
+    // browsing from the forecourt: the car stays exactly where it stopped
+    if (!this.onFoot) this.holdCar({ x: this.car.x, z: this.car.z, heading: this.car.heading }, this.car.y);
     this.world.dealers.serve(d, true);
     if (this.onFoot) this.foot.visual.root.visible = false;
     this.dealerMenu.open(d);
@@ -463,6 +499,7 @@ export class Game {
     this.world.dealers.serve(d, false);
     if (this.onFoot) this.foot.visual.root.visible = true;
     this.dealerAt = null;
+    this.releaseCar();
     this.chase.snap(this.car);
   }
 
@@ -715,7 +752,7 @@ export class Game {
 
     perf.mark('input');
     // fixed-step physics
-    const drive = this.started && !this.onFoot && !this.ownSt.burnt && !inGarage ? inp.drive() : { throttle: 0, brake: inGarage ? 1 : 0, steer: 0, handbrake: true };
+    const drive = this.started && !this.onFoot && !this.ownSt.burnt && !inGarage ? inp.drive() : { throttle: 0, brake: 0, steer: 0, handbrake: true };
     const step = 1 / PHYSICS_HZ;
     this.acc += dt;
     let n = 0;
@@ -727,6 +764,7 @@ export class Game {
     }
     if (n >= 12) this.acc = 0;
     this.car.interp(Math.min(1, this.acc / step));
+    this.updateHold(dt);
     if (this.car.inWater > 2.2 && !this.onFoot) this.resetToRoad();
     perf.mark('physics');
     if (this.onFoot && !this.dealerAt) {
@@ -799,7 +837,13 @@ export class Game {
     perf.mark('hud');
     // audio
     const oceanD = Math.max(0, shoreEast(P.z) - P.x);
-    if (this.onFoot) this.engineOffTimer += dt; else this.engineOffTimer = 0;
+    if (this.garageAt) {
+      // engine off while tuning; R blips the throttle (and starts the engine) for a rev preview
+      const rev = inp.down('KeyR');
+      this.car.rev = rev ? 1 : 0;
+      this.revIdle = rev ? 0 : this.revIdle + dt;
+    }
+    if (this.onFoot || (this.garageAt && this.revIdle > 2.5)) this.engineOffTimer += dt; else this.engineOffTimer = 0;
     this.audio.update({
       rpm: this.car.rpm, throttle: this.car.throttle, speed: this.car.speed,
       slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),

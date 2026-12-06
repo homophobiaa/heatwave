@@ -255,6 +255,12 @@ export class Garages {
     return Math.abs(lx) < 2.2 && lz > -6 && lz < D / 2 - 3.2;
   }
 
+  /** where a car is held while it is worked on: centred on the lift, nose to the back wall */
+  servicePose(g: Garage) {
+    const p = this.L(g, 0, -0.6);
+    return { x: p.x, z: p.z, heading: g.ang + Math.PI };
+  }
+
   /** where a finished car waits, facing out of the door */
   exitPose(g: Garage) {
     const p = this.L(g, 0, -2.2);
