@@ -1,0 +1,14 @@
+import type { BodyDef } from '../Body';
+import type { Kit } from '../Kit';
+import { G80 } from './g80';
+
+/** an authored car: its body surface and the features built on it */
+export interface AuthoredModel {
+  body: BodyDef;
+  /** derived settings that need the body (window outlines from the belt and roof lines) */
+  setup?(k: Kit): void;
+  /** lights, grilles, intakes, seams, mirrors, aero; hi = near detail */
+  build(k: Kit, hi: boolean): void;
+}
+
+export const MODELS: Record<string, AuthoredModel> = { g80: G80 };

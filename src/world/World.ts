@@ -7,7 +7,7 @@ import { BuildingSystem, type Spots } from './Buildings';
 import { Props } from './Props';
 import { createPalms, createBushes } from './Vegetation';
 import { buildCarGeometry, placedWheel } from '../vehicles/CarModel';
-import { vehicle } from '../vehicles/Vehicles';
+import { vehicle, VEHICLES } from '../vehicles/Vehicles';
 import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
 import { RNG } from '../utils/math';
 import { PALETTE } from '../config';
@@ -122,6 +122,8 @@ export class World {
     this.group.add(this.createParkedCars(spots.parked));
     progress(0.95, 'Polishing chrome');
     await tick();
+    // authored car bodies take a moment to build: do it now rather than when one first drives by
+    for (const d of VEHICLES) if (d.shape.model) for (const lod of [0, 1]) buildCarGeometry(d.shape, lod ? 0.55 : 0.85, { lod });
   }
 
   private addStreetParking(spots: Spots) {

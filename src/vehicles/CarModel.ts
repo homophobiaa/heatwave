@@ -6,6 +6,8 @@ import { addExterior, buildInterior, type CarStyle } from './CarDetails';
 import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, type CarMods } from './CarMods';
 import { STOCK_PERF, type PerfMods } from './Performance';
 import { buildWheelGeometry, buildCaliperGeometry, type WheelSpec } from './Wheel';
+import { MODELS } from './body/models';
+import { Kit } from './body/Kit';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -24,6 +26,8 @@ export interface CarShape {
   panel?: number;
   /** muscle-car hood scoop */
   scoop?: boolean;
+  /** authored body (key into the authored models) instead of the template loft */
+  model?: string;
   /** the car's stock wheels: design (index into the wheel styles), rim radius and tyre width (m) */
   wheel?: { style?: number; rimR?: number; width?: number; color?: number };
   /** design choices that override the ones guessed from the proportions */
@@ -54,8 +58,32 @@ export interface CarBuildOptions {
   mods?: Partial<CarMods>;
 }
 
+/** authored bodies are expensive to build: cache their layers per model and level of detail */
+const authoredCache = new Map<string, Omit<CarGeometry, 'wheel' | 'shape'>>();
+
+function buildAuthored(S: CarShape, lod: number): Omit<CarGeometry, 'wheel' | 'shape'> {
+  const key = `${S.model}:${lod}`;
+  let g = authoredCache.get(key);
+  if (!g) {
+    const M = MODELS[S.model!];
+    const L = { body: new GeoBuilder(), glass: new GeoBuilder(), trim: new GeoBuilder(), chrome: new GeoBuilder(), lights: new GeoBuilder() };
+    const k = new Kit(M.body, L, lod === 0 ? 1 : 0.5);
+    M.setup?.(k);
+    k.shell();
+    M.build(k, lod === 0);
+    g = { body: L.body.build(), glass: L.glass.build(), trim: L.trim.build(), chrome: L.chrome.build(), lights: L.lights.build() };
+    authoredCache.set(key, g);
+  }
+  // callers own (and dispose) what they get
+  return { body: g.body.clone(), glass: g.glass.clone(), trim: g.trim.clone(), chrome: g.chrome.clone(), lights: g.lights.clone() };
+}
+
 export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
   const lod = opts.lod ?? (detail >= 0.8 ? 0 : 1);
+  if (S.model && MODELS[S.model]) {
+    const ws = wheelSpec(S, withStock(opts.mods), detail >= 1);
+    return { ...buildAuthored(S, lod), wheel: buildWheelGeometry(ws), shape: S };
+  }
   const L = S.length, hl = L / 2, hw = S.width / 2;
   const body = new GeoBuilder();
   const glass = new GeoBuilder();

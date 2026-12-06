@@ -149,7 +149,9 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'r3comp', make: 'AMW', model: 'R3 Competition', class: 'sports', price: 88000,
     blurb: 'Tall kidneys, wide arches and a twin-turbo six. Rear drive, and it does not apologise.',
-    shape: body('sedan', 4.79, 1.9, 1.43, 2.86, 0.35, { tail: 0.97, deck: 1.0, nose: 0.76, hood: 0.94, belt: 1.0, cabinFront: 0.995, cabinRear: -1.545, windshield: 0.88, fastback: 0.68, flare: 0.05, scoop: true, style: { front: 'kidney', head: 'slim', rear: 'split', brightTrim: false, exhaust: 2, kidney: 2.4, splitter: true, diffuser: true, spoiler: 2 } }),
+    shape: body('sedan', 4.794, 1.903, 1.418, 2.857, 0.34, { frontAxle: 1.537, rearAxle: -1.32, track: 1.62, tail: 0.97, deck: 1.0, nose: 0.76, hood: 0.94, belt: 1.0, cabinFront: 0.55, cabinRear: -1.84, windshield: 0.95, fastback: 0.62, flare: 0.05, scoop: true,
+      model: 'g80', wheel: { style: 9, rimR: 0.2413, width: 0.28, color: 0x45484e },
+      style: { front: 'kidney', head: 'slim', rear: 'split', brightTrim: false, exhaust: 2, kidney: 2.4, splitter: true, diffuser: true, spoiler: 2 } }),
     spec: { mass: 1730, frontWeight: 0.52, cgHeight: 0.5, powerKw: 375, torqueNm: 650, curve: 'turbo', idleRpm: 750, redline: 7200, gears: AT8, finalDrive: 3.15, shiftTime: 0.12, drive: 'RWD', topSpeed: 290, mu: 1.15, brakeG: 1.1, steer: 0.6, downforce: 0.6, roll: 0.95, drift: 0.85, tc: 0.45 },
     audio: eng(6, 'I', 'twin-turbo', 750, 7200),
     traffic: { weight: 0.8, districts: { downtown: 1.4, marina: 1.5, beach: 1.3 }, paints: [0x7fae2a, 0x1f5fbf, BLACK, WHITE, GREY, 0xd9531e, 0x2a6b5a], customChance: 0.2 },

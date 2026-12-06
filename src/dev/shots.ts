@@ -123,6 +123,8 @@ export function installShots(game: Game) {
       v.root.position.copy(own.position);
       v.root.rotation.y = hdg;
       game.scene.add(v.root);
+      // debug: hide body layers by index (0 paint, 1 glass, 2 trim, 3 chrome, 4 lights)
+      for (const i of (window as any).__hideLayers ?? []) if (v.body.children[i]) v.body.children[i].visible = false;
       const S = v.shape;
       const named: Record<string, number[]> = {
         wheel: [S.track / 2, S.wheelR, S.frontAxle, 0, 1.3, 0.05, 36],
