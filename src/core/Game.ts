@@ -9,6 +9,8 @@ import { CarVisual, configureHeadlight } from '../vehicles/CarModel';
 import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE } from '../vehicles/Vehicles';
 import { GarageMenu } from '../garage/GarageMenu';
 import type { Garage } from '../garage/Garages';
+import { DealerMenu } from '../dealer/DealerMenu';
+import type { Dealer } from '../dealer/Dealers';
 import { STOCK_PERF } from '../vehicles/Performance';
 import { withStock } from '../vehicles/CarMods';
 import { ChaseCamera } from '../camera/ChaseCamera';
@@ -124,6 +126,7 @@ export class Game {
     this.visual = this.loadSavedCar();
     this.visual.addHeadlights();
     this.setupGarage();
+    this.setupDealer();
     this.scene.add(this.visual.root);
     this.scene.add(this.smoke.mesh, this.skids.mesh);
     this.chase = new ChaseCamera(this.camera, this.world.colliders);
@@ -424,6 +427,64 @@ export class Game {
     this.toast(this.visual.custom ? 'CAR SAVED' : 'SEE YOU AGAIN');
   }
 
+  // ---------- dealerships ----------
+  dealerMenu!: DealerMenu;
+  private dealerAt: Dealer | null = null;
+  /** the dealer whose showroom or forecourt the player is in (can press E to browse) */
+  private dealerHere: Dealer | null = null;
+
+  private setupDealer() {
+    const game = this;
+    this.dealerMenu = new DealerMenu({
+      preview(d, id, color) { game.world.dealers.setHero(d, id, color); },
+      deliver(d, id, color) { game.deliver(d, id, color); },
+      exit() { game.leaveDealer(); },
+    });
+  }
+
+  private enterDealer(d: Dealer) {
+    this.dealerAt = d;
+    this.world.dealers.serve(d, true);
+    if (this.onFoot) this.foot.visual.root.visible = false;
+    this.dealerMenu.open(d);
+    document.body.classList.add('in-dealer');
+  }
+
+  private leaveDealer() {
+    const d = this.dealerAt;
+    if (!d) return;
+    this.dealerMenu.close();
+    document.body.classList.remove('in-dealer');
+    this.world.dealers.serve(d, false);
+    if (this.onFoot) this.foot.visual.root.visible = true;
+    this.dealerAt = null;
+    this.chase.snap(this.car);
+  }
+
+  /** hand over a new car in the dealer's delivery bay; the old one stays parked where it was */
+  private deliver(d: Dealer, id: string, color: number) {
+    this.leaveDealer();
+    const prev = this.visual;
+    this.leaveCurrentCar();
+    const v = new CarVisual(id, color, 1.4);
+    v.custom = true; // the player's own car: saved, never cleaned up
+    v.setSeeThrough(QUALITY_PRESETS[this.quality].carInterior);
+    this.scene.add(v.root);
+    v.takeLightsFrom(prev);
+    this.visual = v;
+    this.ownSt = newCarState();
+    this.applyCarPhysics();
+    const bay = this.world.dealers.bayPose(d, (x, z) => this.abandoned.some((a) => Math.hypot(a.x - x, a.z - z) < 2.5));
+    this.car.place(bay.x, bay.z, bay.heading);
+    this.car.y = bay.y;
+    this.car.savePrev(); this.car.interp(1);
+    this.syncVisual(0);
+    this.seatPlayer();
+    this.saveCar();
+    const def = vehicle(id);
+    this.toast(`DELIVERED · ${def.make} ${def.model}`.toUpperCase());
+  }
+
   /** park the current car where it is as a loose car (keeps its damage state) */
   private leaveCurrentCar() {
     const c = this.car, S = this.visual.shape;
@@ -525,6 +586,11 @@ export class Game {
       const def = vehicle(this.visual.shapeName);
       this.toast(`${target.kind === 'traffic' ? 'CARJACKED' : 'NEW RIDE'} · ${def.make} ${def.model}`.toUpperCase());
     }
+    this.seatPlayer();
+  }
+
+  /** the player sits in their car: HUD, camera and weapons switch to driving */
+  private seatPlayer() {
     this.onFoot = false;
     this.foot.visual.root.visible = false;
     this.weapons.holster();
@@ -577,8 +643,9 @@ export class Game {
       inp.endFrame();
       return;
     }
-    const inGarage = !!this.garageAt;
-    if (inGarage) this.garageMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)), (...c: string[]) => inp.down(...c), dt);
+    const inGarage = !!this.garageAt || !!this.dealerAt;
+    if (this.garageAt) this.garageMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)), (...c: string[]) => inp.down(...c), dt);
+    else if (this.dealerAt) this.dealerMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)), (...c: string[]) => inp.down(...c), dt);
     else if (this.started && inp.hit('Escape')) this.setPaused(!this.paused);
     if (this.paused) { inp.endFrame(); return; }
     GLOBAL_UNIFORMS.uTime.value += dt;
@@ -599,7 +666,8 @@ export class Game {
       if (this.onFoot) this.chase.footLook(inp.mouseDX + gl.x * 14, inp.mouseDY + gl.y * 10);
       else this.chase.addLook(inp.mouseDX + gl.x * 14, inp.mouseDY + gl.y * 10);
       const yb = !!inp.gamepad?.buttons[3]?.pressed;
-      if (inp.hit('KeyF') || inp.hit('Enter') || (yb && !this.ybWas)) this.toggleVehicle();
+      if (this.dealerHere && inp.hit('KeyE')) this.enterDealer(this.dealerHere);
+      else if (inp.hit('KeyF') || inp.hit('Enter') || (yb && !this.ybWas)) this.toggleVehicle();
       this.ybWas = yb;
     }
 
@@ -619,7 +687,7 @@ export class Game {
     this.car.interp(Math.min(1, this.acc / step));
     if (this.car.inWater > 2.2 && !this.onFoot) this.resetToRoad();
     perf.mark('physics');
-    if (this.onFoot) {
+    if (this.onFoot && !this.dealerAt) {
       const gp = inp.gamepad;
       let fwd = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
       let right = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -649,6 +717,8 @@ export class Game {
       const F = this.focus();
       const g = this.world.garages.update(dt, F, this.started && !this.onFoot && !this.ownSt.burnt ? this.car : null, this.garageAt);
       if (g && !this.garageAt) this.enterGarage(g);
+      this.dealerHere = this.world.dealers.update(dt, F, this.onFoot, this.car.speed, this.dealerAt, this.dealerMenu.spinning);
+      $('dealer-prompt').classList.toggle('show', this.started && !!this.dealerHere && !this.dealerAt && !this.ownSt.burnt);
     }
     perf.mark('traffic');
     this.traffic.effects(this.fx, dt);
@@ -672,7 +742,10 @@ export class Game {
     if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
     else if (this.started) this.chase.update(dt, this.car);
     if (this.garageAt) this.garageMenu.camera(dt, this.camera, { x: this.car.ix, y: this.car.iy, z: this.car.iz, heading: this.car.ih, track: this.visual.shape.track, length: this.visual.shape.length });
-    else this.intro(dt);
+    else if (this.dealerAt) {
+      const d = this.dealerAt, c = this.world.dealers.turntableWorld(d);
+      this.dealerMenu.camera(dt, this.camera, { ...c, heading: d.ang + d.turntable.rotation.y, length: d.hero?.shape.length ?? 4.6 });
+    } else this.intro(dt);
     if (this.bench) this.bench.camera();
     perf.mark('camera');
     distanceCull(this.camera.position.x, this.camera.position.z);

@@ -174,3 +174,55 @@ input[type=range] { accent-color: #ff5f9e; width: 200px; }
 #garage .g-bar em { position: absolute; top: 0; bottom: 0; background: #2ee6d6; }
 #garage .g-help { margin-top: 8px; font-family: 'Inter', sans-serif; font-size: 12px; letter-spacing: 0.05em; opacity: 0.75; }
 body.in-garage #speedo, body.in-garage #hint, body.in-garage #minimap-wrap, body.in-garage #prompt, body.in-garage #district, body.in-garage #fps { display: none; }
+
+/* car dealerships */
+#dealer { position: fixed; inset: 0; z-index: 9; pointer-events: none; font-family: 'Oswald', sans-serif; text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+#dealer.hidden { display: none; }
+#dealer .d-panel { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: auto; }
+#dealer .d-left { left: 40px; width: 380px; }
+#dealer .d-head { background: linear-gradient(100deg, #14b8a6, #2ee6d6 60%, #8ff5ea); padding: 14px 18px 12px; transform: skewX(-6deg); box-shadow: 0 8px 30px rgba(46, 230, 214, 0.3); color: #06131a; text-shadow: none; }
+#dealer .d-shop { font-size: 28px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; }
+#dealer .d-tag { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; margin-top: 6px; opacity: 0.85; }
+#dealer .d-cat { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 9px 14px; background: rgba(6, 16, 24, 0.82); font-size: 18px; letter-spacing: 0.1em; text-transform: uppercase; }
+#dealer .d-cat span { flex: 1; text-align: center; color: #8ff5ea; }
+#dealer .d-cat em { font-style: normal; font-family: 'Inter', sans-serif; font-size: 11px; opacity: 0.6; }
+#dealer .d-cat b { cursor: pointer; padding: 0 6px; color: #2ee6d6; font-weight: 400; }
+#dealer .d-list { background: rgba(6, 16, 24, 0.74); backdrop-filter: blur(6px); max-height: 46vh; overflow: auto; }
+#dealer .d-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 16px; font-size: 18px; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.7); cursor: pointer; border-left: 3px solid transparent; }
+#dealer .d-row small { display: block; font-family: 'Inter', sans-serif; font-size: 10px; letter-spacing: 0.16em; opacity: 0.7; }
+#dealer .d-row.sel { color: #fff; background: rgba(46, 230, 214, 0.18); border-left-color: #2ee6d6; }
+#dealer .d-price { font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700; color: #8ff5ea; letter-spacing: 0.08em; }
+#dealer .d-price s { font-weight: 400; opacity: 0.55; margin-right: 6px; color: #fff; }
+#dealer .d-paints { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; background: rgba(6, 16, 24, 0.74); margin-top: 6px; }
+#dealer .d-paints i { width: 18px; height: 18px; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px rgba(255,255,255,0.45); }
+#dealer .d-paints i.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2ee6d6; }
+#dealer .d-help { margin-top: 6px; padding: 8px 14px; background: rgba(6, 16, 24, 0.74); font-family: 'Inter', sans-serif; font-size: 11.5px; line-height: 1.5; letter-spacing: 0.04em; color: rgba(255,255,255,0.8); }
+#dealer .d-card { right: 40px; width: 340px; background: rgba(6, 16, 24, 0.8); backdrop-filter: blur(6px); padding: 18px 20px; border-top: 3px solid #2ee6d6; }
+#dealer .d-make { font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: #8ff5ea; }
+#dealer .d-model { font-size: 32px; font-weight: 700; line-height: 1.05; text-transform: uppercase; letter-spacing: 0.02em; }
+#dealer .d-blurb { font-family: 'Inter', sans-serif; font-size: 12.5px; line-height: 1.45; opacity: 0.82; margin: 8px 0 12px; text-shadow: none; }
+#dealer .d-spec { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
+#dealer .d-spec span { width: 112px; opacity: 0.7; }
+#dealer .d-spec b { flex: 1; font-weight: 500; }
+#dealer .d-spec em { font-style: normal; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700; }
+#dealer .d-spec em.up { color: #5cf28a; } #dealer .d-spec em.down { color: #ff6b8a; } #dealer .d-spec em.eq { opacity: 0.5; }
+#dealer .d-stats { margin: 12px 0 8px; }
+#dealer .d-stat { display: flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; margin: 5px 0; }
+#dealer .d-stat span { width: 100px; opacity: 0.8; }
+#dealer .d-bar { position: relative; flex: 1; height: 6px; background: rgba(255,255,255,0.14); }
+#dealer .d-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #2ee6d6, #fff); }
+#dealer .d-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #ffd23f; box-shadow: 0 0 6px #ffd23f; }
+#dealer .d-compare { font-family: 'Inter', sans-serif; font-size: 11.5px; opacity: 0.8; cursor: pointer; margin-bottom: 12px; }
+#dealer .d-compare b { color: #ffd23f; font-weight: 600; }
+#dealer .d-buy { background: linear-gradient(100deg, #ff2d7a, #ff8a3d); padding: 11px 16px; cursor: pointer; transform: skewX(-6deg); box-shadow: 0 8px 24px rgba(255, 45, 122, 0.35); }
+#dealer .d-buy span { display: block; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+#dealer .d-buy small { font-family: 'Inter', sans-serif; font-size: 11px; opacity: 0.9; }
+#dealer-prompt { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); padding: 8px 16px; background: rgba(6, 16, 24, 0.72); border-left: 3px solid #2ee6d6; font-family: 'Inter', sans-serif; font-size: 14px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 8; }
+#dealer-prompt.show { opacity: 1; }
+#dealer-prompt b { color: #2ee6d6; }
+body.in-dealer #speedo, body.in-dealer #hint, body.in-dealer #minimap-wrap, body.in-dealer #prompt, body.in-dealer #district, body.in-dealer #fps, body.in-dealer #weapon, body.in-dealer #xhair, body.in-dealer #dealer-prompt { display: none; }
+@media (max-width: 1280px) {
+  #dealer .d-left { left: 16px; width: 290px; }
+  #dealer .d-card { right: 16px; width: 280px; padding: 14px 16px; }
+  #dealer .d-model { font-size: 26px; }
+}

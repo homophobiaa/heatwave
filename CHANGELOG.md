@@ -4,6 +4,12 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Car dealerships
+- Four dealerships, each with its own stock: Vice Motors on Ocean Drive, a short drive north of the start, sells every car; Bayside Prestige at the marina sells luxury cars, supercars and hypercars; Downtown Auto Plaza sells everyday cars, SUVs and electric cars; Havana Muscle & Classics sells muscle cars, classics and sports cars. All four show on the radar and the map.
+- Pastel Art Deco showrooms with a full glass front, neon signs, a turntable, display cars, a reception desk and lounge, and a salesperson. Walk in through the doors, or stop on the forecourt, and press E to browse.
+- The browsing menu shows the car on the turntable. Browse by category, try paints, switch between cinematic views or drag to turn the camera, and pin a car to compare figures and stat bars. 0–100 km/h and quarter-mile times are measured from each car's own physics.
+- Take delivery and the car waits in a bay out front, facing the road; your old car stays parked where you left it. Cars are free for now; prices are shown and kept for later.
+
 ### 31-car roster in the streets
 - 31 fictional cars, each with its own body: economy sedans and hatchbacks, muscle cars, '90s and modern German sports saloons, luxury limousines and SUVs, supercars, three hypercars, a pickup, a panel van and two electric cars. Each has its own headlights, grille, tail lights, proportions and figures.
 - Traffic and parked cars now come from the roster, weighted by rarity and district: mostly everyday cars, luxury cars around Ocean Drive and the marina, work trucks in Edgewater, supercars rare and hypercars very rare. Cars wear believable factory colours, and the odd one is a lowered, tinted car in a loud aftermarket paint.

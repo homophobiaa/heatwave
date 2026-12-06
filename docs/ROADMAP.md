@@ -15,13 +15,16 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 - On-foot play and taking any parked car.
 - Weapons: pistol, SMG and shotgun with aiming, recoil, tracers and impacts; knocked-down and fleeing pedestrians; cars that burn and explode with chain reactions; traffic stops for the walker.
 - Every car is drivable (carjack traffic) and destroyable (traffic, parked, left-behind and your own).
+- Tuning garages with visual and performance upgrades.
+- 31-car roster with distinctive bodies and per-car physics; traffic and parked cars weighted by rarity and district.
+- Four car dealerships with a browsing menu, turntable preview, comparison and delivery bays.
 - Full-screen map with GPS routing and waypoint.
 - Compact world pass (removed the empty west, rounded coast, new north streets).
 - Public repository, CI (typecheck + build), screenshots, agent instructions and project docs.
 
 ## In progress
 
-- Nothing is mid-flight in code. Weapons were completed most recently.
+- Abandoned-car cleanup rules (cap loose cars; never the player's current or customised car).
 
 ## Near-term priorities
 
@@ -29,7 +32,7 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 2. Weapons follow-ups worth considering: shooting from the car, bullet decals, a wanted level with police, a visible driver thrown out when carjacking.
 3. Pedestrians bumping into or reacting to the walker (traffic already stops for you).
 4. Fix single-sided billboards and highway signs (blank from behind).
-5. Per-vehicle handling classes so a sedan, SUV and supercar really drive differently.
+5. Hand-test the roster: each car's feel, and the dealership menu with a real mouse and keyboard.
 6. Automatic day/night cycle (time of day is currently manual).
 
 ## Planned features

@@ -238,3 +238,19 @@ export const GARAGE_CONFIG = {
   /** saved customised car */
   storageKey: 'heatwave.garage.v1',
 };
+
+/** car dealerships: showrooms with a browsing menu and a delivery bay out front */
+export const DEALER_CONFIG = {
+  /** requested spots (the nearest free roadside plot is used) and what each sells */
+  sites: [
+    { at: [600, 110], name: 'Vice Motors', tagline: 'EVERY MAKE · EVERY MODEL', classes: [] as string[] },
+    { at: [-470, -980], name: 'Bayside Prestige', tagline: 'LUXURY · SUPERCARS · HYPERCARS', classes: ['luxury', 'executive', 'super', 'hyper', 'electric'] },
+    { at: [-250, -120], name: 'Downtown Auto Plaza', tagline: 'NEW CARS · SUVS · ELECTRIC', classes: ['economy', 'executive', 'suv', 'electric', 'utility'] },
+    { at: [-560, 640], name: 'Havana Muscle & Classics', tagline: 'MUSCLE · CLASSICS · SPORTS', classes: ['muscle', 'classic', 'sports', 'utility'] },
+  ],
+  searchRadius: 260,
+  /** cars are free for now; prices are kept in the vehicle definitions for later */
+  free: true,
+  /** the showroom's display cars are hidden beyond this distance (m) */
+  displayDistance: 160,
+};

@@ -70,13 +70,20 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - `CarProfile` describes a shape's body analytically (lower loft section by angle along Z, glasshouse). `CarDetails.addExterior` places every exterior part on that surface; `buildInterior` builds the cabin. `buildCarGeometry(shape, detail, { lod, mods })` returns body, glass, trim, chrome, lights and wheel geometry; LOD 1 keeps only silhouette parts.
 - Light parts use a colour code read by the light shaders: white headlight, red tail/brake, green reverse, orange indicator.
 - `CarMods` lists visual modifications (0 = the shape's stock part). `CarVisual` builds from them; the tuning garage rebuilds a visual with new mods.
-- Traffic keeps near and far instanced meshes per variant and picks per car by camera distance (`Traffic.nearDist`). Parked cars use matching 90 m chunks with complementary distance bands (`CullEntry.min/max`, `World.setCarNear`).
+- Traffic keeps near and far instanced meshes per roster model, built on first use and sized by the model's rarity, and picks per car by camera distance (`Traffic.nearDist`); an empty model is hidden so it costs no draw call. Parked cars use matching 90 m chunks with complementary distance bands (`CullEntry.min/max`, `World.setCarNear`).
+- `Spawner` (`src/vehicles/Spawner.ts`) picks roster cars for traffic and parking from weighted tables per district (`trafficDistrict` maps `districtAt` names to beach, marina, downtown, residential, industrial and highway). Each 90 m parked block draws from at most four models to bound draw calls.
 
 ## Tuning garages
 
-- `Garages` (`src/garage/Garages.ts`) claims the nearest free plot to each configured site before `BuildingSystem` runs, builds the shell, interior and sign as merged meshes, adds wall colliders and a door collider that is disabled while the door is open, and reserves the driveway until street decoration is done. One shared workshop light follows the nearest garage, so the scene's light count never changes.
+- `Garages` (`src/garage/Garages.ts`) claims the nearest free plot to each configured site (`findPlot` in `src/world/plots.ts`, shared with dealerships) before `BuildingSystem` runs, builds the shell, interior and sign as merged meshes, adds wall colliders and a door collider that is disabled while the door is open, and reserves the driveway until street decoration is done. One shared workshop light follows the nearest garage, so the scene's light count never changes.
 - `Garages.update` opens doors for the nearby player and reports when the player's car stops in a bay; `Game.enterGarage` freezes driving, opens `GarageMenu` and hands the camera to it. Leaving turns the car round inside the closed garage and lets the player drive out.
 - `GarageMenu` edits a working copy (colour, `CarMods`, `PerfMods`) through a small host interface. Geometry-affecting changes rebuild the car's `CarVisual` (`Game.replaceVisual` keeps the lights); paint, finish and calipers change materials in place. `applyPerformance(base, perf, drop)` scales the car's own base configuration, so upgrades stay relative per vehicle.
+
+## Dealerships
+
+- `Dealers` (`src/dealer/Dealers.ts`) claims plots the same way for the sites in `DEALER_CONFIG`: a double-height glass showroom behind a forecourt with two delivery bays. Shell, floor, glow and glass are merged meshes; the display cars are built the first time the player comes within `displayDistance` and merged into three meshes (paint, glass, trim and wheels). Only the car on the turntable is a full `CarVisual`. One shared point light follows the nearest showroom and brightens after dark.
+- `Dealers.update` turns the turntables, idles the salesperson and reports the dealer whose showroom (on foot) or forecourt (stopped car) the player is in; `E` opens `DealerMenu` (`src/dealer/DealerMenu.ts`), which browses the dealer's stock by class, previews paints on the turntable, frames it with eased camera views and compares two cars. Figures are measured by running the car's own physics (`src/dealer/measure.ts`), not quoted.
+- `Game.deliver` parks the old car where it stands as a loose car, puts the new one in a free bay facing the road, seats the player and saves it as the player's car. Prices live in `VehicleDef.price`; `DEALER_CONFIG.free` makes everything free for now.
 
 ## Characters
 

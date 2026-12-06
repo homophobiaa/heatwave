@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import { RoadNetwork } from '../world/roads/RoadNetwork';
-import { KINDS } from '../world/roads/roadTypes';
-import { landSD, MARINA } from '../world/geo';
+import { findPlot, plotToWorld, worldToPlot } from '../world/plots';
 import { StaticColliders, type Col } from '../physics/Colliders';
 import { CharacterVisual } from '../characters/CharacterRig';
 import { Part, bit, type Look } from '../characters/Body';
@@ -59,62 +58,17 @@ export class Garages {
   /** claim plots near the configured spots and build the garages (call before buildings) */
   build() {
     GARAGE_CONFIG.sites.forEach(([tx, tz], i) => {
-      const plot = this.findPlot(tx, tz);
-      if (!plot) return;
+      const plot = findPlot(this.net, this.colliders, tx, tz, { width: W, depth: D, setback: 2.5, radius: GARAGE_CONFIG.searchRadius, drive: { width: DOOR_W + 1.2, offset: 0 } });
+      if (!plot?.drive) return;
       this.create(NAMES[i % NAMES.length], plot);
-      this.reserved.push(this.colliders.addBox(plot.dx, plot.dz, DOOR_W / 2 + 1.5, plot.dl / 2 + 1, plot.ang, -1, 6, 'reserved'));
+      this.reserved.push(this.colliders.addBox(plot.drive.x, plot.drive.z, DOOR_W / 2 + 1.5, plot.drive.len / 2 + 1, plot.ang, -1, 6, 'reserved'));
     });
     return this;
   }
 
-  private findPlot(tx: number, tz: number) {
-    const net = this.net;
-    let best: { x: number; z: number; y: number; ang: number; d: number; dx: number; dz: number; dl: number } | null = null;
-    for (const e of net.edges) {
-      if (e.elevated || !['street', 'local', 'avenue', 'oceandrive', 'boulevard'].includes(e.kind)) continue;
-      const k = KINDS[e.kind];
-      const tA = net.nodes[e.a].trim + 6, tB = net.nodes[e.b].trim + 6;
-      for (let s = tA + W / 2; s < e.length - tB - W / 2; s += 4) {
-        const pc = net.pointAt(e, s);
-        if (Math.hypot(pc.x - tx, pc.z - tz) > GARAGE_CONFIG.searchRadius) continue;
-        for (const side of [-1, 1]) {
-          const nx = -pc.tz * side, nz = pc.tx * side;
-          const off = e.halfW + k.sidewalk + 2.5 + D / 2;
-          const cx = pc.x + nx * off, cz = pc.z + nz * off;
-          const d = Math.hypot(cx - tx, cz - tz);
-          if (best && d >= best.d) continue;
-          const ang = Math.atan2(-nx, -nz);
-          if (!this.plotFree(cx, cz, ang)) continue;
-          // the driveway from the kerb to the door must be clear of lamps, palms and benches
-          const dl = e.halfW + k.sidewalk + 2.5, dx = pc.x + nx * (e.halfW + dl / 2), dz = pc.z + nz * (e.halfW + dl / 2);
-          const tmp: unknown[] = [];
-          this.colliders.collideBox(dx, dz, DOOR_W / 2 + 0.6, dl / 2, ang, 0, 3, tmp as any);
-          if (tmp.length) continue;
-          best = { x: cx, z: cz, y: pc.h, ang, d, dx, dz, dl };
-        }
-      }
-    }
-    return best;
-  }
-
-  private plotFree(cx: number, cz: number, ang: number) {
-    const c = Math.cos(ang), s = Math.sin(ang);
-    for (let lx = -W / 2 - 1; lx <= W / 2 + 1; lx += 2.5) for (let lz = -D / 2 - 1; lz <= D / 2 + 1; lz += 2.5) {
-      const x = cx + lx * c + lz * s, z = cz - lx * s + lz * c;
-      if (landSD(x, z) < 6) return false;
-      const sf = this.net.surfaceAt(x, z);
-      if (sf.type === 'road' || sf.type === 'sidewalk') return false;
-      if (x > MARINA.x0 - 10 && x < MARINA.x1 + 90 && z > MARINA.z0 - 10 && z < MARINA.z1 + 10) return false;
-    }
-    const tmp: unknown[] = [];
-    this.colliders.collideBox(cx, cz, W / 2 + 1.5, D / 2 + 1.5, ang, 0, 10, tmp as any);
-    return tmp.length === 0;
-  }
-
   /** local plot coordinates to world */
   private L(g: { x: number; z: number; ang: number }, lx: number, lz: number) {
-    const c = Math.cos(g.ang), s = Math.sin(g.ang);
-    return { x: g.x + lx * c + lz * s, z: g.z - lx * s + lz * c };
+    return plotToWorld(g, lx, lz);
   }
 
   private create(name: string, p: { x: number; z: number; y: number; ang: number }) {
@@ -292,8 +246,7 @@ export class Garages {
 
   /** car position in a garage's local frame */
   local(g: Garage, x: number, z: number) {
-    const dx = x - g.x, dz = z - g.z, c = Math.cos(g.ang), s = Math.sin(g.ang);
-    return { lx: dx * c - dz * s, lz: dx * s + dz * c };
+    return worldToPlot(g, x, z);
   }
 
   /** inside the bay (between the lift posts, past the door) */

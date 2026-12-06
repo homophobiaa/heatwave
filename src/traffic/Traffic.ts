@@ -4,7 +4,7 @@ import { KINDS, type RoadEdge } from '../world/roads/roadTypes';
 import { buildCarGeometry } from '../vehicles/CarModel';
 import { vehicle, VEHICLES } from '../vehicles/Vehicles';
 import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
-import { mergeGeos } from '../world/World';
+import { mergeGeos } from '../utils/mergeGeos';
 import { RNG, clamp } from '../utils/math';
 import { COMBAT_CONFIG } from '../config';
 import type { WeaponFX } from '../weapons/WeaponFX';

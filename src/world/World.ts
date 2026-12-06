@@ -18,6 +18,8 @@ import { Detail } from './Detail';
 import { Life } from './Life';
 import { Garages } from '../garage/Garages';
 import { BLIPS } from '../ui/Blips';
+import { Dealers } from '../dealer/Dealers';
+import { mergeGeos } from '../utils/mergeGeos';
 
 export interface ParkedCar { x: number; z: number; h: number; ang: number; shape: string; color: number; parts: InstSpec[]; col: Col; taken: boolean }
 
@@ -32,6 +34,7 @@ export class World {
   buildingCount = 0;
   life!: Life;
   garages!: Garages;
+  dealers!: Dealers;
   parked: ParkedCar[] = [];
   /** distance bands of the parked cars' detailed (near) and simple (far) chunks */
   private parkedNear: CullEntry[] = [];
@@ -89,6 +92,9 @@ export class World {
     this.garages = new Garages(this.net, this.colliders).build();
     this.group.add(this.garages.group);
     for (const g of this.garages.list) BLIPS.push({ x: g.front.x, z: g.front.z, kind: 'garage', name: g.name });
+    this.dealers = new Dealers(this.net, this.colliders).build();
+    this.group.add(this.dealers.group);
+    for (const d of this.dealers.list) BLIPS.push({ x: d.front.x, z: d.front.z, kind: 'dealer', name: d.name });
     const bs = new BuildingSystem(this.net, this.colliders, spots);
     bs.generate();
     this.buildingCount = bs.count;
@@ -104,8 +110,10 @@ export class World {
     this.group.add(this.life.group);
     this.addStreetParking(spots);
     this.garages.releaseDriveways();
-    // keep garage driveways clear of parked cars
-    spots.parked = spots.parked.filter((p) => this.garages.list.every((g) => Math.hypot(p.x - g.front.x, p.z - g.front.z) > 11));
+    this.dealers.releaseDriveways();
+    // keep garage driveways and dealer forecourts clear of parked cars
+    spots.parked = spots.parked.filter((p) => this.garages.list.every((g) => Math.hypot(p.x - g.front.x, p.z - g.front.z) > 11)
+      && this.dealers.list.every((d) => Math.hypot(p.x - d.x, p.z - d.z) > 22));
     this.palms = createPalms(spots.palms, vegetation);
     this.group.add(this.palms);
     this.group.add(createBushes(spots.bushes, spots.hedges));
@@ -198,26 +206,4 @@ export class World {
     });
     return g;
   }
-}
-
-export function mergeGeos(geos: THREE.BufferGeometry[]) {
-  const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
-  let off = 0;
-  for (const g of geos) {
-    const p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
-    for (let i = 0; i < p.count; i++) {
-      pos.push(p.getX(i), p.getY(i), p.getZ(i));
-      nor.push(n.getX(i), n.getY(i), n.getZ(i));
-      if (c) col.push(c.getX(i), c.getY(i), c.getZ(i)); else col.push(1, 1, 1);
-    }
-    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + off);
-    else for (let i = 0; i < p.count; i++) idx.push(i + off);
-    off += p.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  out.setIndex(off > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
-  return out;
 }
