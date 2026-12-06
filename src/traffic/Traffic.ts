@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoadNetwork } from '../world/roads/RoadNetwork';
 import { KINDS, type RoadEdge } from '../world/roads/roadTypes';
-import { buildCarGeometry } from '../vehicles/CarModel';
+import { buildCarGeometry, LEFT_WHEEL } from '../vehicles/CarModel';
 import { vehicle, VEHICLES } from '../vehicles/Vehicles';
 import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
 import { mergeGeos } from '../utils/mergeGeos';
@@ -76,7 +76,7 @@ export class Traffic {
           if (vColor.r > 0.9 && vColor.g > 0.9 && vColor.b > 0.9) totalEmissiveRadiance += vec3(3.0, 2.8, 2.4) * uNight;
           else if (vColor.r > 0.9 && vColor.g < 0.1) totalEmissiveRadiance += vec3(2.0, 0.05, 0.03) * (0.15 + uNight);`);
     };
-    const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 });
+    const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45, side: THREE.DoubleSide });
     this.mats = { paint, detail, wheel: wheelMat };
     VARIANTS.forEach((id, v) => { if (vehicle(id).traffic.weight >= PREBUILD) this.ensure(v); });
   }
@@ -480,7 +480,9 @@ export class Traffic {
       let w = 0;
       for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) {
         wm.makeTranslation(sx * S.track / 2, S.wheelR, z);
-        rot.makeRotationX(c.wheel);
+        // left wheels: the same wheel turned half a turn, spinning the other way in its own frame
+        if (sx < 0) wm.multiply(LEFT_WHEEL);
+        rot.makeRotationX(sx < 0 ? -c.wheel : c.wheel);
         wm.multiply(rot);
         wm.premultiply(this.m);
         this.wheels[l][c.variant]!.setMatrixAt(c.slot * 4 + w++, wm);

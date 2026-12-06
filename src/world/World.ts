@@ -6,7 +6,7 @@ import { createTerrain, createWater } from './Terrain';
 import { BuildingSystem, type Spots } from './Buildings';
 import { Props } from './Props';
 import { createPalms, createBushes } from './Vegetation';
-import { buildCarGeometry } from '../vehicles/CarModel';
+import { buildCarGeometry, placedWheel } from '../vehicles/CarModel';
 import { vehicle } from '../vehicles/Vehicles';
 import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
 import { RNG } from '../utils/math';
@@ -169,7 +169,7 @@ export class World {
     const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.5 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x0c1218, roughness: 0.05, metalness: 0.6 });
     const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-    const wheelM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.4 });
+    const wheelM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45, side: THREE.DoubleSide });
     shapes.forEach((name, si) => {
       const list2 = groups[si];
       if (!list2.length) return;
@@ -185,7 +185,7 @@ export class World {
       for (const lod of [0, 1]) {
         const cg = buildCarGeometry(S, lod === 0 ? 0.85 : 0.6, { lod });
         const wheels: THREE.BufferGeometry[] = [];
-        for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) wheels.push(cg.wheel.clone().applyMatrix4(new THREE.Matrix4().makeTranslation(sx * S.track / 2, S.wheelR, z)));
+        for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) wheels.push(placedWheel(cg.wheel, S, sx, z));
         const chromeG = cg.chrome.clone();
         chromeG.setAttribute('color', new THREE.BufferAttribute(new Float32Array(chromeG.getAttribute('position').count * 3).fill(0.78), 3));
         const bodyS = lod === 0 ? specs : specs.map((sp) => ({ matrix: sp.matrix, color: sp.color }));

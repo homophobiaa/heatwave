@@ -1,3 +1,5 @@
+import { RIM_STYLES as WHEEL_STYLES } from './Wheel';
+
 /**
  * Visual modifications a car is built with. For part fields, 0 is the shape's stock part, so an
  * empty object is a stock car; the tuning garage writes these and rebuilds the car.
@@ -33,7 +35,8 @@ export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, 
 
 export const withStock = (m?: Partial<CarMods>): CarMods => ({ ...STOCK_MODS, ...(m ?? {}) });
 
-export const RIM_STYLES = ['Stock twin-spoke', 'Five-spoke', 'Mesh', 'Deep dish', 'Turbine', 'Split ten-spoke'];
+/** rim choices in the garage: 0 is the car's own stock design */
+export const RIM_STYLES = ['Stock', ...WHEEL_STYLES.map((s) => s.name)];
 export const RIM_COLORS: { name: string; c: number }[] = [
   { name: 'Silver', c: 0xc4c9cf }, { name: 'Gunmetal', c: 0x50545a }, { name: 'Gloss black', c: 0x1b1c1f },
   { name: 'Gold', c: 0xc9a24a }, { name: 'White', c: 0xeeeeee }, { name: 'Bronze', c: 0x8a5a2b }, { name: 'Neon pink', c: 0xff4f9b },

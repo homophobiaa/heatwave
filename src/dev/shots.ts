@@ -106,6 +106,54 @@ export function installShots(game: Game) {
     frames = all;
     return show(views.length === 1 ? 2 : views.length);
   };
+  /**
+   * close-ups of roster cars aimed at points on the car. Each view: [target local x, y, z,
+   * camera yaw (0 = looking from +x, pi/2 = from the front), distance, camera height offset, fov?].
+   * Named targets: 'wheel' (front right), 'wheelL', 'front', 'rear', 'side', 'q3f', 'q3r'.
+   */
+  const close = async (ids: string[], views: (number[] | string)[], w = 560, h = 380, cols = 3) => {
+    size(w, h);
+    const own = g.visual.root as THREE.Object3D, hdg = g.car.heading as number;
+    const all: string[] = [];
+    own.visible = false;
+    for (const id of ids) {
+      const d = vehicle(id);
+      const v = new CarVisual(d.id, d.traffic.paints[0], 1.4);
+      v.lightMat.uniforms.uHead.value = 0;
+      v.root.position.copy(own.position);
+      v.root.rotation.y = hdg;
+      game.scene.add(v.root);
+      const S = v.shape;
+      const named: Record<string, number[]> = {
+        wheel: [S.track / 2, S.wheelR, S.frontAxle, 0, 1.3, 0.05, 36],
+        wheelQ: [S.track / 2, S.wheelR, S.frontAxle, 0.65, 1.35, 0.25, 36],
+        wheelL: [-S.track / 2, S.wheelR, S.frontAxle, Math.PI, 1.3, 0.05, 36],
+        front: [0, S.roof * 0.45, S.length / 2, Math.PI / 2, 5.2, 0.15, 34],
+        rear: [0, S.roof * 0.5, -S.length / 2, -Math.PI / 2, 5.2, 0.2, 34],
+        side: [0, S.roof * 0.45, (S.frontAxle + S.rearAxle) / 2, 0, 7.5, 0.1, 34],
+        q3f: [0, S.roof * 0.4, 0.2, 0.75, 7.2, 1.0, 34],
+        q3r: [0, S.roof * 0.4, -0.2, -0.75, 7.2, 1.0, 34],
+      };
+      frames = [];
+      const vs = views.map((q) => (typeof q === 'string' ? named[q] : q));
+      at(vs.map((q) => {
+        // local (x left/right, z forward) to world: +x maps to (cos h, -sin h)
+        const [tx, ty, tz, yaw, dist, up, fov] = q;
+        const wx = own.position.x + tx * Math.cos(hdg) + tz * Math.sin(hdg);
+        const wz = own.position.z - tx * Math.sin(hdg) + tz * Math.cos(hdg);
+        const lx = Math.cos(yaw), lz = Math.sin(yaw);
+        const dx = lx * Math.cos(hdg) + lz * Math.sin(hdg), dz = -lx * Math.sin(hdg) + lz * Math.cos(hdg);
+        const wy = own.position.y + ty;
+        return [wx + dx * dist, wy + up, wz + dz * dist, wx, wy, wz, fov ?? 36];
+      }));
+      all.push(...frames);
+      game.scene.remove(v.root);
+      v.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
+    }
+    own.visible = true;
+    frames = all;
+    return show(cols);
+  };
   const show = async (cols = 1) => {
     const imgs = await Promise.all(frames.map((s) => new Promise<HTMLImageElement>((res) => { const i = new Image(); i.onload = () => res(i); i.src = s; })));
     const w = imgs[0].width, h = imgs[0].height;
@@ -133,5 +181,5 @@ export function installShots(game: Game) {
     dispatchEvent(new Event('resize'));
   };
 
-  (window as any).shots = { start, size, at, car, now, hide, reset, garage, lineup };
+  (window as any).shots = { start, size, at, car, now, hide, reset, garage, lineup, close };
 }

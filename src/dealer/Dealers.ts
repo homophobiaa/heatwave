@@ -5,7 +5,7 @@ import { findPlot, plotToWorld, worldToPlot } from '../world/plots';
 import { StaticColliders, type Col } from '../physics/Colliders';
 import { CharacterVisual } from '../characters/CharacterRig';
 import { Part, bit, type Look } from '../characters/Body';
-import { CarVisual, buildCarGeometry } from '../vehicles/CarModel';
+import { CarVisual, buildCarGeometry, placedWheel } from '../vehicles/CarModel';
 import { mergeGeos } from '../utils/mergeGeos';
 import { VEHICLES } from '../vehicles/Vehicles';
 import type { VehicleDef } from '../vehicles/VehicleDef';
@@ -65,7 +65,7 @@ export class Dealers {
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.55, envMapIntensity: 1.3 }),
     carGlass: new THREE.MeshStandardMaterial({ color: 0x0c1218, roughness: 0.05, metalness: 0.6 }),
-    carDetail: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.45 }),
+    carDetail: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.45, side: THREE.DoubleSide }),
     glass: new THREE.MeshStandardMaterial({ color: 0x8fd3dc, roughness: 0.04, metalness: 0.9, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 1.4 }),
   };
   private reserved: Col[] = [];
@@ -362,7 +362,7 @@ export class Dealers {
       glass.push(cg.glass.clone().applyMatrix4(m));
       detail.push(cg.trim.clone().applyMatrix4(m), tint(cg.chrome.clone(), new THREE.Color(0.78, 0.78, 0.8)).applyMatrix4(m), cg.lights.clone().applyMatrix4(m));
       for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) {
-        detail.push(cg.wheel.clone().applyMatrix4(m.clone().multiply(new THREE.Matrix4().makeTranslation(sx * S.track / 2, S.wheelR, z))));
+        detail.push(placedWheel(cg.wheel, S, sx, z).applyMatrix4(m));
       }
     });
     if (paint.length) {

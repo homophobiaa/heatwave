@@ -5,6 +5,7 @@ import { carProfile } from './CarProfile';
 import { addExterior, buildInterior, type CarStyle } from './CarDetails';
 import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, type CarMods } from './CarMods';
 import { STOCK_PERF, type PerfMods } from './Performance';
+import { buildWheelGeometry, buildCaliperGeometry, type WheelSpec } from './Wheel';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -23,6 +24,8 @@ export interface CarShape {
   panel?: number;
   /** muscle-car hood scoop */
   scoop?: boolean;
+  /** the car's stock wheels: design (index into the wheel styles), rim radius and tyre width (m) */
+  wheel?: { style?: number; rimR?: number; width?: number; color?: number };
   /** design choices that override the ones guessed from the proportions */
   style?: Partial<CarStyle>;
 }
@@ -171,12 +174,32 @@ export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions 
     }
   }
 
-  // wheel geometry (tyre + rim), axis along X
-  const wheel = new GeoBuilder();
-  const m = withStock(opts.mods);
-  buildWheel(wheel, S.wheelR, detail >= 1, m.rim, RIM_COLORS[m.rimColor]?.c ?? 0xc4c9cf);
+  // wheel geometry (tyre, rim, brake disc), axis along X, outer face +X
+  const ws = wheelSpec(S, withStock(opts.mods), detail >= 1);
+  const wheel = buildWheelGeometry(ws);
 
-  return { body: body.build(), glass: glass.build(), trim: trim.build(), lights: lights.build(), chrome: chrome.build(), wheel: wheel.build(), shape: S };
+  return { body: body.build(), glass: glass.build(), trim: trim.build(), lights: lights.build(), chrome: chrome.build(), wheel, shape: S };
+}
+
+/** the wheel a car is built with: its stock design unless the rim mod picks another */
+export function wheelSpec(S: CarShape, m: CarMods, hi = true): WheelSpec {
+  const w = S.wheel ?? {};
+  const stockCol = w.color ?? 0xc4c9cf;
+  return {
+    R: S.wheelR, width: w.width ?? Math.min(0.33, 0.2 + S.width * 0.04), rimR: w.rimR, hi,
+    style: m.rim > 0 ? m.rim - 1 : (w.style ?? 0),
+    color: m.rimColor > 0 || m.rim > 0 ? (RIM_COLORS[m.rimColor]?.c ?? stockCol) : stockCol,
+  };
+}
+
+/** a left-hand wheel is the right-hand one turned half a turn about the vertical axis */
+export const LEFT_WHEEL = new THREE.Matrix4().makeRotationY(Math.PI);
+
+/** wheel geometry placed at one corner of a car (merged static cars) */
+export function placedWheel(geo: THREE.BufferGeometry, S: CarShape, side: number, z: number) {
+  const m = new THREE.Matrix4().makeTranslation(side * S.track / 2, S.wheelR, z);
+  if (side < 0) m.multiply(LEFT_WHEEL);
+  return geo.clone().applyMatrix4(m);
 }
 
 /** Player-quality car object with paint, glass, wheels and dynamic lights */
@@ -258,9 +281,9 @@ export class CarVisual {
       this.seat.copy(it.seat);
       this.setSeeThrough(CarVisual.seeThrough);
     }
-    const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.6 });
+    const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
     const caliperMat = (this.caliperMat = new THREE.MeshStandardMaterial({ color: CALIPER_COLORS[this.mods.caliper]?.c ?? 0xffcc00, roughness: 0.35, metalness: 0.2 }));
-    const caliperGeo = new THREE.CylinderGeometry(S.wheelR * 0.62, S.wheelR * 0.62, 0.07, 10, 1, false, -0.55, 1.1).rotateZ(Math.PI / 2);
+    const caliperGeo = buildCaliperGeometry(wheelSpec(S, this.mods));
     for (const [z, front] of [[S.frontAxle, true], [S.rearAxle, false]] as [number, boolean][]) {
       for (const side of [-1, 1]) {
         const pivot = new THREE.Group();
@@ -268,13 +291,16 @@ export class CarVisual {
         const spin = new THREE.Group();
         const wm = new THREE.Mesh(g.wheel, wheelMat);
         wm.castShadow = true;
+        if (side < 0) wm.rotation.y = Math.PI;
         spin.add(wm);
         pivot.add(spin);
-        // caliper: an arc gripping the top of the disc, behind the spokes
+        // caliper: gripping the disc behind the axle (towards the car's centre), behind the spokes
         const cal = new THREE.Mesh(caliperGeo, caliperMat);
-        cal.position.set(-side * 0.025, 0, 0);
-        cal.rotation.x = front ? -0.5 : 0.5;
-        pivot.add(cal);
+        if (side < 0) cal.rotation.y = Math.PI;
+        const holder = new THREE.Group();
+        holder.rotation.x = front ? -1.15 : 1.15;
+        holder.add(cal);
+        pivot.add(holder);
         this.root.add(pivot);
         this.wheels.push({ pivot, spin, front, side });
       }
@@ -407,83 +433,4 @@ export function configureHeadlight(spot: THREE.SpotLight, S: CarShape, shaped: b
   }
   spot.distance = N.headlightRange;
   spot.userData.intensity = shaped ? N.beamIntensity : N.headlightIntensity;
-}
-
-/**
- * Tyre with a rounded shoulder profile and sidewall, a brake disc, a dished rim in one of
- * several designs (RIM_STYLES) and a hub. Axis along X, centred at the origin.
- */
-function buildWheel(b: GeoBuilder, R: number, hi: boolean, style = 0, rimCol = 0xc4c9cf) {
-  const tw = 0.27, rimR = R * 0.68;
-  const seg = hi ? 32 : 12;
-  const h = tw / 2;
-  const prof = [
-    [rimR * 1.02, -h + 0.02], [R * 0.86, -h], [R * 0.95, -h + 0.012], [R * 0.995, -h + 0.04], [R, -h + 0.075],
-    [R, h - 0.075], [R * 0.995, h - 0.04], [R * 0.95, h - 0.012], [R * 0.86, h], [rimR * 1.02, h - 0.02],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  b.setColor(0x121214);
-  b.geometry(new THREE.LatheGeometry(prof, seg).rotateZ(Math.PI / 2), new THREE.Matrix4());
-  // tread blocks
-  if (hi) {
-    b.setColor(0x0b0b0c);
-    const rib = new THREE.BoxGeometry(tw - 0.1, 0.012, 0.035);
-    for (let i = 0; i < 28; i++) b.geometry(rib, new THREE.Matrix4().makeRotationX((i / 28) * Math.PI * 2).multiply(new THREE.Matrix4().makeTranslation(0, R + 0.002, 0)));
-  }
-  // barrel and brake disc (seen through the spokes)
-  b.setColor(0x2a2b2f);
-  b.geometry(new THREE.CylinderGeometry(rimR, rimR, tw * 0.8, seg, 1, true).rotateZ(Math.PI / 2), new THREE.Matrix4());
-  if (hi) {
-    b.setColor(0x6d7075);
-    b.geometry(new THREE.CylinderGeometry(rimR * 0.82, rimR * 0.82, 0.025, seg).rotateZ(Math.PI / 2), new THREE.Matrix4().makeTranslation(0.02, 0, 0));
-  }
-  const col = new THREE.Color(rimCol), dark = col.clone().multiplyScalar(0.45), lip = col.clone().lerp(new THREE.Color(0xffffff), 0.25);
-  const bar = (face: number, a: number, len: number, r0: number, w: number, d: number, twist = 0, off = 0) => {
-    const g = new THREE.BoxGeometry(d, len, w);
-    const m = new THREE.Matrix4().makeTranslation(face, 0, 0)
-      .multiply(new THREE.Matrix4().makeRotationX(a))
-      .multiply(new THREE.Matrix4().makeTranslation(0, r0 + len / 2, off))
-      .multiply(new THREE.Matrix4().makeRotationX(twist));
-    b.geometry(g, m);
-  };
-  for (const sx of [-1, 1]) {
-    const face = sx * tw * 0.36;
-    b.setColor(lip);
-    b.geometry(new THREE.TorusGeometry(rimR, style === 3 ? 0.03 : 0.022, hi ? 4 : 3, seg).rotateY(Math.PI / 2), new THREE.Matrix4().makeTranslation(face, 0, 0));
-    // dish: deep dish sits the spokes further in behind a wide polished lip
-    const dishDepth = style === 3 ? 0.07 : 0.03;
-    b.setColor(dark);
-    b.geometry(new THREE.CylinderGeometry(rimR * 0.3, rimR * 0.98, 0.04, seg, 1, true).rotateZ(-sx * Math.PI / 2), new THREE.Matrix4().makeTranslation(face - sx * dishDepth, 0, 0));
-    if (style === 3) { b.setColor(lip); b.geometry(new THREE.RingGeometry(rimR * 0.78, rimR * 0.99, seg).rotateY(sx * Math.PI / 2), new THREE.Matrix4().makeTranslation(face - sx * 0.005, 0, 0)); }
-    b.setColor(col);
-    const sf = face - sx * (style === 3 ? 0.05 : 0);
-    const L = rimR * 0.78, r0 = rimR * 0.16;
-    if (!hi) {
-      for (let i = 0; i < 5; i++) bar(sf, (i / 5) * Math.PI * 2, L, r0, 0.06, 0.035);
-    } else if (style === 0) {
-      for (let i = 0; i < 6; i++) for (const off of [-0.035, 0.035]) bar(sf, (i / 6) * Math.PI * 2, L, r0, 0.03, 0.035, 0, off);
-    } else if (style === 1) {
-      for (let i = 0; i < 5; i++) bar(sf, (i / 5) * Math.PI * 2, L, r0, 0.075, 0.04);
-    } else if (style === 2) {
-      // mesh: crossed thin spokes in two layers
-      for (let i = 0; i < 10; i++) { bar(sf, (i / 10) * Math.PI * 2, L, r0, 0.018, 0.025, 0.35); bar(sf - sx * 0.01, (i / 10) * Math.PI * 2, L, r0, 0.018, 0.025, -0.35); }
-    } else if (style === 3) {
-      for (let i = 0; i < 8; i++) bar(sf, (i / 8) * Math.PI * 2, L * 0.8, r0, 0.04, 0.035);
-    } else if (style === 4) {
-      // turbine: many thin twisted blades
-      for (let i = 0; i < 14; i++) bar(sf, (i / 14) * Math.PI * 2, L, r0, 0.03, 0.02, 0.9);
-    } else {
-      for (let i = 0; i < 5; i++) for (const da of [-0.13, 0.13]) bar(sf, (i / 5) * Math.PI * 2 + da, L, r0 + 0.02, 0.028, 0.035);
-    }
-    // centre cap and lug nuts
-    b.setColor(dark.clone().lerp(col, 0.5));
-    b.geometry(new THREE.CylinderGeometry(rimR * 0.22, rimR * 0.26, 0.05, hi ? 12 : 6).rotateZ(Math.PI / 2), new THREE.Matrix4().makeTranslation(sf, 0, 0));
-    if (hi) {
-      b.setColor(0x3a3c40);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        b.geometry(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 6).rotateZ(Math.PI / 2),
-          new THREE.Matrix4().makeTranslation(sf + sx * 0.02, Math.cos(a) * rimR * 0.15, Math.sin(a) * rimR * 0.15));
-      }
-    }
-  }
 }
