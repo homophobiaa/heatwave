@@ -407,3 +407,23 @@ export const CRASH_CONFIG = {
   damageSpeed: 8,
   damagePerMs: 2.2,
 };
+
+/** audio mix: voice limits, distances and levels for the sample banks and spatial voices */
+export const AUDIO_CONFIG = {
+  /** recorded voices playing at once, per bank and in total (the oldest is cut) */
+  voicesPerBank: 5,
+  maxVoices: 28,
+  /** traffic cars voiced at once (nearest first) and the distance they fade out by (m) */
+  trafficVoices: 6,
+  trafficRange: 70,
+  /** speed of sound for Doppler and delayed distant sounds (m/s) */
+  soundSpeed: 343,
+  /** footsteps: stride length walking / running (m) */
+  strideWalk: 0.78,
+  strideRun: 1.35,
+  /** turbo spool-up and spool-down time constants (s) */
+  spoolUp: 0.55,
+  spoolDown: 0.35,
+  /** club music tempo (bpm) */
+  clubBpm: 122,
+};

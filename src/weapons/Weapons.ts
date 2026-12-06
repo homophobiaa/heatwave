@@ -171,7 +171,7 @@ export class Weapons {
       if (hit.ped !== undefined) { this.life.knock(hit.ped, hx / hl, hz / hl, c.force); anyHit = true; }
       if (hit.car) { this.traffic.damage(hit.car, c.damage, hx / hl, hz / hl); anyHit = true; }
       if (hit.obj !== undefined) { this.onCarHit?.(hit.obj, c.damage, hx / hl, hz / hl); anyHit = true; }
-      if (hit.kind === 'metal' && k < 2) this.audio.ping();
+      if (k < 2) this.audio.bulletHit(hit.kind, end.x, end.y, end.z);
     }
     if (anyHit) this.hitMarker = 0.18;
     this.fx.muzzle(this.muzzle, fwd, id === 'shotgun');

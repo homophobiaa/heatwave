@@ -51,7 +51,8 @@ export class OnFoot {
   climb: { t: number; dur: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number } | null = null;
   /** 0..1 progress of the current climb, or -1 (for the animation) */
   get climbing() { return this.climb ? this.climb.t / this.climb.dur : -1; }
-  private surf: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
+  /** the ground under the player's feet (for footstep sounds) */
+  readonly surf: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
 
   constructor(private net: RoadNetwork, private col: StaticColliders) {}
 

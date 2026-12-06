@@ -52,6 +52,8 @@ export class VehiclePhysics {
   surface: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
   impact = 0; // last impact strength (consumed by effects)
   impactTag = '';
+  /** speed (m/s) the body slid along whatever it touched this step: scraping (consumed by audio) */
+  scrape = 0;
   inWater = 0;
   reversing = false;
   braking = false;
@@ -567,6 +569,8 @@ export class VehiclePhysics {
       // angular velocity w about y: v = w × r -> (w*rz, -w*rx)
       const vpx = this.vx + this.yawRate * rz, vpz = this.vz - this.yawRate * rx;
       const vn = vpx * c.nx + vpz * c.nz;
+      // touching and sliding along it (even when not pushing in): the body scrapes
+      if (vn < 0.5) this.scrape = Math.max(this.scrape, Math.abs(-vpx * c.nz + vpz * c.nx));
       if (vn >= 0) continue;
       const rCrossN = rz * c.nx - rx * c.nz; // effective lever (consistent with above)
       const e = 0.18;

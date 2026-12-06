@@ -38,6 +38,7 @@ import { WeaponFX } from '../weapons/WeaponFX';
 import { Melee } from '../weapons/Melee';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
 import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
+import { AUDIO_CONFIG, FOOT_CONFIG } from '../config';
 import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
@@ -321,7 +322,7 @@ export class Game {
     if (id.startsWith('aud.')) {
       const a = this.audio;
       a.volume = S.num('aud.master'); a.muted = S.bool('aud.mute');
-      a.levels = { engine: S.num('aud.engine'), effects: S.num('aud.effects'), ambience: S.num('aud.ambience') };
+      a.levels = { engine: S.num('aud.engine'), effects: S.num('aud.effects'), ambience: S.num('aud.ambience'), music: S.num('aud.music') };
       a.applyVolume();
       return;
     }
@@ -756,7 +757,7 @@ export class Game {
       // other cars' crashes are heard from where they happen
       if (h.a !== 'player') {
         const d = Math.hypot(h.x - P.x, h.z - P.z);
-        if (h.speed > 3 && d < 60) this.audio.impact(h.speed * (1 - d / 60));
+        if (h.speed > 3 && d < 90) this.audio.impact(h.speed, 'car', h.x, this.car.y, h.z);
       }
     }
     W.hits.length = 0;
@@ -816,6 +817,7 @@ export class Game {
       this.foot.place(c.x + lx * side * 1.75 + fx * 0.4, c.z + lz * side * 1.75 + fz * 0.4, c.heading + side * Math.PI / 2, c.y);
       this.onFoot = true;
       this.foot.visual.root.visible = true;
+      this.doorSound();
       this.chase.startFoot(c.heading);
       $('speedo').classList.add('hidden');
       $('weapon').classList.remove('hidden');
@@ -860,7 +862,14 @@ export class Game {
       const def = vehicle(this.visual.shapeName);
       this.toast(`${target.kind === 'traffic' ? 'CARJACKED' : 'NEW RIDE'} · ${def.make} ${def.model}`.toUpperCase());
     }
+    this.doorSound();
     this.seatPlayer();
+  }
+
+  /** a car door opening, then shutting behind the player */
+  private doorSound() {
+    this.audio.door(true);
+    setTimeout(() => this.audio.door(false), 650);
   }
 
   /** the player sits in their car: HUD, camera and weapons switch to driving */
@@ -1045,7 +1054,7 @@ export class Game {
 
     // impacts
     if (this.car.impact > 2.5) {
-      this.audio.impact(this.car.impact);
+      this.audio.impact(this.car.impact, this.car.impactTag);
       if (!this.onFoot) inp.rumble(this.car.impact / 14, this.car.impact / 9, 120 + this.car.impact * 12);
       this.chase.trauma = Math.min(1, this.chase.trauma + this.car.impact / 18);
     }
@@ -1082,7 +1091,17 @@ export class Game {
       rpm: this.car.rpm, throttle: this.car.throttle, speed: this.car.speed,
       slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),
       gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.act('horn'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt, engine: vehicle(this.visual.shapeName).audio,
+      gear: this.car.gear, surface: this.car.surface.type, tune: { engine: this.visual.perf.engine, turbo: this.visual.perf.turbo, exhaust: this.visual.mods.exhaust },
+      night: GLOBAL_UNIFORMS.uNight.value, room: this.garageAt ? 'garage' : this.indoor?.kind ?? null, inCar: this.started && !this.onFoot && this.chase.mode === 3,
+      clubDist: this.clubDistance(P.x, P.z), scrape: this.onFoot ? 0 : this.car.scrape,
     });
+    this.car.scrape = 0;
+    this.footsteps(dt);
+    {
+      const cp = this.camera.position, fw = this.camera.getWorldDirection(this.tmpDir);
+      this.audio.listen(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z);
+      this.audio.updateTraffic(this.traffic.cars, cp.x, cp.z, dt);
+    }
     perf.mark('audio');
     this.camera.updateMatrixWorld();
     this.smoke.prepare(this.camera, this.env.lightDir, this.env.sun, this.env.hemi, (this.visual as any).tailLight as THREE.PointLight | undefined);
@@ -1095,6 +1114,33 @@ export class Game {
     perf.gpuEnd();
     perf.mark('render');
     inp.endFrame();
+  }
+
+  private tmpDir = new THREE.Vector3();
+  private stepDist = 0;
+  private wasAirborne = false;
+
+  /** nearest nightclub, for its music through the walls */
+  private clubDistance(x: number, z: number) {
+    let best = 1e9;
+    for (const v of this.world.venues.list) if (v.kind === 'club') best = Math.min(best, Math.hypot(v.door.x - x, v.door.z - z));
+    return best;
+  }
+
+  /** footsteps by surface: one per stride while walking or running, and a landing thump */
+  private footsteps(dt: number) {
+    const f = this.foot;
+    if (!this.onFoot || !this.started) { this.stepDist = 0; this.wasAirborne = false; return; }
+    const ground = this.indoor ? this.indoor.kind : f.surf.type;
+    if (this.wasAirborne && !f.airborne) this.audio.land(ground, 2 + f.land * 8);
+    this.wasAirborne = f.airborne;
+    if (f.airborne) return;
+    const sp = f.speed;
+    if (sp < 0.4) { this.stepDist = Math.min(this.stepDist, 0.3); return; }
+    const run = sp > FOOT_CONFIG.walkSpeed * 1.2;
+    this.stepDist += sp * dt;
+    const stride = run ? AUDIO_CONFIG.strideRun : AUDIO_CONFIG.strideWalk;
+    if (this.stepDist >= stride) { this.stepDist -= stride; this.audio.footstep(ground, run, f.crouched); }
   }
 
   /** stat groups shown by the F3 overlay (all measured from live state) */
@@ -1221,7 +1267,7 @@ export class Game {
       const self = e.rocket ? -1 : 0.5;
       this.fx.explosion(new THREE.Vector3(e.x, e.y, e.z));
       const d = Math.hypot(e.x - P.x, e.z - P.z);
-      this.audio.explosion(d);
+      this.audio.explosion(d, e.x, e.y, e.z);
       this.world.life.blast(e.x, e.z, R);
       this.traffic.blast(e.x, e.z, R);
       this.chase.trauma = Math.min(1, this.chase.trauma + Math.max(0, 1 - d / 60) * 0.9);

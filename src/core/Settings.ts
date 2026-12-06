@@ -96,7 +96,7 @@ export const SETTINGS: SettingDef[] = [
   { id: 'aud.engine', tab: 'audio', group: 'Volume', label: 'Engine', kind: 'slider', def: 1, min: 0, max: 1, step: 0.05, fmt: pct, desc: 'Your engine, exhaust pops and crackles.' },
   { id: 'aud.effects', tab: 'audio', group: 'Volume', label: 'Effects', kind: 'slider', def: 1, min: 0, max: 1, step: 0.05, fmt: pct, desc: 'Tyres, horn, crashes, gunfire and explosions.' },
   { id: 'aud.ambience', tab: 'audio', group: 'Volume', label: 'Environment', kind: 'slider', def: 1, min: 0, max: 1, step: 0.05, fmt: pct, desc: 'Wind, ocean surf and city noise.' },
-  { id: 'aud.music', tab: 'audio', group: 'Volume', label: 'Music', kind: 'slider', def: 0.7, min: 0, max: 1, step: 0.05, fmt: pct, desc: 'Radio and soundtrack. There is no music yet; this is kept for when it arrives.' },
+  { id: 'aud.music', tab: 'audio', group: 'Volume', label: 'Music', kind: 'slider', def: 0.7, min: 0, max: 1, step: 0.05, fmt: pct, desc: 'Music playing in the world, such as the club on the strip.' },
   { id: 'aud.mute', tab: 'audio', group: 'Volume', label: 'Mute all', kind: 'toggle', def: false, desc: 'Silence everything without losing your volume levels.' },
   { id: 'aud.unfocused', tab: 'audio', group: 'Behaviour', label: 'Sound in background', kind: 'toggle', def: false, desc: 'Keep playing sound when the game\'s tab or window is not in focus.' },
   // ---------- controls ----------
