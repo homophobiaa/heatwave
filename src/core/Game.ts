@@ -1154,6 +1154,7 @@ export class Game {
     const v = this.foot.visual;
     v.setWeapon(W.current);
     v.aim = W.aim;
+    v.reload = W.current && W.reloading > 0 ? 1 - W.reloading / WEAPON_CONFIG[W.current].reload : -1;
     const d = this.camera.getWorldDirection(new THREE.Vector3());
     v.aimPitch = Math.asin(Math.max(-1, Math.min(1, d.y))) + 0.04;
   }

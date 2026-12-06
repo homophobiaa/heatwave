@@ -237,6 +237,23 @@ export class AudioSystem {
     else one(t, 3200, 0.35);
   }
 
+  /** one reload noise: magazine out / in, slide or pump racked, a shell thumbed in, a rocket seated */
+  clack(kind: 'out' | 'in' | 'rack' | 'shell' | 'load') {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime;
+    const one = (at: number, freq: number, vol: number, len = 0.04, q = 4) => {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+      const g = ctx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + len);
+      src.connect(f).connect(g).connect(this.busFx); src.start(at, Math.random()); src.stop(at + len + 0.01);
+    };
+    if (kind === 'out') { one(t, 1500, 0.4); one(t + 0.05, 900, 0.25, 0.06); }
+    else if (kind === 'in') { one(t, 2200, 0.6); one(t + 0.03, 1200, 0.35); }
+    else if (kind === 'rack') { one(t, 2600, 0.55); one(t + 0.11, 3000, 0.6); one(t + 0.13, 1600, 0.4); }
+    else if (kind === 'shell') { one(t, 1900, 0.4, 0.035, 6); }
+    else { one(t, 700, 0.6, 0.1, 2); one(t + 0.06, 1800, 0.4); }
+  }
+
   /** bullet hitting a car: metallic ping */
   ping() {
     const ctx = this.ctx; if (!ctx) return;

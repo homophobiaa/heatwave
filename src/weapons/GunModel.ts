@@ -136,3 +136,30 @@ export function buildGun(id: WeaponId) {
   mesh.scale.setScalar(1.3);
   return mesh;
 }
+
+/**
+ * What the left hand carries during a reload, in the same hand space as the guns (+Y along the
+ * fingers' back, +Z forward): a magazine, a shotgun shell or a rocket.
+ */
+export function buildReloadProp(id: WeaponId) {
+  const b = new GeoBuilder();
+  if (id === 'pistol') {
+    b.setColor(BLACK); tilted(b, 0, 0, 0, 0.026, 0.1, 0.036, 0.2);
+    b.setColor(CHROME); bx(b, 0, 0.05, 0.004, 0.02, 0.008, 0.028);
+  } else if (id === 'smg') {
+    b.setColor(BLACK); tilted(b, 0, -0.02, 0, 0.026, 0.18, 0.04, 0.12);
+    b.setColor(0xc89b3c); bx(b, 0, 0.072, 0.008, 0.016, 0.01, 0.026);
+  } else if (id === 'shotgun') {
+    b.setColor(0xc4262e); b.geometry(new THREE.CylinderGeometry(0.0105, 0.0105, 0.055, 10), new THREE.Matrix4());
+    b.setColor(0xc89b3c); b.geometry(new THREE.CylinderGeometry(0.0115, 0.0115, 0.016, 10), new THREE.Matrix4().setPosition(0, -0.033, 0));
+  } else {
+    b.setColor(OLIVE_D);
+    b.geometry(new THREE.ConeGeometry(0.05, 0.2, 10), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0, 0.22));
+    b.setColor(OLIVE);
+    barrel(b, 0, 0, -0.2, 0.32, 0.042, 10);
+  }
+  shared ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6 });
+  const m = new THREE.Mesh(b.build(), shared);
+  m.castShadow = true;
+  return m;
+}

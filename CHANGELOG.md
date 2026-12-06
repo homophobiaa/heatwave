@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Reload animations
+- Every weapon now has a visible reload: the gun comes down across the chest and the free hand works it. Pistol and SMG drop the magazine, fetch a fresh one from the hip, slap it in and rack the slide; the shotgun thumbs in four shells and pumps; the bazooka takes a new rocket and pushes it into the front of the tube. Each step has its own sound.
+
 ### Weapon HUD
 - Weapons are shown as pictograms: a row of slots with the key, icon and a small name, and a large icon of the weapon in hand beside the ammo count.
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WEAPON_CONFIG, COMBAT_CONFIG, ROCKET_CONFIG, type WeaponId } from '../config';
 import { buildRocket } from './GunModel';
+import { RELOAD_BEATS } from './reloadAnim';
 import type { StaticColliders } from '../physics/Colliders';
 import type { RoadNetwork, SurfaceInfo } from '../world/roads/RoadNetwork';
 import type { Life } from '../world/Life';
@@ -79,7 +80,6 @@ export class Weapons {
     const c = this.cfg;
     if (!c || this.reloading > 0 || this.ammo[this.current!] >= c.mag) return;
     this.reloading = c.reload;
-    this.audio.click(true);
   }
 
   /** holster instantly (getting into a car) */
@@ -94,7 +94,11 @@ export class Weapons {
     const c = this.cfg;
     if (!c) { this.aim = Math.max(0, this.aim - dt * 6); return; }
     if (this.reloading > 0) {
+      // mechanical noises on the animation's beats
+      const p0 = 1 - this.reloading / c.reload;
       this.reloading -= dt;
+      const p1 = 1 - Math.max(0, this.reloading) / c.reload;
+      for (const [at, kind] of RELOAD_BEATS[this.current!]) if (at > p0 && at <= p1) this.audio.clack(kind);
       if (this.reloading <= 0) this.ammo[this.current!] = c.mag;
     }
     this.bloom = Math.max(0, this.bloom - dt * (c.spreadMax * 2.2));

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clamp } from '../utils/math';
 import { buildBodyParts, LODS, PIVOTS, PARENT, BONE_COUNT, Bone, Part, bit, type Look } from './Body';
-import { buildGun, MUZZLE } from '../weapons/GunModel';
+import { buildGun, buildReloadProp, MUZZLE } from '../weapons/GunModel';
+import { reloadPose, type ReloadPose } from '../weapons/reloadAnim';
 import { FOOT_CONFIG, type WeaponId } from '../config';
 
 /** the player's look: pink shirt, cream trousers, shades (the game's established outfit) */
@@ -12,6 +13,15 @@ export const PLAYER_LOOK: Look = {
 };
 
 const TAU = Math.PI * 2;
+
+/**
+ * Reload poses (joint angles x, y, z): the right arm's hold, and the left arm's key poses as
+ * upper arm + forearm. 'short' for pistol and SMG, 'long' for shotgun and bazooka.
+ */
+export const RELOAD_POSE = {
+  short: { ru: [-0.42, 0.3, 0.05], rf: [-1.3, 0, 0], rh: [-0.15, 0, 0.55], belt: [0.18, 0, 0.14, -0.4, 0, 0], gun: [-0.25, -0.55, 0, -1.4, -0.35, 0], rack: [-0.3, -0.55, 0, -1.55, -0.35, 0], front: [-1.15, -0.4, 0, -0.35, -0.1, 0] },
+  long: { ru: [-0.42, 0.3, 0.05], rf: [-1.05, 0, 0], rh: [-0.5, 0, 0.25], belt: [0.18, 0, 0.14, -0.4, 0, 0], gun: [-0.45, -0.5, 0, -1.05, -0.25, 0], rack: [-0.25, -0.45, 0, -1.3, -0.25, 0], front: [-1.15, -0.4, 0, -0.35, -0.1, 0] },
+};
 const strideRate = (v: number) => (TAU * v) / (1.3 + 0.25 * Math.max(0, v - 1.5));
 
 /**
@@ -38,6 +48,12 @@ export class CharacterVisual {
   /** aim pitch in radians (+ = up) */
   aimPitch = 0;
   private kick = 0;
+  /** reload progress 0..1, or -1 when not reloading */
+  reload = -1;
+  private rp: ReloadPose = { env: 0, lw: 1, front: 0, rack: 0, carry: false, jolt: 0 };
+  /** what the left hand carries while reloading (magazine, shell, rocket), one per weapon */
+  private offHand = new THREE.Group();
+  private props = new Map<WeaponId, THREE.Mesh>();
 
   constructor(look: Look = PLAYER_LOOK) {
     const parts = buildBodyParts(LODS[0], look);
@@ -60,12 +76,18 @@ export class CharacterVisual {
     this.hand.position.set(0, -0.075, 0.012);
     this.hand.rotation.x = Math.PI / 2;
     this.bones[Bone.RHand].add(this.hand);
+    this.offHand.position.set(0, -0.085, 0.02);
+    this.offHand.rotation.x = Math.PI / 2;
+    this.offHand.visible = false;
+    this.bones[Bone.LHand].add(this.offHand);
   }
 
   setWeapon(id: WeaponId | null) {
     this.weapon = id;
     if (id && !this.guns.has(id)) { const g = buildGun(id); this.guns.set(id, g); this.hand.add(g); }
     this.guns.forEach((g, k) => (g.visible = k === id));
+    if (id && !this.props.has(id)) { const m = buildReloadProp(id); this.props.set(id, m); this.offHand.add(m); }
+    this.props.forEach((m, k) => (m.visible = k === id));
   }
 
   /** recoil kick of the arms */
@@ -179,11 +201,33 @@ export class CharacterVisual {
     lerpE(Bone.LFore, -0.62, -0.25, 0, a * two);
     lerpE(Bone.Chest, E[Bone.Chest].x, 0.0, 0, a);
 
+    // reloading: the gun comes down in front of the chest, canted, and the left hand works it
+    const rp = this.weapon && this.reload >= 0 ? reloadPose(this.weapon, this.reload, this.rp) : null;
+    const rw = rp ? rp.env : 0;
+    if (rp && rw > 0) {
+      const T = RELOAD_POSE[this.weapon === 'rpg' || this.weapon === 'shotgun' ? 'long' : 'short'];
+      lerpE(Bone.RUpper, T.ru[0] + 0.12 * rp.jolt, T.ru[1], T.ru[2], rw);
+      lerpE(Bone.RFore, T.rf[0] - 0.1 * rp.jolt, T.rf[1], T.rf[2], rw);
+      lerpE(Bone.RHand, T.rh[0], T.rh[1], T.rh[2], rw);
+      // left arm: pocket ↔ magazine well, with reaches to the slide or the front of the tube
+      const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
+      const { belt: BELT, gun: GUN, rack: RACK, front: FRONT } = T;
+      let L = mix(BELT, GUN, rp.lw);
+      L = mix(L, RACK, rp.rack);
+      L = mix(L, FRONT, rp.front);
+      lerpE(Bone.LUpper, L[0], L[1], L[2], rw);
+      lerpE(Bone.LFore, L[3], L[4], L[5], rw);
+      lerpE(Bone.LHand, 0, 0, 0, rw);
+      lerpE(Bone.Chest, E[Bone.Chest].x + 0.12, 0.12, 0, rw);
+      lerpE(Bone.Head, E[Bone.Head].x + 0.3, 0.1, 0, rw);
+    }
+    this.offHand.visible = !!rp && rp.carry && rw > 0.3;
+
     // ease the joints towards the targets (aim follows tightly)
     const k = 1 - Math.exp(-dt * (airborne || climb >= 0 ? 18 : 14));
     for (let b = 0; b < BONE_COUNT; b++) {
       const r = this.bones[b].rotation, e = E[b];
-      const kk = a > 0.05 && (b === Bone.RUpper || b === Bone.RFore || b === Bone.LUpper || b === Bone.LFore) ? 1 : k;
+      const kk = (a > 0.05 || rw > 0.05) && (b === Bone.RUpper || b === Bone.RFore || b === Bone.LUpper || b === Bone.LFore) ? 1 : k;
       r.x += (e.x - r.x) * kk; r.y += (e.y - r.y) * kk; r.z += (e.z - r.z) * kk;
     }
     // pelvis height: stride bob and the landing dip
