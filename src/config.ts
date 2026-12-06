@@ -46,8 +46,13 @@ export const CAR_CONFIG = {
   bumpStop: 14, // bump-stop rate as a multiple of the spring rate
   bumpDamp: 0.75, // damping on compression and on rebound, as multiples of the damping ratio's figure
   reboundDamp: 1.5,
+  dampKnee: 0.25, // compression damping is linear up to this wheel speed (m/s), then
+  dampHigh: 0.3, // continues at this fraction of the slope (blow-off), so sharp bumps don't kick the body
+  droopSlack: 0.035, // a wheel this far past full droop still touches the road, unloaded (tyre and bushing give)
+  leanSag: 0.6, // pitch and roll from weight transfer lift an axle at most this fraction of the static sag
   // a tyre rolls up an edge (curb, bridge joint) at base + perSpeed x speed m/s; the damper sees at most damp m/s of it
-  tyreClimb: { base: 0.8, perSpeed: 0.45, damp: 1.5 },
+  tyreClimb: { base: 0.8, perSpeed: 0.45, damp: 1.5, max: 2.6 },
+  bumpMax: 1.6, // most a bump stop pushes one corner (per unit of the car's mass, in g): the tyre gives first
 
   // brakes
   brakeForce: 15500,

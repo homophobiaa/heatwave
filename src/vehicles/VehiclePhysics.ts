@@ -144,7 +144,8 @@ export class VehiclePhysics {
     const g = this.sampleGround(), h = this.hTyre;
     this.net.surfaceAt(this.x, this.z, this.y + 0.3, this.surface);
     // a tyre meeting an edge climbs it over a few centimetres of travel (its round envelope); it drops off at once
-    const rise = (C.tyreClimb.base + C.tyreClimb.perSpeed * this.speed) * dt;
+    // (at speed the sidewall squashes over a sharp edge, so the wheel can't be flung up faster than max)
+    const rise = Math.min(C.tyreClimb.base + C.tyreClimb.perSpeed * this.speed, C.tyreClimb.max) * dt;
     for (let i = 0; i < 4; i++) h[i] = g[i] > h[i] + rise && g[i] - h[i] < 0.45 ? h[i] + rise : g[i];
     const w = 2 * Math.PI * C.suspFreq, k = w * w, sag = G / k;
     const kc = k / 4, cc = (2 * C.suspZeta * w) / 4;
@@ -159,19 +160,28 @@ export class VehiclePhysics {
       const comp = h[i] - yb + sag;
       const gRate = clamp((h[i] - this.hPrev[i]) / dt, -C.tyreClimb.damp, C.tyreClimb.damp);
       this.hPrev[i] = h[i];
-      if (comp <= 0) continue;
+      // a wheel a little past full droop still has its tyre on the road (just unloaded)
+      if (comp <= -C.droopSlack) continue;
       n++;
-      // dampers resist rebound harder than bump; the bump stop is a stiff, well-damped rubber
+      if (comp <= 0) continue;
+      // dampers resist rebound harder than bump; the bump stop is stiff rubber that soaks up energy
+      // both ways, so a curb strike or landing doesn't spring the body back into the air
       const rel = gRate - ybDot, over = comp - sag - C.suspBump;
-      let f = kc * comp + cc * rel * (rel > 0 ? C.bumpDamp : C.reboundDamp);
-      if (over > 0) f += kc * C.bumpStop * over * (1 + over * 20) + (rel > 0 ? cc * 3 * rel : 0);
+      // compression damping is digressive (a real damper's blow-off valve): a sharp edge at speed
+      // doesn't hammer the body upward; rebound stays linear and firm so it settles without bouncing
+      const damp = rel > 0 ? C.bumpDamp * (Math.min(rel, C.dampKnee) + C.dampHigh * Math.max(0, rel - C.dampKnee)) : C.reboundDamp * rel;
+      let f = kc * comp + cc * damp;
+      if (over > 0) f += Math.max(0, Math.min(kc * C.bumpStop * over * (1 + over * 20), C.bumpMax * G) + cc * 3 * rel);
       if (f < 0) f = 0;
       Fy += f; Mp -= f * z; Mr -= f * x;
     }
-    // weight transfer leans the body the way the old tuned figures did: steady state equals the target angle
+    // weight transfer leans the body: steady state equals the target angle, which never lifts the
+    // unloaded end further than the springs can extend (else hard braking stood the car on its nose)
     const rg = C.rollGain, grip = n / 4;
-    const tPitch = clamp(-this.accelLong * 0.0075 * rg, -0.07 * rg, 0.07 * rg);
-    const tRoll = clamp(-this.accelLat * 0.0085 * rg, -0.085 * rg, 0.085 * rg);
+    const pMax = Math.min(0.07 * rg, (C.leanSag * sag) / Math.max(zf, -zr));
+    const rMax = Math.min(0.085 * rg, (C.leanSag * sag) / t);
+    const tPitch = clamp(-this.accelLong * 0.0075 * rg, -pMax, pMax);
+    const tRoll = clamp(-this.accelLat * 0.0085 * rg, -rMax, rMax);
     const wasAir = this.airborne, vyIn = this.vy;
     this.vy += (Fy - G) * dt;
     this.pitchVel += (Mp / Ip + Kp * tPitch * grip) * dt;
@@ -503,7 +513,8 @@ export class VehiclePhysics {
 
     // accelerations (for weight transfer / camera / suspension)
     const nvLong = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
-    const al = (nvLong - this.vLong) / dt;
+    // (clamped: a collision's jolt is not a braking force for the springs to lean on)
+    const al = clamp((nvLong - this.vLong) / dt, -16, 16);
     this.accelLong += (al - this.accelLong) * Math.min(1, dt * 10);
     const alat = this.yawRate * this.vLong;
     this.accelLat += (alat - this.accelLat) * Math.min(1, dt * 10);
