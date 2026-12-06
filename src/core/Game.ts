@@ -35,6 +35,7 @@ import type { Col, BoxCol } from '../physics/Colliders';
 import { CarWorld, CarBody, carInertia, type Candidate } from '../physics/CarBodies';
 import { WeaponFX } from '../weapons/WeaponFX';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
+import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
 import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
@@ -294,7 +295,7 @@ export class Game {
   /** one setting changed: apply it where it lives */
   private applySetting(id: string) {
     const S = settings;
-    if (id.startsWith('key.')) { this.input.rebound(); if (this.started) this.setHint(this.onFoot); return; }
+    if (id.startsWith('key.')) { this.input.rebound(); this.hudWeapon = ''; if (this.started) this.setHint(this.onFoot); return; }
     if (id.startsWith('gfx.')) {
       if (id === 'gfx.bloom' || id === 'gfx.bloomStrength') this.env.setBloom(S.bool('gfx.bloom'), S.num('gfx.bloomStrength'));
       else if (id === 'gfx.motion') this.env.speedFx = S.bool('gfx.motion');
@@ -1245,8 +1246,19 @@ export class Game {
     const id = W.current;
     const key = `${id}|${id ? W.ammo[id] : 0}|${W.reloading > 0}`;
     if (key !== this.hudWeapon) {
+      const slot: WeaponSlot = id ?? 'fists';
+      if (!this.hudWeapon) {
+        // build the slot row once, from the weapon order and the current key bindings
+        const slots: WeaponSlot[] = ['fists', ...WEAPON_ORDER];
+        $('weapon-slots').innerHTML = slots.map((w, i) => {
+          const key = keyLabel(keysOf(i === 0 ? 'unarmed' : `weapon${i}`).find(Boolean) ?? '').toUpperCase();
+          return `<div class="slot" data-w="${w}"><kbd>${key}</kbd>${weaponIcon(w)}<small>${SLOT_LABEL[w]}</small></div>`;
+        }).join('');
+      }
+      const icon = $('weapon-icon');
+      if (icon.dataset.w !== slot) { icon.dataset.w = slot; icon.innerHTML = weaponIcon(slot); }
       this.hudWeapon = key;
-      document.querySelectorAll('#weapon-slots span').forEach((s) => s.classList.toggle('on', (s as HTMLElement).dataset.w === (id ?? 'fists')));
+      document.querySelectorAll('#weapon-slots .slot').forEach((s) => s.classList.toggle('on', (s as HTMLElement).dataset.w === slot));
       $('weapon-name').textContent = id ? WEAPON_CONFIG[id].name : 'Unarmed';
       $('weapon-ammo').style.visibility = id ? 'visible' : 'hidden';
       if (id) {

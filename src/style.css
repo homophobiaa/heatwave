@@ -60,12 +60,22 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0614; c
 #xhair.relaxed { opacity: 0.45; }
 #xhair.hit i { background: #ff4f8b; }
 #weapon { position: absolute; right: 40px; bottom: 34px; text-align: right; font-family: 'Oswald', sans-serif; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
-#weapon-slots { display: flex; gap: 10px; justify-content: flex-end; font-size: 11px; letter-spacing: 0.2em; margin-bottom: 8px; }
-#weapon-slots span { opacity: 0.35; }
-#weapon-slots span.on { opacity: 1; color: #ff8fc4; }
-#weapon-name { font-size: 26px; font-weight: 700; font-style: italic; letter-spacing: 0.05em;
-  background: linear-gradient(180deg, #fff 30%, #ffd9ec); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 2px rgba(0,0,0,0.5)); }
-#weapon-ammo { margin-top: 2px; }
+#weapon svg { display: block; fill: currentColor; overflow: visible;
+  filter: drop-shadow(0 0 0.6px #000) drop-shadow(0 0 0.6px #000) drop-shadow(0 2px 3px rgba(0,0,0,0.55)); }
+/* the wheel of slots: small pictograms with their key and a tiny name */
+#weapon-slots { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 10px; }
+#weapon-slots .slot { position: relative; width: 56px; padding: 5px 4px 3px; border-radius: 4px; text-align: center; color: #fff;
+  background: rgba(10, 6, 20, 0.35); border-bottom: 2px solid transparent; opacity: 0.45; transition: opacity 0.15s, background 0.15s, transform 0.15s; }
+#weapon-slots .slot svg { width: 44px; height: 16.5px; margin: 0 auto; }
+#weapon-slots .slot small { display: block; margin-top: 3px; font-size: 8px; letter-spacing: 0.16em; white-space: nowrap; }
+#weapon-slots .slot kbd { position: absolute; left: 4px; top: 2px; font: 700 8px 'Oswald', sans-serif; opacity: 0.6; }
+#weapon-slots .slot.on { opacity: 1; background: rgba(255, 45, 122, 0.22); border-bottom-color: #ff5fa2; transform: translateY(-2px); }
+#weapon-slots .slot.on small { color: #ffc2de; }
+/* the weapon in hand: a large pictogram beside the ammo count */
+#weapon-main { display: flex; align-items: flex-end; justify-content: flex-end; gap: 14px; }
+#weapon-icon { color: #fff; }
+#weapon-icon svg { width: 128px; height: 48px; }
+#weapon-name { margin-top: 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: #ffd9ec; }
 #ammo-mag { font-size: 46px; font-weight: 700; font-style: italic; line-height: 1; }
 #ammo-mag.low { color: #ff5f7a; }
 #ammo-max { font-size: 16px; opacity: 0.7; margin-left: 6px; letter-spacing: 0.1em; }

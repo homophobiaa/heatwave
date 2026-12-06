@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Weapon HUD
+- Weapons are shown as pictograms: a row of slots with the key, icon and a small name, and a large icon of the weapon in hand beside the ammo count.
+
 ### Bazooka
 - A shoulder-fired rocket launcher (key 5): the rocket boosts out of the tube, trails smoke, drops slightly and explodes on whatever it hits, wrecking cars, throwing people and shoving the cars around it. One rocket per load.
 
