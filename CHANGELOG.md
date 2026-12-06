@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Smoother running, same look
+- Walking up to a building, or into a part of town you haven't been to yet, no longer freezes the game: every shader is compiled and every model uploaded while the game loads, instead of the first time it appears. Walking up to the club used to freeze for several seconds the first time.
+- The ground draws only the surface textures each spot actually shows instead of all of them everywhere: the same picture for less GPU work.
+
 ### New sound
 - Engines are now built cylinder by cylinder: every car fires each cylinder at its real crank angle, so a muscle car's cross-plane V8 burbles, a flat-plane supercar V8 shrieks, a straight six is smooth, a boxer four lopes, and V10s, V12s and the W16 each sound like themselves. Load sharpens the sound, lifting off makes it thin and crackle, and engine tunes, a fitted turbo and a freer exhaust change it.
 - Turbos whistle as they spool and dump with a blow-off hiss when you lift (fluttering on aftermarket kits), superchargers whine, electric cars hum and whine. Engines crank, catch and flare when you get in and shudder to a stop when you get out, doors open and shut, and gear changes pop.
