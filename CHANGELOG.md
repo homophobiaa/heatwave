@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### People fight back
+- Punch a man and he may square up instead of running: fists up, he closes in and throws rights at you, and each one that lands shoves you back with a red flash. He gives up if you pull a gun, get in a car or get away, and may get back up angry after being knocked down.
+
 ### Fists and kicks
 - Unarmed, you can fight: left mouse throws a jab, cross and uppercut combo, Q kicks, and holding right mouse raises your guard. You step in and turn to the nearest person in front of you. Punches make people stumble back and run; the uppercut, a kick or running out of health puts them on the ground, and you can kick them while they are down. Fists dent cars and thud off walls. The hands close into real fists (also round a gun's grip).
 

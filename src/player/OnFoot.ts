@@ -38,6 +38,8 @@ export class OnFoot {
   land = 0;
   /** seconds of reduced control after a hard landing */
   private recover = 0;
+  /** shove from a hit, decaying (m/s) */
+  private shx = 0; private shz = 0;
   /** vertical speed at the last touchdown (for effects/camera) */
   landedSpeed = 0;
   private contacts: Contact[] = [];
@@ -62,6 +64,12 @@ export class OnFoot {
     this.airborne = false;
     this.jumping = false; this.jumpQueued = 0; this.land = 0; this.recover = 0; this.sinceGround = 0;
     this.climb = null; this.crouched = false;
+  }
+
+  /** knocked back by a punch: shoved along (dx, dz) and slowed for a moment */
+  stagger(dx: number, dz: number, force: number) {
+    this.shx += dx * force; this.shz += dz * force;
+    this.recover = Math.max(this.recover, 0.4);
   }
 
   /** shift the walker (a lunge into a punch); collisions push them back out on the next update */
@@ -179,7 +187,8 @@ export class OnFoot {
     }
 
     // horizontal move, blocked by deep water
-    const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
+    const nx = this.x + (this.vx + this.shx) * dt, nz = this.z + (this.vz + this.shz) * dt;
+    const sd = Math.exp(-dt * 7); this.shx *= sd; this.shz *= sd;
     if (terrainHeight(nx, nz) > WATER_LEVEL - 0.6 || this.net.surfaceAt(nx, nz, this.y).h > terrainHeight(nx, nz) + 0.3) { this.x = nx; this.z = nz; }
     else { this.vx = 0; this.vz = 0; }
 

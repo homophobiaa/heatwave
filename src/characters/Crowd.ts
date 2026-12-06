@@ -13,7 +13,8 @@ import type { RNG } from '../utils/math';
  * per LOD (plus shadows). Detailed bodies are kept for the nearest people only.
  */
 
-export enum Pose { None, PhoneCall, Texting, HandsOnHips, ArmsCrossed, Limp, Sunbathe }
+/** Fight: fists up; pass Fight + 0.9 * punch progress (0..1) to throw a right cross */
+export enum Pose { None, PhoneCall, Texting, HandsOnHips, ArmsCrossed, Limp, Sunbathe, Fight }
 
 const piv = PIVOTS.map((p) => `vec3(${p.map((v) => v.toFixed(4)).join(',')})`).join(',');
 const par = PARENT.join(',');
@@ -26,14 +27,14 @@ attribute vec4 iColB;
 uniform float uTime;
 const vec3 PIV[15] = vec3[15](${piv});
 const int PAR[15] = int[15](${par});
-float cPh, cWalk, cRun, cLook, cSeed; int cPose;
+float cPh, cWalk, cRun, cLook, cSeed, cPunch; int cPose;
 vec3 unpackRGB(float f) {
   float r = floor(f / 65536.0); float g = floor((f - r * 65536.0) / 256.0); float b = f - r * 65536.0 - g * 256.0;
   return vec3(r, g, b) / 255.0;
 }
 void charSetup() {
   cPh = iAnim.x; float g = iAnim.y; cWalk = clamp(g, 0.0, 1.0); cRun = clamp(g - 1.0, 0.0, 1.0);
-  cPose = int(iAnim.z + 0.5); cLook = iAnim.w; cSeed = fract(iColA.y * 0.000137 + iColB.x * 0.000291);
+  cPose = iAnim.z > 6.5 ? 7 : int(iAnim.z + 0.5); cPunch = clamp((iAnim.z - 7.0) / 0.9, 0.0, 1.0); cLook = iAnim.w; cSeed = fract(iColA.y * 0.000137 + iColB.x * 0.000291);
 }
 mat3 eul(vec3 e) {
   float cx = cos(e.x), sx = sin(e.x), cy = cos(e.y), sy = sin(e.y), cz = cos(e.z), sz = sin(e.z);
@@ -68,6 +69,15 @@ vec4 poseEuler(int b) {
     if (b == 3 || b == 6) return vec4(-0.08, 0.0, 0.14 * L, 1.0);
     if (b == 4 || b == 7) return vec4(0.25, 0.0, 0.0, 1.0);
     if (b == 2) return vec4(0.0, 0.5, 0.15, 1.0);
+  } else if (cPose == 7) { // fighting: fists up, a right cross thrown through cPunch 0..1
+    float k = smoothstep(0.15, 0.5, cPunch) * (1.0 - smoothstep(0.55, 0.95, cPunch));
+    if (b == 1) return vec4(0.08 + 0.06 * k, -0.2 + 0.62 * k, 0.0, 1.0);
+    if (b == 2) return vec4(0.06, 0.2 - 0.55 * k, 0.0, 1.0);
+    if (b == 9) return vec4(-0.55, -0.45, 0.0, 1.0);
+    if (b == 10) return vec4(-2.0, 0.0, 0.0, 1.0);
+    if (b == 12) return vec4(mix(-0.45, -1.55, k), mix(0.5, -0.12, k), 0.0, 1.0);
+    if (b == 13) return vec4(mix(-2.15, -0.08, k), 0.0, 0.0, 1.0);
+    if (b == 11 || b == 14) return vec4(0.0, 0.0, 0.0, 1.0);
   } else if (cPose == 6) { // sunbathing on the back
     if (b == 9 || b == 12) return vec4(0.0, 0.0, 0.28 * L, 1.0);
     if (b == 10 || b == 13) return vec4(-0.1, 0.0, 0.0, 1.0);
@@ -112,6 +122,12 @@ void charPose(inout vec3 p, inout vec3 n) {
     if (((m >> (part - 1)) & 1) == 0) { p = vec3(0.0, -50.0, 0.0); return; }
   }
   int j = int(aChar.x + 0.5);
+  // fighting: fingers folded in towards the knuckles, so the hands read as fists
+  if (cPose == 7 && (j == 11 || j == 14)) {
+    vec3 q = p - PIV[j];
+    if (q.y < -0.075) q.y = -0.075 + (q.y + 0.075) * 0.3;
+    p = PIV[j] + q;
+  }
   for (int k = 0; k < 4; k++) {
     if (j < 0) break;
     mat3 R = eul(boneEuler(j));

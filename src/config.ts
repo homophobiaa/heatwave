@@ -233,6 +233,11 @@ export const MELEE_CONFIG = {
   pedHealth: 100,
   /** how long a punched pedestrian stumbles back (s) */
   staggerTime: 0.5,
+  /**
+   * Men who are punched may fight back: chance per hit, how long they keep at it (s), their punch
+   * (seconds, reach m, shove on the player m/s, pause between punches s) and closing speeds (m/s).
+   */
+  pedFight: { chance: 0.6, time: 14, attack: 0.55, reach: 1.15, force: 3.4, cooldown: 1.0, approach: 2.6, run: 4.6, giveUp: 25 },
   moves: {
     jab: { dur: 0.3, a: 0.3, b: 0.48, damage: 18, force: 2.2, lunge: 1.4, knock: false, kick: false },
     cross: { dur: 0.38, a: 0.34, b: 0.52, damage: 26, force: 2.8, lunge: 1.8, knock: false, kick: false },

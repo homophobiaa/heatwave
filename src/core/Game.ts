@@ -170,6 +170,15 @@ export class Game {
     this.weapons = new Weapons(this.world.colliders, this.world.net, this.world.life, this.traffic, this.fx, this.audio);
     this.weapons.onCarHit = (t, dmg) => this.hitCar(t, dmg);
     this.melee = new Melee(this.world.life, this.audio, this.weapons);
+    this.world.life.onPlayerHit = (dx, dz, f) => {
+      if (!this.onFoot) return;
+      this.foot.stagger(dx, dz, f);
+      this.chase.recoil(0.04, 0.45);
+      this.audio.punch('flesh', 1.1);
+      this.input.rumble(0.6, 0.8, 140);
+      const el = $('hurt');
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    };
     for (const p of this.world.parked) this.parkedByCol.set(p.col, p);
     this.spawn();
     this.applyQuality(false);
@@ -1024,6 +1033,7 @@ export class Game {
     const P = this.focus();
     const c = this.car;
     const carBox = this.onFoot ? null : { x: c.x, y: c.y, z: c.z, h: c.heading, hx: c.C.halfWidth, hz: c.C.halfLength, vx: c.vx, vz: c.vz, speed: Math.hypot(c.vx, c.vz) };
+    this.world.life.playerArmed = this.onFoot && !!this.weapons.current;
     this.world.life.update(dt, P.x, P.z, carBox, GLOBAL_UNIFORMS.uTime.value);
     perf.mark('pedestrians');
 

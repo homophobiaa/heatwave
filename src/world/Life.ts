@@ -21,6 +21,10 @@ interface Ped {
   ret: number; rx: number; rz: number;
   /** health against fists (restored on getting up) and seconds left stumbling from a punch */
   hp: number; hurt: number;
+  /** men may fight back: seconds left fighting, punch progress (-1 none), pause before the next, landed yet */
+  male: boolean; fight: number; atk: number; cd: number; atkHit: boolean;
+  /** seconds the walk back to the path takes (ret counts down from it) */
+  retT: number;
   /** appearance, held pose, gait phase (rad) and smoothed gait speed (0 stand, 1 walk, 2 run) */
   look: CrowdLook; pose: Pose; anim: number; gait: number;
 }
@@ -47,6 +51,11 @@ export class Life {
 
   constructor(private net: RoadNetwork) {}
 
+  /** a fighting pedestrian's punch landed on the player: direction (unit) and shove (m/s) */
+  onPlayerHit?: (dx: number, dz: number, force: number) => void;
+  /** the player has a gun out: fighters back off and run */
+  playerArmed = false;
+
   build(count = 950) {
     const r = this.rng;
     // sidewalk walkers on busy streets
@@ -63,7 +72,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
     }
     // beach-goers (static, standing or lying)
     const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];
@@ -233,12 +242,17 @@ export class Life {
       p.hp -= damage;
       if (p.hp <= 0 || knock) this.knock(hit, dx, dz, force);
       else {
-        // stumble back facing the attacker, then run away
+        // stumble back facing the attacker, then run away, or (some men) square up
         p.ang = Math.atan2(-dx, -dz);
         p.flee = p.hurt = MELEE_CONFIG.staggerTime;
         p.fvx = dx * force; p.fvz = dz * force;
-        p.panic = COMBAT_CONFIG.panicTime;
-        this.fleeFrom(p, x, z);
+        const F = MELEE_CONFIG.pedFight;
+        if (p.male && (p.fight > 0 || this.rng.next() < F.chance)) {
+          p.fight = F.time; p.panic = 0; p.atk = -1; p.cd = 0.3;
+        } else {
+          p.panic = COMBAT_CONFIG.panicTime;
+          this.fleeFrom(p, x, z);
+        }
       }
     }
     this.panic(x, z, 14);
@@ -322,7 +336,7 @@ export class Life {
       const d2 = dxp * dxp + dzp * dzp;
       if (d2 > 260 * 260 && p.flee <= 0) {
         // far away: cheap update, hide, forget any knock-down
-        p.down = 0; p.fall = 0; p.panic = 0;
+        p.down = 0; p.fall = 0; p.panic = 0; p.fight = 0;
         p.s += p.dir * p.speed * dt;
         if (p.s < 0 || p.s > p.e.length) { p.dir *= -1; p.s = Math.max(0, Math.min(p.e.length, p.s)); }
         const pt = this.net.pointAt(p.e, p.s);
@@ -344,7 +358,12 @@ export class Life {
             p.kvx *= f; p.kvz *= f;
             p.ky = this.net.surfaceAt(p.kx, p.kz, p.ky + 0.4, this.surf).h;
           }
-          if (p.down <= 0) { p.panic = COMBAT_CONFIG.panicTime; p.hp = MELEE_CONFIG.pedHealth; this.fleeFrom(p, px, pz); }
+          if (p.down <= 0) {
+            p.hp = MELEE_CONFIG.pedHealth;
+            // a fighter who was knocked down gets up angry half the time
+            if (p.fight > 0 && !this.playerArmed && this.rng.next() < 0.5) { p.fight = MELEE_CONFIG.pedFight.time; p.atk = -1; p.cd = 0.6; p.kx = p.x; p.kz = p.z; }
+            else { p.fight = 0; p.panic = COMBAT_CONFIG.panicTime; this.fleeFrom(p, px, pz); }
+          }
         } else p.fall = Math.max(0, p.fall - dt * 1.8);
         // ease the fall (fast start, settle) and blend back to the path while getting up
         const f = p.fall, e = 1 - (1 - f) * (1 - f);
@@ -354,6 +373,8 @@ export class Life {
         const w = p.down > 0 ? 1 : f;
         p.x = pathX + (p.kx - pathX) * w; p.z = pathZ + (p.kz - pathZ) * w; p.y = pathY + (p.ky - pathY) * w;
         if (p.down <= 0 && p.fall <= 0) p.flee = 0;
+        // a fighter getting up stays where they fell instead of blending back to the path
+        if (p.fight > 0 && p.down <= 0) { p.x = p.kx; p.z = p.kz; p.y = p.ky; }
       } else if (p.flee > 0) {
         // diving out of the way
         p.flee -= dt;
@@ -369,8 +390,38 @@ export class Life {
           p.ang = Math.atan2(p.fvx, p.fvz);
           v = Math.max(4.5, Math.hypot(p.fvx, p.fvz));
         }
-        if (p.flee <= 0) { p.ret = 0.8; p.rx = p.x; p.rz = p.z; } // walk back to the path
+        if (p.flee <= 0 && p.fight <= 0) { p.ret = p.retT = 0.8; p.rx = p.x; p.rz = p.z; } // walk back to the path
         if (car) this.carCheck(i, car);
+      } else if (p.fight > 0) {
+        // squaring up to the player: close in, throw punches, give up when out-gunned or left behind
+        const F = MELEE_CONFIG.pedFight;
+        const dx = px - p.x, dz = pz - p.z, d = Math.hypot(dx, dz) || 1;
+        p.fight -= dt;
+        if (car || this.playerArmed || d > F.giveUp) {
+          p.fight = 0;
+          if (this.playerArmed) { p.panic = COMBAT_CONFIG.panicTime; this.fleeFrom(p, px, pz); }
+        }
+        p.ang = Math.atan2(dx, dz);
+        if (p.atk >= 0) {
+          p.atk += dt / F.attack;
+          if (!p.atkHit && p.atk >= 0.5) { p.atkHit = true; if (d < F.reach + 0.25) this.onPlayerHit?.(dx / d, dz / d, F.force); }
+          if (p.atk >= 1) { p.atk = -1; p.cd = F.cooldown * (0.6 + 0.8 * this.rng.next()); }
+        } else {
+          p.cd -= dt;
+          const gap = d - 0.95;
+          if (gap > 0.05) {
+            const sp = Math.min(d > 5 ? F.run : F.approach, gap / dt);
+            p.x += (dx / d) * sp * dt; p.z += (dz / d) * sp * dt;
+            v = sp;
+          } else if (p.cd <= 0) { p.atk = 0; p.atkHit = false; }
+        }
+        p.y = this.net.surfaceAt(p.x, p.z, p.y + 0.4, this.surf).h;
+        if (p.fight <= 0) {
+          // walk back to the path at a walking pace
+          const pt = this.net.pointAt(p.e, p.s);
+          p.rx = p.x; p.rz = p.z; p.atk = -1;
+          p.retT = p.ret = Math.max(0.8, Math.hypot(pt.x - pt.tz * p.off - p.x, pt.z + pt.tx * p.off - p.z) / 1.6);
+        }
       } else {
         const running = p.panic > 0;
         if (running) p.panic -= dt;
@@ -385,7 +436,7 @@ export class Life {
         v = running ? 5.2 : p.standing ? 0 : p.speed;
         if (p.ret > 0) {
           // after a dive: ease back onto the path instead of snapping to it
-          const w = p.ret / 0.8, e = w * w * (3 - 2 * w);
+          const w = p.ret / p.retT, e = w * w * (3 - 2 * w);
           const bx = p.rx - p.x, bz = p.rz - p.z;
           p.x += bx * e; p.z += bz * e;
           if (Math.hypot(bx, bz) > 0.05) { p.ang = Math.atan2(-bx, -bz); v = Math.max(v, 2.2); }
@@ -398,7 +449,7 @@ export class Life {
       p.anim = (p.anim + strideRate(v) * dt) % (TAU * 64);
       p.gait += (gaitOf(v) - p.gait) * Math.min(1, dt * 6);
       const down = p.fall > 0.25;
-      const pose = down ? Pose.Limp : p.panic > 0 || p.flee > 0 ? Pose.None : p.pose;
+      const pose = down ? Pose.Limp : p.fight > 0 && p.flee <= 0 ? Pose.Fight + 0.9 * Math.max(0, p.atk) : p.panic > 0 || p.flee > 0 ? Pose.None : p.pose;
       const lookYaw = p.standing && !down ? Math.sin(t * 0.25 + p.phase) * 0.45 : 0;
       crowd.add(p.look, Math.sqrt(d2), p.x, p.y + (tilt ? 0.11 * Math.sin(tilt) : 0), p.z, p.ang, tilt, p.anim, down ? 0 : p.gait, pose, lookYaw);
     }
