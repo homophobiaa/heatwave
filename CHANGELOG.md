@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Suspension
+- Cars now ride on a spring and damper at each wheel. Mounting a curb lifts one corner and the body rolls over onto it instead of the whole car snapping up; tyres roll up edges, wheels drop into dips and hang in the air, landings compress onto the bump stops and settle without bouncing back up. Soft SUVs ride lower-frequency, floatier springs with more travel than stiff sports cars, and garage suspension upgrades and lowering change how the car leans and how much travel it has.
+
 ### Every car gets a real body
 - The 27 roster cars that still used the old generic shape now have lofted bodies like the hero cars, drawn from each car's own proportions: real glass outlines and pillars, wheel arches, opening doors, hood and boot, and their own lamps, grilles, badges and trim. Pickups get a load bed, the work van gets framed windows in its rear doors.
 

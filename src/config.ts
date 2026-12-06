@@ -36,9 +36,18 @@ export const CAR_CONFIG = {
   drag: 0.36,
   rolling: 11,
 
-  // visual suspension
-  rollGain: 1, // body roll and pitch multiplier
-  suspStiffness: 70, // spring rate of the body motion
+  // suspension: a spring and damper at each wheel carries the body (heave, pitch, roll)
+  axleF: 1.3, // z of the front and rear axles in the car's frame (m)
+  axleR: -1.35,
+  rollGain: 1, // how far the body leans under cornering, braking and acceleration
+  suspFreq: 2.0, // body bounce frequency on its springs (Hz): ~1.3 soft SUV .. 2.3 stiff sports car
+  suspZeta: 0.45, // damping ratio (0.3 floaty .. 0.6 tied down)
+  suspBump: 0.1, // wheel travel above the resting ride height before the bump stop (m)
+  bumpStop: 14, // bump-stop rate as a multiple of the spring rate
+  bumpDamp: 0.75, // damping on compression and on rebound, as multiples of the damping ratio's figure
+  reboundDamp: 1.5,
+  // a tyre rolls up an edge (curb, bridge joint) at base + perSpeed x speed m/s; the damper sees at most damp m/s of it
+  tyreClimb: { base: 0.8, perSpeed: 0.45, damp: 1.5 },
 
   // brakes
   brakeForce: 15500,

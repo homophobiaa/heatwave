@@ -30,8 +30,20 @@ export class VehiclePhysics {
   wheelRot = [0, 0, 0, 0];
   vLong = 0; vLat = 0;
   accelLong = 0; accelLat = 0;
+  /** body attitude on the springs: pitch (nose down +), roll (left side down +), rad, and their rates */
   pitch = 0; roll = 0; pitchVel = 0; rollVel = 0;
+  /** the ground plane under the wheels (front up +, left up +) */
   groundPitch = 0; groundRoll = 0;
+  /** height of each tyre's contact point, wheels in order front-right, front-left, rear-right, rear-left */
+  wheelY = [0, 0, 0, 0];
+  /** suspension compression past the resting ride height per wheel (m; negative = hanging) */
+  wheelTravel = [0, 0, 0, 0];
+  /** wheels touching the ground */
+  contacts4 = 4;
+  private hPrev = [0, 0, 0, 0];
+  private hNow = [0, 0, 0, 0];
+  /** the height each tyre's contact patch actually follows (a tyre rolls up an edge rather than jumping it) */
+  private hTyre = [0, 0, 0, 0];
   airborne = false;
   airTime = 0;
   rearSlip = 0; frontSlip = 0; wheelspinAmt = 0;
@@ -88,8 +100,105 @@ export class VehiclePhysics {
     this.inWater = 0;
     this.pbTime = 0;
     this.driftTimer = 0; this.driftAmt = 0;
-    this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
+    this.rest(1);
     this.savePrev(); this.interp(1);
+  }
+
+  /** the four wheel positions in the car's frame (x left +, z forward +): FR, FL, RR, RL */
+  private cornerX(i: number) { return (i & 1 ? 1 : -1) * this.C.track / 2; }
+  private cornerZ(i: number) { return i < 2 ? this.C.axleF : this.C.axleR; }
+
+  /** sample the ground under each wheel and the plane through them */
+  private sampleGround() {
+    const S = this.sTmp, h = this.hNow;
+    for (let i = 0; i < 4; i++) h[i] = this.groundAt(this.cornerX(i), this.cornerZ(i), S);
+    const zf = this.C.axleF, zr = this.C.axleR, t = this.C.track;
+    this.groundPitch = Math.atan2((h[0] + h[1]) / 2 - (h[2] + h[3]) / 2, zf - zr);
+    this.groundRoll = Math.atan2((h[1] + h[3]) / 2 - (h[0] + h[2]) / 2, t);
+    return h;
+  }
+
+  /** settle the body onto the ground under the wheels (k = 1 at once, less to ease there) */
+  private rest(k: number) {
+    const h = this.sampleGround();
+    const y = (h[0] + h[1] + h[2] + h[3]) / 4;
+    this.y += (y - this.y) * k;
+    this.pitch += (-this.groundPitch - this.pitch) * k;
+    this.roll += (-this.groundRoll - this.roll) * k;
+    this.vy = this.pitchVel = this.rollVel = 0;
+    for (let i = 0; i < 4; i++) { this.hPrev[i] = this.hTyre[i] = this.wheelY[i] = h[i]; this.wheelTravel[i] = 0; }
+    this.prevGround = y;
+    this.contacts4 = 4;
+  }
+
+  /**
+   * Suspension: a spring and damper at each wheel holds the body up. The body heaves, pitches and
+   * rolls from the four wheel forces plus the inertia of braking, accelerating and cornering, so a
+   * curb lifts one corner and the rest follows through the springs instead of the whole car snapping.
+   * Travel past the bump stop gets a stiff progressive spring; a wheel past full droop leaves the road.
+   */
+  private suspend(dt: number) {
+    const C = this.C;
+    const g = this.sampleGround(), h = this.hTyre;
+    this.net.surfaceAt(this.x, this.z, this.y + 0.3, this.surface);
+    // a tyre meeting an edge climbs it over a few centimetres of travel (its round envelope); it drops off at once
+    const rise = (C.tyreClimb.base + C.tyreClimb.perSpeed * this.speed) * dt;
+    for (let i = 0; i < 4; i++) h[i] = g[i] > h[i] + rise && g[i] - h[i] < 0.45 ? h[i] + rise : g[i];
+    const w = 2 * Math.PI * C.suspFreq, k = w * w, sag = G / k;
+    const kc = k / 4, cc = (2 * C.suspZeta * w) / 4;
+    const Ip = (0.55 * C.halfLength) ** 2, Ir = (0.8 * C.halfWidth) ** 2;
+    const zf = C.axleF, zr = C.axleR, t = C.track / 2;
+    const Kp = (kc * 2 * (zf * zf + zr * zr)) / Ip, Kr = (kc * 4 * t * t) / Ir;
+    let Fy = 0, Mp = 0, Mr = 0, n = 0;
+    for (let i = 0; i < 4; i++) {
+      const x = this.cornerX(i), z = this.cornerZ(i);
+      const yb = this.y - this.pitch * z - this.roll * x;
+      const ybDot = this.vy - this.pitchVel * z - this.rollVel * x;
+      const comp = h[i] - yb + sag;
+      const gRate = clamp((h[i] - this.hPrev[i]) / dt, -C.tyreClimb.damp, C.tyreClimb.damp);
+      this.hPrev[i] = h[i];
+      if (comp <= 0) continue;
+      n++;
+      // dampers resist rebound harder than bump; the bump stop is a stiff, well-damped rubber
+      const rel = gRate - ybDot, over = comp - sag - C.suspBump;
+      let f = kc * comp + cc * rel * (rel > 0 ? C.bumpDamp : C.reboundDamp);
+      if (over > 0) f += kc * C.bumpStop * over * (1 + over * 20) + (rel > 0 ? cc * 3 * rel : 0);
+      if (f < 0) f = 0;
+      Fy += f; Mp -= f * z; Mr -= f * x;
+    }
+    // weight transfer leans the body the way the old tuned figures did: steady state equals the target angle
+    const rg = C.rollGain, grip = n / 4;
+    const tPitch = clamp(-this.accelLong * 0.0075 * rg, -0.07 * rg, 0.07 * rg);
+    const tRoll = clamp(-this.accelLat * 0.0085 * rg, -0.085 * rg, 0.085 * rg);
+    const wasAir = this.airborne, vyIn = this.vy;
+    this.vy += (Fy - G) * dt;
+    this.pitchVel += (Mp / Ip + Kp * tPitch * grip) * dt;
+    this.rollVel += (Mr / Ir + Kr * tRoll * grip) * dt;
+    this.y += this.vy * dt;
+    this.pitch = clamp(this.pitch + this.pitchVel * dt, -0.6, 0.6);
+    this.roll = clamp(this.roll + this.rollVel * dt, -0.6, 0.6);
+    // hard limit: no corner sinks further into the ground than the tyre can squash past the bump stop
+    let pen = 0;
+    for (let i = 0; i < 4; i++) pen = Math.max(pen, h[i] - (this.y - this.pitch * this.cornerZ(i) - this.roll * this.cornerX(i)) - C.suspBump - 0.05);
+    if (pen > 0) {
+      // a tall step is climbed at a limited rate rather than launching the car
+      this.y += pen > 0.5 ? pen : Math.min(pen, 6 * dt + 0.02);
+      if (this.vy < 0) this.vy = 0;
+    }
+    // where the tyres are and how far each spring is compressed (for the wheels drawn on the model)
+    for (let i = 0; i < 4; i++) {
+      const yb = this.y - this.pitch * this.cornerZ(i) - this.roll * this.cornerX(i);
+      this.wheelY[i] = clamp(h[i], yb - sag, yb + C.suspBump + 0.05);
+      this.wheelTravel[i] = this.wheelY[i] - yb;
+    }
+    this.contacts4 = n;
+    if (n > 0) {
+      if (wasAir && vyIn < -4) this.landed = Math.min(1, -vyIn / 12);
+      this.airborne = false; this.airTime = 0;
+    } else {
+      this.airborne = true; this.airTime += dt;
+    }
+    this.prevGround = (h[0] + h[1] + h[2] + h[3]) / 4;
   }
 
   private groundAt(lx: number, lz: number, out: SurfaceInfo) {
@@ -122,10 +231,8 @@ export class VehiclePhysics {
     this.reversing = this.braking = this.powerBrake = false;
     this.pbTime = 0; this.driftTimer = 0; this.driftAmt = 0;
     this.airborne = false; this.airTime = 0;
-    // let any pitch and roll die away (springs settle on a level floor)
-    const k = Math.min(1, dt * 6);
-    this.pitch -= this.pitch * k; this.roll -= this.roll * k;
-    this.pitchVel = this.rollVel = 0;
+    // the springs settle onto the floor
+    this.rest(Math.min(1, dt * 6));
     this.impact = 0;
   }
 
@@ -407,54 +514,13 @@ export class VehiclePhysics {
     this.collide();
 
     // ---------- vertical / suspension ----------
-    const S = this.sTmp;
-    const hl = C.halfLength * 0.62, hw = C.halfWidth * 0.8;
-    const hFL = this.groundAt(hw, hl, S), hFR = this.groundAt(-hw, hl, S);
-    const hRL = this.groundAt(hw, -hl, S), hRR = this.groundAt(-hw, -hl, S);
-    this.net.surfaceAt(this.x, this.z, this.y + 0.3, this.surface);
-    const ground = Math.max((hFL + hFR + hRL + hRR) / 4, this.surface.h - 0.15);
-    this.groundPitch = Math.atan2((hFL + hFR) / 2 - (hRL + hRR) / 2, hl * 2);
-    this.groundRoll = Math.atan2((hFL + hRL) / 2 - (hFR + hRR) / 2, hw * 2);
-    const yPrev = this.y;
-    // slope velocity of the ground under the car (ignore discontinuities such as curbs)
-    const dG = ground - this.prevGround;
-    const slopeVy = Math.abs(dG) < 0.06 ? dG / dt : 0;
-    this.prevGround = ground;
-    this.vy -= G * dt;
-    let ny = this.y + this.vy * dt;
-    if (ny <= ground + 0.02) {
-      if (this.airborne && this.vy < -4) { this.landed = Math.min(1, -this.vy / 12); this.pitchVel += this.vy * 0.05; }
-      // step up small edges smoothly, never launch from them
-      ny = ground > yPrev + 0.3 ? yPrev + Math.min(ground - yPrev, 6 * dt + 0.02) : ground;
-      if (ground - ny > 0.5) ny = ground;
-      this.vy = slopeVy;
-      this.airborne = false;
-      this.airTime = 0;
-    } else if (ny > ground + 0.15) {
-      this.airborne = true;
-      this.airTime += dt;
-    } else if (!this.airborne) {
-      // grounded but ground dropped slightly: follow it (stick to road over small dips)
-      ny = ground;
-      this.vy = slopeVy;
-    }
-    this.y = ny;
+    this.suspend(dt);
     // water
     if (this.y < WATER_LEVEL - 0.5) {
       this.inWater += dt;
       this.vx *= 1 - dt * 2.5; this.vz *= 1 - dt * 2.5;
       this.vy = Math.max(this.vy, -1.2);
     }
-
-    // ---------- body motion (visual suspension) ----------
-    const rg = C.rollGain;
-    const tPitch = clamp(-this.accelLong * 0.0075 * rg, -0.07 * rg, 0.07 * rg);
-    const tRoll = clamp(-this.accelLat * 0.0085 * rg, -0.085 * rg, 0.085 * rg);
-    const k = C.suspStiffness, c = 11 * Math.sqrt(k / 70);
-    this.pitchVel += ((tPitch - this.pitch) * k - this.pitchVel * c) * dt;
-    this.rollVel += ((tRoll - this.roll) * k - this.rollVel * c) * dt;
-    this.pitch += this.pitchVel * dt;
-    this.roll += this.rollVel * dt;
 
     // ---------- wheels ----------
     // visual only: in a donut the driver now and then eases off the lock / catches the slide

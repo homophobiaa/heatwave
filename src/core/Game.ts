@@ -1331,18 +1331,16 @@ export class Game {
     v.animatePanels(dt);
     v.root.position.set(c.ix, c.iy, c.iz);
     v.root.rotation.set(0, c.ih, 0);
-    v.body.rotation.set(c.pitch - c.groundPitch, 0, -c.roll + c.groundRoll, 'YXZ');
-    v.body.rotation.order = 'YXZ';
-    // squat / dive bounce
-    v.body.position.y = -Math.abs(c.pitch) * 0.6 + (c.landed > 0 ? -c.landed * 0.08 : 0) - v.mods.drop;
+    // the body rides on its springs (pitch nose-down, roll left-down); the wheels follow the ground under each corner
+    v.body.rotation.set(c.pitch, 0, -c.roll, 'YXZ');
+    v.body.position.y = -v.mods.drop;
     c.landed = Math.max(0, c.landed - dt * 3);
     if (v.steeringWheel) v.steeringWheel.rotation.z = -c.steerVisual * 7;
     v.wheels.forEach((w, i) => {
       w.pivot.rotation.y = w.front ? c.steerVisual : 0;
       const idx = w.front ? (w.side < 0 ? 0 : 1) : (w.side < 0 ? 2 : 3);
       w.spin.rotation.x = c.wheelRot[idx];
-      // follow body roll a little
-      w.pivot.position.y = c.C.wheelRadius + (c.airborne ? -0.06 : 0);
+      w.pivot.position.y = c.C.wheelRadius + c.wheelY[idx] - c.y;
       void i;
     });
     if (this.ownSt.burnt) {

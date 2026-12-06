@@ -57,6 +57,11 @@ export function applyPerformance(base: CarConfig, p: PerfMods, fit: FitMods = {}
   // a wider track (wheel offset) resists weight transfer like a lower centre of gravity
   c.cgHeight = Math.max(0.3, base.cgHeight - 0.03 * p.suspension - drop * 0.6 - 0.012 * (fit.wheelOffset ?? 0) - 0.015 * (fit.flares ?? 0));
   c.yawDamping = base.yawDamping * (1 + 0.05 * p.suspension);
+  // stiffer springs and dampers lean and bounce less; a lowered car has less travel before the bump stops
+  c.rollGain = base.rollGain * (1 - 0.12 * p.suspension);
+  c.suspFreq = base.suspFreq * (1 + 0.1 * p.suspension);
+  c.suspZeta = base.suspZeta + 0.04 * p.suspension;
+  c.suspBump = Math.max(0.03, base.suspBump - 0.008 * p.suspension - drop * 0.8);
   c.maxSteerLow = base.maxSteerLow * (1 + 0.02 * p.suspension + 0.015 * Math.min(cam, 2));
   return c;
 }
