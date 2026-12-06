@@ -318,6 +318,8 @@ export class CarVisual {
   steeringWheel?: THREE.Group;
   /** driver's hip position in body space */
   seat = new THREE.Vector3();
+  /** the driver's eye in body space: above the hip, kept under the roof (first person) */
+  eye = new THREE.Vector3();
   /** performance upgrades fitted to this car */
   perf: PerfMods = { ...STOCK_PERF };
   /** customised in a garage: never cleaned up, saved as the player's car */
@@ -433,6 +435,9 @@ export class CarVisual {
       this.steeringWheel.add(new THREE.Mesh(it.wheel, im));
       this.body.add(this.steeringWheel);
       this.seat.copy(it.seat);
+      // eye: seated height above the hip, an arm's length behind the rim, at least 9 cm under the headliner
+      const ez = Math.min(it.seat.z - 0.06, Math.max(it.wheelPos.z - 0.6, it.seat.z - 0.14)), roof = ab ? ab.topY(it.seat.x, ez) : S.roof;
+      this.eye.set(it.seat.x, Math.min(it.seat.y + 0.7, roof - 0.09), ez);
       this.setSeeThrough(CarVisual.seeThrough);
     }
     const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });

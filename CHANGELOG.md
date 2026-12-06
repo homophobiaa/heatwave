@@ -4,6 +4,11 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### First person, in the car and on foot
+- A new Cockpit camera (C cycles to it): sit behind the wheel with your hands on the rim turning with it, working speedometer, rev counter, gear and shift light, a live rear-view mirror, and a head that leans into corners, nods under braking and shakes over bumps and crashes. Hold V to look back.
+- On foot, C switches to first person: your hands and gun in view, sights raised when you aim, the magazine coming out when you reload, recoil that kicks the gun, and fists that jab, cross and uppercut. Shots leave the gun's actual muzzle.
+- New graphics setting: Mirrors (Off, Low, High).
+
 ### Exhausts you can tune, hear and see
 - The thin high whine under every engine is gone (it was digital aliasing in the engine synth, not a turbo or gearbox sound).
 - A new Exhaust menu in the tuning garage: Factory, Sport, Performance, Race and Straight pipe systems change how each engine sounds (deeper, louder, raspier, rawer) with new tips and pipes you can see and a little more power.

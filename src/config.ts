@@ -174,6 +174,8 @@ export const CAMERA_CONFIG = {
     { name: 'Far', distance: 9.5, height: 2.9, lookHeight: 1.2 },
     { name: 'Close', distance: 4.6, height: 1.45, lookHeight: 0.95 },
     { name: 'Bumper', distance: -0.4, height: 0.95, lookHeight: 0.95 },
+    // first person from the driver's seat (placed from the car's own cabin, see FirstPerson.ts)
+    { name: 'Cockpit', distance: 0, height: 0, lookHeight: 0 },
   ],
   baseFov: 62,
   maxFovBoost: 18,
@@ -187,6 +189,31 @@ export const CAMERA_CONFIG = {
   shakeAmount: 0.035,
   freeLookReturnDelay: 1.4,
   mouseSensitivity: 0.0026,
+};
+
+/** first-person views: in the driver's seat and on foot */
+export const FP_CONFIG = {
+  /** eye above the driver's hip point, and how far back of it (m) */
+  eyeUp: 0.7, eyeBack: 0.06,
+  /** the driver looks this far down the road by default (rad) */
+  tilt: 0.07,
+  /** head thrown about by the car: m of head travel per m/s² (longitudinal, lateral), and its limit */
+  headLong: 0.0045, headLat: 0.004, headMax: 0.07,
+  /** spring of the neck (rad/s) and its damping ratio */
+  neckFreq: 7, neckDamp: 0.55,
+  /** free look limits in the car (rad) */
+  lookYaw: 2.3, lookPitch: 0.9,
+  fov: 70, footFov: 74, aimFov: 52,
+  /** near clip plane in first person (m); third person keeps the default */
+  near: 0.04,
+  /** on foot: eye above the feet (m), walk bob height and sway (m) */
+  footEye: 1.64, bob: 0.035, sway: 0.02,
+  /** colours of the player's sleeves and hands */
+  sleeve: 0x1f2a3d, skin: 0xb98463,
+  /** rear-view mirror resolution per quality setting (0 off) and frames between refreshes */
+  mirror: [null, { w: 224, h: 84, every: 2 }, { w: 448, h: 168, every: 1 }] as ({ w: number; h: number; every: number } | null)[],
+  /** gauge refresh (Hz) */
+  gaugeRate: 20,
 };
 
 export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'rpg';

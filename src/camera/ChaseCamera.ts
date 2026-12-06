@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA_CONFIG as CC, COMBAT_CONFIG } from '../config';
+import { CAMERA_CONFIG as CC, COMBAT_CONFIG, FP_CONFIG as FP } from '../config';
 import { clamp, damp, wrapAngle, noise2 } from '../utils/math';
 import type { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import type { StaticColliders } from '../physics/Colliders';
@@ -29,6 +29,105 @@ export class ChaseCamera {
 
   cycle() {
     this.mode = (this.mode + 1) % CC.modes.length;
+  }
+
+  /** the cockpit camera mode is selected */
+  get cockpit() { return CC.modes[this.mode]?.name === 'Cockpit'; }
+  /** first person on foot (toggled with the camera key) */
+  footFP = false;
+
+  // ---------- first person in the car ----------
+  private head = new THREE.Vector2();
+  private headV = new THREE.Vector2();
+  private cockInit = false;
+  private tmpM = new THREE.Matrix4();
+
+  /**
+   * the driver's eye: the seat's hip point in the moving body (so pitch, roll, bumps and the
+   * suspension all carry the head), thrown forward under braking and sideways in corners on a
+   * damped neck, with free look from the mouse and shake from crashes and rough ground
+   */
+  updateCockpit(dt: number, car: VehiclePhysics, body: THREE.Object3D, eyeAt: THREE.Vector3) {
+    this.t += dt;
+    // free look returns to the road ahead once the mouse rests
+    if (this.freeTimer > 0) this.freeTimer -= dt;
+    else {
+      const k = damp(2.5, dt);
+      this.freeYaw += (0 - this.freeYaw) * k;
+      this.freePitch += (0 - this.freePitch) * k;
+    }
+    const fy = clamp(this.freeYaw, -FP.lookYaw, FP.lookYaw), fp = clamp(this.freePitch, -FP.lookPitch * 0.6, FP.lookPitch);
+    // neck: the head lags the car's acceleration
+    const w = FP.neckFreq, z = FP.neckDamp;
+    const tx = clamp(car.accelLat * FP.headLat, -FP.headMax, FP.headMax), tz = clamp(-car.accelLong * FP.headLong, -FP.headMax, FP.headMax);
+    if (!this.cockInit) { this.head.set(tx, tz); this.headV.set(0, 0); this.cockInit = true; }
+    for (const [i, tgt] of [[0, tx], [1, tz]] as const) {
+      const x = i === 0 ? this.head.x : this.head.y, v = i === 0 ? this.headV.x : this.headV.y;
+      const a = (tgt - x) * w * w - 2 * z * w * v;
+      const nv = v + a * dt, nx = x + nv * dt;
+      if (i === 0) { this.head.x = nx; this.headV.x = nv; } else { this.head.y = nx; this.headV.y = nv; }
+    }
+    body.updateWorldMatrix(true, false);
+    const eye = new THREE.Vector3(eyeAt.x + this.head.x, eyeAt.y, eyeAt.z + this.head.y).applyMatrix4(body.matrixWorld);
+    this.tmpM.extractRotation(body.matrixWorld);
+    const q = new THREE.Quaternion().setFromRotationMatrix(this.tmpM);
+    // camera looks down -z: turn it to face the car's +z, then apply the free look
+    q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI + fy + (this.lookBack ? Math.PI : 0), 0)));
+    q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-fp - FP.tilt, 0, 0)));
+    this.camera.position.copy(eye);
+    this.camera.quaternion.copy(q);
+    // shake: impacts, landings, rough ground; and the head rolls a touch into a corner
+    this.trauma = Math.max(0, this.trauma - dt * 1.6);
+    const st = car.surface.type;
+    if (!car.airborne && (st === 'grass' || st === 'sand')) this.trauma = Math.max(this.trauma, Math.min(0.3, car.speed / 100));
+    if (car.landed > 0.2) this.trauma = Math.max(this.trauma, car.landed * 0.7);
+    const sk = this.trauma * this.trauma * this.shakeScale;
+    this.camera.rotateZ(clamp(-car.accelLat * 0.0016, -0.03, 0.03) + noise2(this.t * 24, 5.2) * sk * 0.05);
+    if (sk > 0) { this.camera.rotateX(noise2(this.t * 30, 3.1) * sk * 0.04); this.camera.rotateY(noise2(this.t * 30, 8.4) * sk * 0.04); }
+    const tf = this.baseFov - CC.baseFov + FP.fov + Math.min(car.speed, 80) * 0.06;
+    this.fov += (tf - this.fov) * damp(3, dt);
+    this.camera.fov = this.fov;
+    this.camera.near = FP.near;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** leave first person: the third-person near plane, and the next cockpit entry starts settled */
+  thirdPerson() {
+    this.cockInit = false;
+    if (this.camera.near !== 0.3) { this.camera.near = 0.3; this.camera.updateProjectionMatrix(); }
+  }
+
+  // ---------- first person on foot ----------
+  private bobT = 0;
+  private bobAmt = 0;
+  /** walking bob phase (radians), for the viewmodel's sway */
+  get bobPhase() { return this.bobT; }
+
+  /** eyes in the head: yaw and pitch from the mouse, a step-locked bob, recoil and blast shake */
+  updateFootFP(dt: number, p: { x: number; y: number; z: number; speed: number; grounded: boolean }, aim = 0) {
+    this.t += dt;
+    const sp = p.grounded ? Math.min(p.speed, 7) : 0;
+    this.bobAmt += (Math.min(1, sp / 2.4) - this.bobAmt) * damp(6, dt);
+    this.bobT += dt * (5.2 + sp * 0.9);
+    const yaw = this.footYaw + (this.lookBack ? Math.PI : 0);
+    const k = 1 - 0.7 * aim;
+    const bob = Math.abs(Math.sin(this.bobT)) * FP.bob * this.bobAmt * k, sway = Math.sin(this.bobT) * FP.sway * this.bobAmt * k;
+    const rx = -Math.cos(yaw), rz = Math.sin(yaw);
+    this.camera.position.set(p.x + rx * sway, p.y + FP.footEye - FP.bob * 0.5 * this.bobAmt + bob, p.z + rz * sway);
+    // footPitch > 0 looks down, as in the third-person camera
+    this.camera.quaternion.setFromEuler(new THREE.Euler(-this.footPitch, yaw + Math.PI, 0, 'YXZ'));
+    this.camera.rotateZ(sway * 0.4);
+    this.trauma = Math.max(0, this.trauma - dt * 2.2);
+    const sk = this.trauma * this.trauma * this.shakeScale;
+    if (sk > 0) {
+      this.camera.rotateX(noise2(this.t * 30, 3.1) * sk * 0.05);
+      this.camera.rotateY(noise2(this.t * 30, 8.4) * sk * 0.05);
+    }
+    const tf = (FP.footFov + Math.min(p.speed, 7) * 0.6) * (1 - aim) + FP.aimFov * aim + this.baseFov - CC.baseFov;
+    this.fov += (tf - this.fov) * damp(aim > 0 ? 10 : 3, dt);
+    this.camera.fov = this.fov;
+    this.camera.near = FP.near;
+    this.camera.updateProjectionMatrix();
   }
 
   addLook(dx: number, dy: number) {
@@ -148,7 +247,7 @@ export class ChaseCamera {
   footLook(dx: number, dy: number) {
     if (dx === 0 && dy === 0) return;
     this.footYaw = wrapAngle(this.footYaw - dx * CC.mouseSensitivity);
-    this.footPitch = clamp(this.footPitch + dy * CC.mouseSensitivity, -0.35, 1.1);
+    this.footPitch = clamp(this.footPitch + dy * CC.mouseSensitivity, this.footFP ? -1.35 : -0.35, this.footFP ? 1.35 : 1.1);
     this.footIdle = 0;
   }
 
@@ -158,7 +257,7 @@ export class ChaseCamera {
 
   /** weapon recoil: tip the view up */
   recoil(pitch: number, shake: number) {
-    this.footPitch = clamp(this.footPitch - pitch, -0.35, 1.1);
+    this.footPitch = clamp(this.footPitch - pitch, this.footFP ? -1.35 : -0.35, this.footFP ? 1.35 : 1.1);
     this.trauma = Math.min(1, this.trauma + shake);
   }
 

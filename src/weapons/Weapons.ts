@@ -128,10 +128,12 @@ export class Weapons {
 
   private moving = false;
   setMoving(m: boolean) { this.moving = m; }
+  /** first person: the muzzle of the gun in view (returns false to use the character's) */
+  muzzleFrom?: (id: WeaponId, out: THREE.Vector3) => boolean;
 
   private fire(c: (typeof WEAPON_CONFIG)[WeaponId], cam: THREE.Camera, player: { x: number; y: number; z: number }, visual: CharacterVisual, obstacles: Obb[]) {
     const id = this.current!;
-    visual.muzzle(this.muzzle);
+    if (!this.muzzleFrom?.(id, this.muzzle)) visual.muzzle(this.muzzle);
     const fwd = cam.getWorldDirection(new THREE.Vector3());
     const camPos = cam.getWorldPosition(new THREE.Vector3());
     // start rays level with the player so nothing between camera and character is hit

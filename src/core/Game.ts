@@ -9,6 +9,7 @@ import { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import { CarVisual, configureHeadlight, type CarShape } from '../vehicles/CarModel';
 import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE } from '../vehicles/Vehicles';
 import { GarageMenu } from '../garage/GarageMenu';
+import { Cockpit, Viewmodel } from '../camera/FirstPerson';
 import type { Garage } from '../garage/Garages';
 import { DealerMenu } from '../dealer/DealerMenu';
 import type { Venue } from '../world/venues/Venues';
@@ -21,7 +22,7 @@ import { Minimap } from '../ui/Minimap';
 import { createBaseMap, Router, BigMap, routeLen, type Pt } from '../ui/WorldMap';
 import { Smoke, SkidMarks } from '../vehicles/Effects';
 import { districtAt, shoreEast, urbanFactor } from '../world/geo';
-import { PHYSICS_HZ, QUALITY_PRESETS, type Quality, type QualitySpec } from '../config';
+import { PHYSICS_HZ, QUALITY_PRESETS, CAMERA_CONFIG, type Quality, type QualitySpec } from '../config';
 import { settings } from './Settings';
 import { keysOf, keyLabel } from '../input/Bindings';
 import { PauseMenu } from '../ui/PauseMenu';
@@ -170,6 +171,9 @@ export class Game {
     this.foot.visual.root.visible = false;
     this.scene.add(this.foot.visual.root);
     this.scene.add(this.fx.group);
+    // the first-person hands ride on the camera, so the camera joins the scene
+    this.camera.add(this.viewmodel.group);
+    this.scene.add(this.camera);
     this.weapons = new Weapons(this.world.colliders, this.world.net, this.world.life, this.traffic, this.fx, this.audio);
     this.weapons.onCarHit = (t, dmg) => this.hitCar(t, dmg);
     this.melee = new Melee(this.world.life, this.audio, this.weapons);
@@ -334,7 +338,7 @@ export class Game {
 
   /** push every saved setting into the game (startup) */
   private applySettings() {
-    for (const id of ['gfx.motion', 'gfx.particles', 'gfx.flames', 'disp.fpsLimit', 'disp.fpsCounter', 'disp.brightness', 'disp.fov', 'disp.minimap', 'disp.speedo', 'disp.hints',
+    for (const id of ['gfx.motion', 'gfx.particles', 'gfx.flames', 'gfx.mirrors', 'disp.fpsLimit', 'disp.fpsCounter', 'disp.brightness', 'disp.fov', 'disp.minimap', 'disp.speedo', 'disp.hints',
       'aud.master', 'gp.peds', 'gp.units', 'gp.shake', 'gp.recenter', 'ast.traction']) this.applySetting(id);
   }
 
@@ -346,6 +350,7 @@ export class Game {
       if (id === 'gfx.bloom' || id === 'gfx.bloomStrength') this.env.setBloom(S.bool('gfx.bloom'), S.num('gfx.bloomStrength'));
       else if (id === 'gfx.motion') this.env.speedFx = S.bool('gfx.motion');
       else if (id === 'gfx.particles') this.smoke.amount = S.num('gfx.particles');
+      else if (id === 'gfx.mirrors') this.mirrorQ = S.num('gfx.mirrors');
       else if (id === 'gfx.flames') { this.flameDetail = S.num('gfx.flames'); this.visual.flames?.dispose(); this.visual.flames = null; }
       else this.qualityDirty = true;
       return;
@@ -498,6 +503,7 @@ export class Game {
     v.root.rotation.copy(old.root.rotation);
     this.scene.remove(old.root);
     old.flames?.dispose(); old.flames = null;
+    if (this.cockpitOf === old) { this.cockpit?.dispose(); this.cockpit = null; this.cockpitOf = null; this.fpCar = false; }
     old.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }
@@ -569,6 +575,29 @@ export class Game {
     this.toast(this.visual.custom ? 'CAR SAVED' : 'SEE YOU AGAIN');
   }
 
+  // ---------- first person ----------
+  /** who is in first person this frame (cockpit camera in the car, or toggled on foot), and the switches between */
+  private firstPerson(_dt: number) {
+    const shop = !!this.garageAt || !!this.dealerAt;
+    const car = this.started && !this.onFoot && this.chase.cockpit && !shop && !this.ownSt.burnt;
+    const foot = this.started && this.onFoot && this.chase.footFP && !shop;
+    const v = this.visual;
+    if (car && this.cockpitOf !== v) { this.cockpit?.dispose(); this.cockpit = new Cockpit(v); this.cockpitOf = v; this.fpCar = false; }
+    if (car !== this.fpCar) {
+      // from the seat the cabin and the wheel are always drawn and the glass is see-through
+      v.setSeeThrough(car ? true : this.qualitySpec().carInterior);
+      if (this.cockpit) this.cockpit.visible = car;
+      this.fpCar = car;
+    }
+    if (foot !== this.fpFoot) {
+      this.fpFoot = foot;
+      this.viewmodel.group.visible = foot;
+      // the player's own body is not drawn from inside its head
+      this.foot.visual.root.visible = !foot && this.onFoot;
+      this.weapons.muzzleFrom = foot ? (id, out) => this.viewmodel.muzzle(id, out) : undefined;
+    }
+  }
+
   // ---------- holding the car still (tuning bay, showroom) ----------
   private hold: { fx: number; fz: number; fh: number; tx: number; tz: number; th: number; y: number; t: number } | null = null;
   /** seconds since the last rev preview; the engine is off while held otherwise */
@@ -580,6 +609,19 @@ export class Game {
   private engineRunT = 0;
   /** exhaust flame detail from the graphics settings: 0 off, 1 simple, 2 full */
   private flameDetail = 2;
+  // ---------- first person ----------
+  /** the cockpit extras of the player's car (built the first time the cockpit view is used) */
+  private cockpit: Cockpit | null = null;
+  private cockpitOf: CarVisual | null = null;
+  /** hands and gun in front of the camera on foot */
+  private viewmodel = new Viewmodel();
+  /** the first-person state last frame, to undo what it changed when it ends */
+  private fpCar = false;
+  private fpFoot = false;
+  private shotsFired = 0;
+  private lookD = { x: 0, y: 0 };
+  /** rear-view mirror quality: 0 off, 1 low, 2 high */
+  private mirrorQ = 1;
 
   /** immobilise the player's car and ease it into a pose (the physics stops acting on it) */
   private holdCar(to: { x: number; z: number; heading: number }, y: number) {
@@ -992,7 +1034,8 @@ export class Game {
     SKY_UNIFORMS.uTime.value = GLOBAL_UNIFORMS.uTime.value;
 
     if (this.started && !inGarage) {
-      if (!this.onFoot && inp.actHit('camera')) { this.chase.cycle(); this.toast(['STANDARD', 'FAR', 'CLOSE', 'BUMPER'][this.chase.mode] + ' CAMERA'); }
+      if (!this.onFoot && inp.actHit('camera')) { this.chase.cycle(); this.toast(CAMERA_CONFIG.modes[this.chase.mode].name.toUpperCase() + ' CAMERA'); }
+      else if (this.onFoot && inp.actHit('camera')) { this.chase.footFP = !this.chase.footFP; this.toast(this.chase.footFP ? 'FIRST PERSON' : 'THIRD PERSON'); }
       if (inp.actHit('lights')) { this.headlights = !this.headlights; this.toast(this.headlights ? 'HEADLIGHTS ON' : 'HEADLIGHTS OFF'); }
       if (this.onFoot && this.weapons.current && inp.actHit('reload')) this.weapons.reload();
       else if (inp.actHit('reset')) this.resetToRoad();
@@ -1004,6 +1047,7 @@ export class Game {
       }
       this.chase.lookBack = inp.act('lookBack');
       const lk = inp.look();
+      this.lookD.x = lk.x; this.lookD.y = lk.y;
       if (this.onFoot) this.chase.footLook(lk.x, lk.y);
       else this.chase.addLook(lk.x, lk.y);
       const yb = !!inp.gamepad?.buttons[3]?.pressed;
@@ -1056,7 +1100,7 @@ export class Game {
       this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);
       const aiming = this.weapons.aiming, M = this.melee;
       const fighting = M.move !== null;
-      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming && !fighting, jump: jump && !fighting, aim: aiming, crouch, face: M.face ?? (M.guard > 0.5 && !M.move && this.input.act('aim') ? this.chase.footYaw : null) }, this.chase.footYaw, obstacles);
+      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming && !fighting, jump: jump && !fighting, aim: aiming, crouch, face: M.face ?? (this.chase.footFP || (M.guard > 0.5 && !M.move && this.input.act('aim')) ? this.chase.footYaw : null) }, this.chase.footYaw, obstacles);
     }
 
     perf.mark('player');
@@ -1103,8 +1147,25 @@ export class Game {
     this.syncVisual(dt);
     this.effects(dt);
     perf.mark('effects');
-    if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y - 0.38 * this.foot.crouchW, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
+    this.firstPerson(dt);
+    if (this.started && this.onFoot && this.fpFoot) this.chase.updateFootFP(dt, { x: this.foot.x, y: this.foot.y - 0.5 * this.foot.crouchW, z: this.foot.z, speed: this.foot.speed, grounded: !this.foot.airborne }, this.weapons.aim);
+    else if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y - 0.38 * this.foot.crouchW, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
+    else if (this.started && this.fpCar) this.chase.updateCockpit(dt, this.car, this.visual.body, this.visual.eye);
     else if (this.started) this.chase.update(dt, this.car);
+    if (!this.fpCar && !this.fpFoot) this.chase.thirdPerson();
+    if (this.fpCar && this.cockpit) {
+      const c = this.car;
+      this.cockpit.update(dt, { speed: c.speed, rpm: c.rpm, redline: c.C.redline, gear: c.gear, kmh: this.units === 'kmh', night: GLOBAL_UNIFORMS.uNight.value }, this.renderer, this.scene, this.mirrorQ);
+    }
+    if (this.fpFoot) {
+      const W = this.weapons, M = this.melee;
+      if (W.kick > 0) this.shotsFired++;
+      this.viewmodel.update(dt, {
+        weapon: W.current, aim: W.aim, shots: this.shotsFired, reload: W.current && W.reloading > 0 ? 1 - W.reloading / WEAPON_CONFIG[W.current].reload : -1,
+        melee: M.move, meleeP: M.progress, guard: M.guard, bob: this.chase.bobPhase, bobAmt: Math.min(1, this.foot.speed / 2.4) * (this.foot.airborne ? 0 : 1),
+        lookDX: this.lookD.x, lookDY: this.lookD.y, sprint: this.foot.speed > 5,
+      });
+    }
     if (this.garageAt) this.garageMenu.camera(dt, this.camera, { x: this.car.ix, y: this.car.iy, z: this.car.iz, heading: this.car.ih, track: this.visual.shape.track, length: this.visual.shape.length }, this.visual);
     else if (this.dealerAt) {
       const d = this.dealerAt, c = this.world.dealers.turntableWorld(d);
@@ -1139,7 +1200,7 @@ export class Game {
       slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),
       gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.act('horn'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt, engine: vehicle(this.visual.shapeName).audio,
       gear: this.car.gear, surface: this.car.surface.type, tune: { engine: this.visual.perf.engine, turbo: this.visual.perf.turbo, exhaust: this.visual.perf.exhaust ?? 0, overrun: this.visual.perf.overrun ?? 1 },
-      night: GLOBAL_UNIFORMS.uNight.value, room: this.garageAt ? 'garage' : this.indoor?.kind ?? null, inCar: this.started && !this.onFoot && this.chase.mode === 3,
+      night: GLOBAL_UNIFORMS.uNight.value, room: this.garageAt ? 'garage' : this.indoor?.kind ?? null, inCar: this.started && !this.onFoot && this.chase.mode >= 3,
       clubDist: this.clubDistance(P.x, P.z), scrape: this.onFoot ? 0 : this.car.scrape,
     });
     this.car.scrape = 0;
