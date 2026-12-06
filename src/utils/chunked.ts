@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 
 /** registry for distance culling */
-export const CULL_LIST: { obj: THREE.Object3D; x: number; z: number; r: number; max: number }[] = [];
+export interface CullEntry { obj: THREE.Object3D; x: number; z: number; r: number; max: number; min?: number; fixed?: boolean }
+/** registry for distance culling; min/fixed entries are level-of-detail bands (not scaled by the preset) */
+export const CULL_LIST: CullEntry[] = [];
 export let CULL_SCALE = { v: 1 };
 
 export function distanceCull(cx: number, cz: number) {
   const k = CULL_SCALE.v;
   for (const c of CULL_LIST) {
     const d = Math.hypot(c.x - cx, c.z - cz) - c.r;
-    c.obj.visible = d < c.max * k;
+    c.obj.visible = c.fixed ? d < c.max && d >= (c.min ?? -1e9) : d < c.max * k && d >= (c.min ?? -1e9);
   }
 }
 
@@ -17,7 +19,7 @@ export interface InstSpec { matrix: THREE.Matrix4; color?: THREE.Color; ref?: { 
 /**
  * Split instances into spatial chunks so frustum culling (camera AND shadow) works per chunk.
  */
-export function chunkedInstances(geo: THREE.BufferGeometry, mat: THREE.Material, list: InstSpec[], opts: { chunk?: number; cast?: boolean; receive?: boolean; depthMat?: THREE.Material; maxDist?: number } = {}) {
+export function chunkedInstances(geo: THREE.BufferGeometry, mat: THREE.Material, list: InstSpec[], opts: { chunk?: number; cast?: boolean; receive?: boolean; depthMat?: THREE.Material; maxDist?: number; minDist?: number; fixed?: boolean; entries?: CullEntry[] } = {}) {
   const chunk = opts.chunk ?? 260;
   const group = new THREE.Group();
   const buckets = new Map<string, InstSpec[]>();
@@ -43,7 +45,19 @@ export function chunkedInstances(geo: THREE.BufferGeometry, mat: THREE.Material,
     im.userData.full = b.length;
     group.add(im);
     const bs = im.boundingSphere!;
-    CULL_LIST.push({ obj: im, x: bs.center.x, z: bs.center.z, r: bs.radius, max: opts.maxDist ?? 700 });
+    let e: CullEntry = { obj: im, x: bs.center.x, z: bs.center.z, r: bs.radius, max: opts.maxDist ?? 700, min: opts.minDist, fixed: opts.fixed };
+    if (opts.entries) {
+      // LOD bands: measure the chunk from the instance positions alone so every LOD of the same
+      // chunk gets the same centre and radius and the bands meet exactly
+      const c = new THREE.Vector3(), q = new THREE.Vector3();
+      b.forEach((it) => c.add(q.setFromMatrixPosition(it.matrix)));
+      c.divideScalar(b.length);
+      let r = 0;
+      b.forEach((it) => (r = Math.max(r, q.setFromMatrixPosition(it.matrix).distanceTo(c))));
+      e = { ...e, x: c.x, z: c.z, r: r + 3 };
+      opts.entries.push(e);
+    }
+    CULL_LIST.push(e);
   }
   return group;
 }

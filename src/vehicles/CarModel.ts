@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import { NIGHT_LIGHT } from '../config';
+import { carProfile } from './CarProfile';
+import { addExterior, buildInterior } from './CarDetails';
+import { withStock, type CarMods } from './CarMods';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -28,12 +31,20 @@ export interface CarGeometry {
   body: THREE.BufferGeometry; // painted
   glass: THREE.BufferGeometry;
   trim: THREE.BufferGeometry; // dark plastic, grille, lights housing (vertex colours)
-  lights: THREE.BufferGeometry; // emissive bits with vertex colour: head = white, tail = red
+  lights: THREE.BufferGeometry; // emissive bits with vertex colour: head = white, tail = red, reverse = green, indicator = orange
+  chrome: THREE.BufferGeometry; // bright metal (white vertex colour)
   wheel: THREE.BufferGeometry;
   shape: CarShape;
 }
 
-export function buildCarGeometry(S: CarShape, detail = 1): CarGeometry {
+export interface CarBuildOptions {
+  /** 0 = near (every detail), 1 = far (silhouette parts only); default from detail */
+  lod?: number;
+  mods?: Partial<CarMods>;
+}
+
+export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
+  const lod = opts.lod ?? (detail >= 0.8 ? 0 : 1);
   const L = S.length, hl = L / 2, hw = S.width / 2;
   const body = new GeoBuilder();
   const glass = new GeoBuilder();
@@ -161,22 +172,10 @@ export function buildCarGeometry(S: CarShape, detail = 1): CarGeometry {
     }
   void cabBase;
 
-  // ---- trim: grille, diffuser, side intakes, mirrors, spoiler, exhausts ----
-  trim.setColor(0x0b0c0e);
-  trim.box(0, S.sill + 0.17, hl - 0.06, S.width * 0.55, 0.16, 0.12); // lower grille
-  trim.box(0, S.sill + 0.06, -hl + 0.1, S.width * 0.7, 0.14, 0.25); // diffuser
-  for (const sx of [-1, 1]) {
-    trim.box(sx * (halfW(S.rearAxle + 0.75) - 0.02), (S.sill + S.belt) / 2 + 0.05, S.rearAxle + 0.75, 0.06, 0.18, 0.55); // side intake
-    // mirrors
-    body.box(sx * (halfW(cz1 - 0.3) * 0.95 + 0.1), S.belt + 0.1, cz1 - 0.35, 0.22, 0.11, 0.16);
-    trim.box(sx * (halfW(cz1 - 0.3) * 0.88), S.belt + 0.06, cz1 - 0.3, 0.12, 0.05, 0.08);
-  }
-  // fix exhaust placement (rotate tubes to point back)
-  {
-    const ex = new THREE.CylinderGeometry(0.065, 0.065, 0.2, 12).rotateX(Math.PI / 2);
-    trim.setColor(0x8a8e93);
-    for (const sx of [-0.35, 0.35]) trim.geometry(ex, new THREE.Matrix4().makeTranslation(sx, S.sill + 0.14, -hl + 0.02));
-  }
+  // ---- exterior detail (lights, grille, mirrors, seams, bumpers, exhausts, spoiler) ----
+  const chrome = new GeoBuilder();
+  chrome.setColor(0xffffff);
+  addExterior(carProfile(S), { body, trim, chrome, lights }, withStock(opts.mods), lod === 0);
   // wheel arch liners: a short dark upper half-shell over each wheel (not one tube across the car)
   trim.setColor(0x050506);
   {
@@ -193,39 +192,18 @@ export function buildCarGeometry(S: CarShape, detail = 1): CarGeometry {
       trim.geometry(g, m); trim.geometry(inner, m);
     }
   }
-  // rear spoiler for the supercar
-  if (S.fastback > 1.0) {
-    body.box(0, S.deck + 0.2, -hl + 0.25, S.width * 0.86, 0.04, 0.32);
-    trim.setColor(0x111214);
-    for (const sx of [-0.55, 0.55]) trim.box(sx, S.deck + 0.1, -hl + 0.3, 0.05, 0.2, 0.12);
-  }
-  // license plates
-  trim.setColor(0xf2f2f2);
-  trim.box(0, S.sill + 0.32, -hl - 0.005, 0.5, 0.12, 0.02);
-
-  // ---- lights: headlights (white), tail bar (red), reverse (white small) ----
-  const yH = S.nose + (S.hood - S.nose) * 0.25;
-  lights.setColor(0xffffff);
-  for (const sx of [-1, 1]) {
-    const x = sx * (halfW(hl - 0.2) - 0.24);
-    lights.box(x, yH - 0.05, hl - 0.18, 0.38, 0.07, 0.25, sx * 0.25);
-  }
-  lights.setColor(0xff0000);
-  const yT = S.tail - 0.1;
-  lights.box(0, yT, -hl + 0.02, halfW(-hl + 0.1) * 1.75, 0.06, 0.08);
-  for (const sx of [-1, 1]) lights.box(sx * halfW(-hl + 0.15) * 0.8, yT - 0.02, -hl + 0.06, 0.28, 0.1, 0.06);
-  lights.setColor(0x00ff00); // marker channel: reverse lights (green channel only)
-  for (const sx of [-1, 1]) lights.box(sx * 0.45, S.sill + 0.3, -hl + 0.04, 0.14, 0.05, 0.04);
 
   // wheel geometry (tyre + rim), axis along X
   const wheel = new GeoBuilder();
   buildWheel(wheel, S.wheelR, detail >= 1);
 
-  return { body: body.build(), glass: glass.build(), trim: trim.build(), lights: lights.build(), wheel: wheel.build(), shape: S };
+  return { body: body.build(), glass: glass.build(), trim: trim.build(), lights: lights.build(), chrome: chrome.build(), wheel: wheel.build(), shape: S };
 }
 
 /** Player-quality car object with paint, glass, wheels and dynamic lights */
 export class CarVisual {
+  /** whether new visuals get see-through windows (set from the quality preset) */
+  static seeThrough = false;
   root = new THREE.Group();
   body = new THREE.Group(); // pitch/roll applied here
   wheels: { pivot: THREE.Group; spin: THREE.Group; front: boolean; side: number }[] = [];
@@ -233,26 +211,38 @@ export class CarVisual {
   paint: THREE.MeshPhysicalMaterial;
   shape: CarShape;
   headlight?: THREE.SpotLight;
+  glass: THREE.MeshPhysicalMaterial;
+  mods: CarMods;
+  /** cabin seen through the windows (only on detailed cars) */
+  interior?: THREE.Mesh;
+  /** steering wheel, turned with the front wheels */
+  steeringWheel?: THREE.Group;
+  /** driver's hip position in body space */
+  seat = new THREE.Vector3();
 
-  constructor(shapeName = 'supercar', color = 0xff2d7a, detail = 1.4) {
+  constructor(shapeName = 'supercar', color = 0xff2d7a, detail = 1.4, mods?: Partial<CarMods>) {
     const S = (this.shape = SHAPES[shapeName]);
-    const g = buildCarGeometry(S, detail);
+    this.mods = withStock(mods);
+    const g = buildCarGeometry(S, detail, { mods: this.mods });
     this.paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.25 });
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0b1118, metalness: 0.2, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.6 });
+    this.glass = new THREE.MeshPhysicalMaterial({ color: 0x0b1118, metalness: 0.2, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.6 });
     const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, vertexColors: true, roughness: 0.16, metalness: 1, envMapIntensity: 1.4 });
     this.lightMat = new THREE.ShaderMaterial({
-      uniforms: { uHead: { value: 1 }, uBrake: { value: 0 }, uRev: { value: 0 } },
+      uniforms: { uHead: { value: 1 }, uBrake: { value: 0 }, uRev: { value: 0 }, uHeadCol: { value: new THREE.Color(1.0, 0.97, 0.9) } },
       vertexShader: `varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform float uHead; uniform float uBrake; uniform float uRev; varying vec3 vC;
+      fragmentShader: `uniform float uHead; uniform float uBrake; uniform float uRev; uniform vec3 uHeadCol; varying vec3 vC;
         void main(){
           vec3 c;
-          if (vC.r > 0.5 && vC.g > 0.5) c = vec3(1.0, 0.97, 0.9) * (0.9 + uHead * 4.0);
+          if (vC.r > 0.9 && vC.g > 0.9) c = uHeadCol * (0.9 + uHead * 4.0);
+          else if (vC.r > 0.9 && vC.g > 0.3) c = vec3(1.0, 0.45, 0.05) * (0.7 + uHead * 0.6);
           else if (vC.r > 0.5) c = vec3(1.0, 0.04, 0.03) * (0.9 + uHead * 0.8 + uBrake * 5.0);
           else c = vec3(1.0) * (0.25 + uRev * 5.0);
           gl_FragColor = vec4(c, 1.0);
         }`,
       vertexColors: true,
     });
+    this.lightMat.uniforms.uHeadCol.value.setHex([0xfff6e6, 0xdce8ff, 0xffe08a][this.mods.headlights] ?? 0xfff6e6);
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, shadow = true) => {
       const mesh = new THREE.Mesh(geo, m);
       mesh.castShadow = shadow;
@@ -261,10 +251,26 @@ export class CarVisual {
       return mesh;
     };
     add(g.body, this.paint);
-    add(g.glass, glassMat);
+    add(g.glass, this.glass, false);
     add(g.trim, trimMat);
+    add(g.chrome, chromeMat);
     add(g.lights, this.lightMat, false);
     this.root.add(this.body);
+    // cabin and steering wheel for detailed cars; shown when the glass is see-through
+    if (detail >= 1) {
+      const it = buildInterior(carProfile(S));
+      const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+      this.interior = new THREE.Mesh(it.geo, im);
+      this.interior.receiveShadow = true;
+      this.body.add(this.interior);
+      this.steeringWheel = new THREE.Group();
+      this.steeringWheel.position.copy(it.wheelPos);
+      this.steeringWheel.rotation.x = it.wheelTilt;
+      this.steeringWheel.add(new THREE.Mesh(it.wheel, im));
+      this.body.add(this.steeringWheel);
+      this.seat.copy(it.seat);
+      this.setSeeThrough(CarVisual.seeThrough);
+    }
     const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.6 });
     const caliperMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, roughness: 0.4 });
     for (const [z, front] of [[S.frontAxle, true], [S.rearAxle, false]] as [number, boolean][]) {
@@ -294,6 +300,22 @@ export class CarVisual {
     blob.position.y = 0.02;
     blob.renderOrder = 2;
     this.root.add(blob);
+  }
+
+  /**
+   * Tinted, see-through windows with the cabin visible (High/Ultra), or opaque dark glass.
+   * The tint mod sets how dark the windows are.
+   */
+  setSeeThrough(on: boolean) {
+    const see = on && !!this.interior;
+    const g = this.glass;
+    g.transparent = see;
+    g.opacity = see ? 0.55 + 0.42 * this.mods.tint : 1;
+    g.envMapIntensity = see ? 2.4 : 1.6;
+    g.depthWrite = !see;
+    g.needsUpdate = true;
+    if (this.interior) this.interior.visible = see;
+    if (this.steeringWheel) this.steeringWheel.visible = see;
   }
 
   /**

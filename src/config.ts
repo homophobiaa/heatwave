@@ -197,11 +197,15 @@ export const QUALITY_PRESETS: Record<Quality, {
   headlightShadows: boolean;
   /** pedestrian detail: full-detail bodies within near m (at most nearMax people), medium within mid m */
   crowd: { near: number; nearMax: number; mid: number };
+  /** see-through tinted car windows with a modelled cabin (player and loose cars) */
+  carInterior: boolean;
+  /** traffic and parked cars within this distance (m) use the detailed model */
+  carNear: number;
 }> = {
-  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250, headlightShadows: false, crowd: { near: 9, nearMax: 6, mid: 40 } },
-  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400, headlightShadows: false, crowd: { near: 15, nearMax: 12, mid: 60 } },
-  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650, headlightShadows: true, crowd: { near: 24, nearMax: 28, mid: 85 } },
-  ultra: { pixelRatio: 1.5, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130 } },
+  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250, headlightShadows: false, crowd: { near: 9, nearMax: 6, mid: 40 }, carInterior: false, carNear: 25 },
+  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400, headlightShadows: false, crowd: { near: 15, nearMax: 12, mid: 60 }, carInterior: false, carNear: 45 },
+  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650, headlightShadows: true, crowd: { near: 24, nearMax: 28, mid: 85 }, carInterior: true, carNear: 70 },
+  ultra: { pixelRatio: 1.5, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130 }, carInterior: true, carNear: 110 },
 };
 
 export const PALETTE = {
