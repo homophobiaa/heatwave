@@ -4,6 +4,15 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Pause menu and settings
+- A new pause menu with Game, Graphics, Display, Audio, Controls and Gameplay pages, each option explained in a side panel with its default. Changes apply immediately and are remembered; every page can be reset, and so can everything at once.
+- Graphics: preset plus individual resolution scale, anti-aliasing, render distance, vegetation, shadow quality, headlight shadows, reflections, bloom and bloom intensity, speed effects, vehicle and pedestrian detail, car interiors and tyre smoke.
+- Display: fullscreen, frame-rate limit, FPS counter, brightness, field of view, and switches for the minimap, speedometer and control hints.
+- Audio: master, engine, effects, environment and (future) music volume, mute, and sound in the background.
+- Controls: mouse and stick sensitivity and inversion, dead zone, steering response, vibration, traction/stability/countersteer assists, every key rebindable (two per action), and the full mouse, keyboard and gamepad reference.
+- Gameplay: traffic and pedestrian density, vehicle damage, time of day and a day cycle, units, camera shake and free-look recentring.
+- Works with mouse, keyboard (Q/E pages, arrows, Enter, Esc, R reset) and gamepad (Start, LB/RB, d-pad, A/B/Y).
+
 ### Map: interactive places
 - A GTA-style Map Index down the left: icon tabs for each kind of place, then its places nearest first with district and distance. The selected place is a white row and is centred on the map; hovering a row lights its icon, hovering an icon lights its row. Press L (or d-pad right) to drive it with the arrows or d-pad. The selected place's card shows distance and road distance as figures, a description, what it offers and the waypoint action; prompts along the bottom right show only what applies, with pad glyphs when a gamepad is in use.
 - Garages, dealerships and landmarks on the map are now places you can hover and click: a panel shows the name, district, distance (straight and by road), a description, and the services or vehicle types on offer. Set or remove a GPS waypoint that leads to the entrance.

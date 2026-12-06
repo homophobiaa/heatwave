@@ -4,21 +4,24 @@ How the code is organised today (about 8,200 lines of strict TypeScript across 3
 
 ## Overview
 
-Frontend only: a Vite-built static site. `index.html` holds the loading screen, HUD and pause menu markup; `src/main.ts` boots `Game`; `Game.load()` builds the world procedurally (a few seconds); `Game.loop()` runs forever. There is no server, network call or external asset. The only persisted data is the graphics quality in `localStorage` (`heatwave.quality`).
+Frontend only: a Vite-built static site. `index.html` holds the loading screen, HUD and pause menu markup; `src/main.ts` boots `Game`; `Game.load()` builds the world procedurally (a few seconds); `Game.loop()` runs forever. There is no server, network call or external asset. Persisted data lives in `localStorage`: settings and key bindings (`heatwave.settings.v1`), the player's car (`heatwave.garage.v1`) and benchmark results.
 
 World units are metres. **+X east, +Z south**. A car faces `(sin heading, cos heading)`. The y axis is up.
 
 ## Project structure
 
 ```
-index.html                 loading screen, HUD, pause menu markup
+index.html                 loading screen, HUD markup (the pause menu is built by PauseMenu)
 src/main.ts                fonts, Game bootstrap, start-on-click; exposes window.game; dev-only htest()
 src/config.ts              ALL tuning: car, camera, quality presets, palette
 src/core/Game.ts           main loop, modes (drive/on foot/map), HUD, menus, enter/exit, GPS
+src/core/Settings.ts       every player setting: schema, defaults, persistence, graphics preset resolution
 src/core/Perf.ts           frame/CPU/GPU timing, per-system section timers, render counters
 src/core/Benchmark.ts      seeded, scripted benchmark runs and result history
 src/ui/PerfOverlay.ts      F3 developer overlay (stat groups registered by systems)
-src/input/Input.ts         keyboard, mouse look, gamepad; edge-triggered presses
+src/input/Input.ts         keyboard, mouse look, gamepad; edge-triggered presses; named actions
+src/input/Bindings.ts      rebindable actions, defaults, conflicts, key labels
+src/ui/PauseMenu.ts        tabbed settings menu (mouse, keyboard, gamepad, key capture)
 src/camera/ChaseCamera.ts  chase camera + on-foot camera
 src/vehicles/              VehiclePhysics, CarModel (procedural cars), Wheel (rims, discs, calipers), Effects (smoke, skids), CarDamage (health, fire, wrecks)
   body/                    authored bodies: Body (lofted surface), Kit (projected features), parts (mirrors, tips, fins), models/ (one file per car)
@@ -130,9 +133,10 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 
 ## Input, camera, audio, UI
 
-- `Input` tracks held keys and edge presses (mouse buttons as `Mouse0`/`Mouse2`), clears on blur, blocks browser scrolling, counts wheel notches, reads the gamepad, and exposes mouse deltas (pointer lock on click).
+- `Input` tracks held keys and edge presses (mouse buttons as `Mouse0`/`Mouse2`), clears on blur, blocks browser scrolling, counts wheel notches, reads the gamepad, and exposes mouse deltas (pointer lock on click). Gameplay reads named actions (`act`/`actHit`, codes from `Bindings`), `look()` (sensitivity and inversion applied) and `drive()` (dead zone and steering curve); `rumble()` respects the vibration setting. Menu and tool keys (Esc, F3, F4, the map's and garage's own navigation) are fixed.
+- Settings: `Settings.ts` holds one schema (tab, group, label, description, kind, options, default). `settings.set` saves and notifies; `Game.applySetting` routes each id to its system (graphics changes are batched into one `applyQuality` on the next frame). `settings.quality()` resolves the preset plus overrides into a `QualitySpec` that `Environment.setQuality` takes; `Game.qualitySpec()` returns the pure preset during a benchmark. Traffic density is a gameplay setting, no longer tied to the graphics preset. Adding a setting: a schema entry, then a case in `applySetting` (or a read where it is used).
 - `ChaseCamera`: critically-damped yaw spring blending heading and velocity, distance and height by speed, raycast collision, shake and FOV; plus `updateFoot` for the on-foot orbit camera, which pulls in over the right shoulder and narrows the FOV while aiming and takes recoil and explosion shake.
-- `AudioSystem`: synthesized V8 (oscillator harmonics through distortion and filters), tyre squeal, wind, ocean, city noise, horn, impacts, gunshots (crack, thump and a slapback echo), reload clicks, metal pings and explosions. Engine fades out while you are on foot.
+- `AudioSystem`: three mix buses (engine, effects, environment) under the master gain. Synthesized V8 (oscillator harmonics through distortion and filters), tyre squeal, wind, ocean, city noise, horn, impacts, gunshots (crack, thump and a slapback echo), reload clicks, metal pings and explosions. Engine fades out while you are on foot.
 - UI: `Minimap` and `BigMap` both draw a base map rendered once at startup (`createBaseMap`, 4096² canvas: land/water, building footprints from colliders, roads). `Router` runs Dijkstra on the road graph; the route and waypoint appear on both maps. Points of interest live in one registry (`ui/poi.ts`); owners register them once at load (`world/pois.ts` for garages, dealerships and landmarks) with a category, icon, entrance, blurb and offer list, and both maps only read it. A new kind of place needs a category in `CATEGORIES`, a pictogram in `drawPoiIcon` and an `addPoi` call. The HUD is plain DOM/CSS.
 
 ## Assets

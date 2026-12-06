@@ -8,6 +8,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+1. **Pause menu and settings** (`src/core/Settings.ts`, `src/input/Bindings.ts`, `src/ui/PauseMenu.ts`): one schema of 50 settings in six tabs (Game, Graphics, Display, Audio, Controls, Gameplay) with descriptions, defaults and per-page reset, saved as one JSON object (`heatwave.settings.v1`; the old `heatwave.quality`, `renderScale` and `smoke` keys are migrated once). Graphics resolve to a `QualitySpec` (preset plus overrides; any override makes the preset Custom); benchmark runs still use the pure preset. Every option has an effect: MSAA (clamped to the GPU), render distance, shadow quality, reflections (env map off), bloom and its strength, vegetation, vehicle and pedestrian detail, interiors, smoke, speed aberration; fullscreen, frame-rate cap, FPS counter, brightness (exposure), field of view, HUD toggles; master, engine, effects and environment buses, mute, background audio; mouse and stick sensitivity and inversion, dead zone, steering curve, rumble, traction/stability/countersteer assist levels; traffic and pedestrian density (a stable hash picks who stays home), damage toggle, time of day and an automatic cycle, units, camera shake and free-look recentre. 27 rebindable actions (two slots each; conflicts flagged; Esc/F3/F4 reserved) drive the game and the on-screen hint. Verified with scripted input in the in-app browser: each setting changes the live system and survives a reload; keyboard, mouse and a simulated gamepad navigate tabs, rows, values, rebinding and the confirm dialog. The frame cap was checked against a simulated 144 Hz clock (30/60/120 held), not on real hardware; audio levels were checked as gain values, not by ear.
 1. **GTA VI-style map sidebar** (`BigMap.renderSide/renderPanel/renderHelp`): a Map Index with icon tabs (`iconUrl` renders the canvas pictograms to images), places nearest first, white selected row, two-way hover linking, focus mode (L / d-pad right) for arrow and d-pad navigation, a restyled card and context-sensitive prompts with pad glyphs. Researched from fan guides of the released game (they describe a Map Index sliding out on the left with symbol tabs, and A/X to set a route); none describe fonts or exact layout, so styling follows Rockstar's general UI language.
 1. **Garage camera** (`GarageMenu.camera`): free orbit on top of each framed view, limited to the workshop by a slab test in plot space; view chips 1-6 that open the hood (or rear cover), doors or nothing. Cars with opening doors get a lower cabin (`buildInterior` fit: floor at sill height, dash placed from the door hinge).
 1. **Map points of interest** (`src/ui/poi.ts`, `src/world/pois.ts`, `WorldMap.BigMap`, `Minimap`): a reusable registry replaces `Blips.ts`; garages, dealerships and two landmarks register name, category, district, entrance, blurb and offer list. The map hit-tests icons, shows an info panel (straight and road distance via the router), sets a waypoint to the entrance (unsnapped, so the route ends at the door), cycles places by category nearest-first, eases the camera, and supports keyboard and gamepad. The radar shares icons and pin. Fixed: the map opened centred where it was last closed (player position was only refreshed while open).
@@ -55,7 +56,7 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 - Explosions very close to the camera at night still bloom out most of the frame for a moment (by design it is a flash, but it may be too much).
 - Traffic cars knocked off their lane (crashes, explosion shoves) stay where they stop until they despawn out of sight.
 - Every car uses a collision box.
-- Time of day changes only on request (T or pause menu).
+- Time of day changes on request (T or pause menu) or on its own if the Gameplay setting Time passes is on.
 - Taking a parked car leaves your previous car parked in place; the list of abandoned cars is unbounded in memory (tiny, but not capped).
 - Edgewater North streets (added in the compact-world pass) were verified as connected in the road graph and visible on the map but have not been driven end to end.
 
@@ -104,7 +105,7 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 
 ## Recommended next steps
 
-1. Continue the owner's work queue in [ROADMAP](ROADMAP.md): garage cameras and parts, then settings, collisions and the roster.
+1. Continue the owner's work queue in [ROADMAP](ROADMAP.md): garage parts, then collisions, the roster and suspension.
 1. Play it by hand for ten minutes (driving, shooting, browsing a dealer) and write down what feels wrong; retune from that.
 2. Weapon follow-ups if wanted: drive-by shooting, destroyable parked cars, a wanted level with police.
 3. Quick wins: double-sided billboards, pedestrians reacting to the walker, automatic day/night; split `Game.ts`.

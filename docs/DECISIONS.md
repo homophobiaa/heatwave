@@ -61,6 +61,8 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 
 **Car detail follows an analytic body profile.** (Agent, vehicle pass.) Seams, handles, lights and trim are placed with the same functions that generate the body loft, so they sit on the surface for every shape instead of being hand-positioned per car. See-through glass with a cabin is limited to individually rendered cars (player and loose cars); instanced traffic keeps opaque tinted glass.
 
+**Settings are one schema; graphics presets are a starting point.** (Agent, owner asked for a full settings menu.) Every option is a schema entry rendered by one generic menu, so new options need no UI code. Choosing a preset sets every graphics option; changing one makes the preset Custom. Traffic density moved from the graphics preset to Gameplay because it is a sandbox choice as much as a cost. Benchmarks ignore the player's settings so results stay comparable.
+
 ## Project and process
 
 **Licence: GPL-3.0** (Owner chose it when creating the repository). `package.json` says `GPL-3.0-only`; confirm if `-or-later` was intended.
