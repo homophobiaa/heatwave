@@ -316,7 +316,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'pulse', make: 'Hanseo', model: 'Pulse 5 N', class: 'electric', price: 67000,
     blurb: 'A pixel-lit electric hot hatch with fake gearshifts, a drift mode and a lot of attitude.',
-    shape: body('hatch', 4.64, 1.89, 1.6, 3.0, 0.37, { cabinFront: 1.27, cabinRear: -2.08, windshield: 0.9, fastback: 0.4, hood: 1.0, nose: 0.8, belt: 1.03, deck: 1.06, tail: 1.04, squareness: 0.18, frontTaper: 0.1, rearTaper: 0.03, flare: 0.04, style: { front: 'blank', head: 'strip', rear: 'bar', exhaust: 0, spoiler: 2, splitter: true, diffuser: true, skirts: true } }),
+    shape: body('hatch', 4.715, 1.94, 1.585, 3.0, 0.363, { frontAxle: 1.4675, rearAxle: -1.5325, track: 1.645, model: 'ioniq5n', wheel: { style: 5, rimR: 0.2667, width: 0.29, color: 0x2b2d31 }, cabinFront: 0.85, cabinRear: -2.2, windshield: 0.9, fastback: 0.4, hood: 1.0, nose: 0.8, belt: 1.03, deck: 1.06, tail: 1.04, squareness: 0.18, frontTaper: 0.1, rearTaper: 0.03, flare: 0.04, style: { front: 'blank', head: 'strip', rear: 'bar', exhaust: 0, spoiler: 2, splitter: true, diffuser: true, skirts: true } }),
     spec: { mass: 2200, frontWeight: 0.52, cgHeight: 0.52, powerKw: 478, torqueNm: 770, curve: 'electric', idleRpm: 0, redline: 21000, gears: [1], finalDrive: 10.6, shiftTime: 0, drive: 'AWD', frontShare: 0.4, topSpeed: 260, mu: 1.1, brakeG: 1.08, steer: 0.6, downforce: 0.5, roll: 1.05, drift: 0.75, tc: 0.5 },
     audio: ev(21000),
     traffic: { weight: 0.8, districts: { downtown: 1.5, residential: 1.1 }, paints: [0x6f8fa8, WHITE, BLACK, 0x9aa0a6, YELLOW, 0x3a4f2a], customChance: 0.1 },
