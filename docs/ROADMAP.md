@@ -19,24 +19,34 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 - 31-car roster with distinctive bodies and per-car physics; traffic and parked cars weighted by rarity and district.
 - Four car dealerships with a browsing menu, turntable preview, free orbit camera, comparison and delivery bays.
 - Authored bodies for four hero cars (G80-, E46-, Ioniq 5 N- and Jesko-class) and new wheels with open spokes, discs and calipers.
-- Full-screen map with GPS routing and waypoint.
+- Full-screen map with GPS routing and waypoint; interactive points of interest (garages, dealerships, landmarks) with info panels, waypoints to entrances, a cycling legend, keyboard and gamepad control.
+- Opening hood, doors and trunk with modelled engine bays on the authored cars.
 - Compact world pass (removed the empty west, rounded coast, new north streets).
 - Public repository, CI (typecheck + build), screenshots, agent instructions and project docs.
 
 ## In progress
 
-- The owner's quality brief: hero cars and the dealership are done; customisation with opening panels and engine-bay/interior previews, and a points-of-interest layer for the map, are next. No half-finished code is committed.
+- The owner's work queue below. Done so far: hero cars, dealership rework, opening panels with engine bays, interactive map points of interest. No half-finished code is committed.
+
+## Owner's work queue (in order; keep until done)
+
+Set by the owner; each item ships in verified, playable commits. Details of each request are summarised here so nothing is lost between sessions.
+
+1. **Garage customisation overhaul** (in progress). Done: opening hood, doors and trunk with modelled engine bays on the four authored cars. Still to do: free orbit (yaw, pitch, zoom) at all times; part-focused cameras (engine with the hood open, interior with a door open, wheels and brakes, rear for exhaust and diffuser, stance view); new part categories with a real effect (rim size, width and offset, tyres, camber and stance, splitters, canards, diffusers, spoilers, skirts, widebody and fenders, exhausts, carbon parts, paint finishes, secondary colours, liveries, tint and lighting, interior colours and materials). Authored cars must honour the mods (cache by mod key; skip stock parts a mod replaces).
+2. **Pause menu and settings overhaul**: a proper game-style menu with sections. Graphics: presets, resolution scale, render distance, shadows, reflections, anti-aliasing, vegetation density, vehicle and pedestrian detail, particles, bloom and similar. Display: fullscreen, resolution where supported, FPS limit, FPS counter, brightness. Audio: master, engine, effects, environment, music (future). Controls: full reference, rebindable keys, mouse and camera sensitivity, gamepad settings, driving assists. Gameplay: traffic and pedestrian density, units, time of day and other sandbox options. Everything must work and persist, with defaults, reset, descriptions, and mouse, keyboard and gamepad navigation.
+3. **Vehicle collision overhaul**: traffic cars currently fly ~50 m when hit, parked cars act as immovable walls. Give every vehicle mass; promote parked and traffic cars into full simulation on contact and demote them later; impulse response from both masses, velocities, contact point and direction, with restitution, friction and angular impulse; no repeated impulses, wild bounces, instant stops or spinning; light contact feels light, big crashes violent but grounded; weight classes (sports car, SUV, pickup, saloon). Sideswipes, rear-ends, head-ons, pushing stationary cars, pileups. Impact sound, camera shake and damage scale with severity. Investigate whether the custom collision code is enough before replacing anything; test speeds, angles and weight pairs.
+4. **Finish the vehicle model overhaul**: 27 of 31 cars still use the generic analytic body (`CarProfile`). Audit the roster and author every car (civilian traffic included) to the standard of the four hero cars: recognisable silhouette and proportions, model-specific lamps, grilles, bodywork, glass, roofline, bumpers and aero, open-spoke wheels, interiors, and compatibility with customisation and damage. Inspect rendered models from several angles; not done until no generic bodies remain.
+
 
 ## Near-term priorities
 
-1. **Finish the quality brief**: deeper customisation (part categories, opening hood, doors and trunk, engine bay, interior, stance previews) and map points of interest (hover, info panel, waypoint, legend, minimap parity).
-2. Author more of the roster the same way, one recognisable car at a time.
-3. **Hand-test the feel.** Play with a real keyboard, mouse and gamepad; retune `CAR_CONFIG`, `CAMERA_CONFIG` and `WEAPON_CONFIG` from real feedback. Nothing so far was tuned by hand.
-4. Weapons follow-ups worth considering: shooting from the car, bullet decals, a wanted level with police, a visible driver thrown out when carjacking.
-5. Pedestrians bumping into or reacting to the walker (traffic already stops for you).
-6. Fix single-sided billboards and highway signs (blank from behind).
-7. Hand-test the roster: each car's feel, and the dealership menu with a real mouse and keyboard.
-8. Automatic day/night cycle (time of day is currently manual).
+1. **Work through the owner's queue above**, one verified, playable checkpoint at a time.
+2. **Hand-test the feel.** Play with a real keyboard, mouse and gamepad; retune `CAR_CONFIG`, `CAMERA_CONFIG` and `WEAPON_CONFIG` from real feedback. Nothing so far was tuned by hand.
+3. Weapons follow-ups worth considering: shooting from the car, bullet decals, a wanted level with police, a visible driver thrown out when carjacking.
+4. Pedestrians bumping into or reacting to the walker (traffic already stops for you).
+5. Fix single-sided billboards and highway signs (blank from behind).
+6. Hand-test the roster: each car's feel, and the dealership menu with a real mouse and keyboard.
+7. Automatic day/night cycle (time of day is currently manual).
 
 ## Planned features
 

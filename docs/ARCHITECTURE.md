@@ -46,7 +46,7 @@ src/world/
 src/traffic/Traffic.ts     instanced lane-following traffic; damage, fire, explosions, panic
 src/rendering/             Environment (lighting, time of day, post), Sky, FacadeMaterial, Atlases, shaderChunks
 src/audio/AudioSystem.ts   Web Audio synthesis
-src/ui/                    Minimap, WorldMap (base map, Router, BigMap)
+src/ui/                    Minimap, WorldMap (base map, Router, BigMap), poi (points-of-interest registry and icons)
 src/utils/                 math/RNG/noise, GeoBuilder (geometry merging), chunked (instancing + culling)
 src/dev/handlingTest.ts    scripted handling tests (dev only)
 docs/                      design, architecture, decisions, roadmap, status, credits
@@ -133,7 +133,7 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - `Input` tracks held keys and edge presses (mouse buttons as `Mouse0`/`Mouse2`), clears on blur, blocks browser scrolling, counts wheel notches, reads the gamepad, and exposes mouse deltas (pointer lock on click).
 - `ChaseCamera`: critically-damped yaw spring blending heading and velocity, distance and height by speed, raycast collision, shake and FOV; plus `updateFoot` for the on-foot orbit camera, which pulls in over the right shoulder and narrows the FOV while aiming and takes recoil and explosion shake.
 - `AudioSystem`: synthesized V8 (oscillator harmonics through distortion and filters), tyre squeal, wind, ocean, city noise, horn, impacts, gunshots (crack, thump and a slapback echo), reload clicks, metal pings and explosions. Engine fades out while you are on foot.
-- UI: `Minimap` and `BigMap` both draw a base map rendered once at startup (`createBaseMap`, 4096² canvas: land/water, building footprints from colliders, roads). `Router` runs Dijkstra on the road graph; the route and waypoint appear on both maps. The HUD is plain DOM/CSS.
+- UI: `Minimap` and `BigMap` both draw a base map rendered once at startup (`createBaseMap`, 4096² canvas: land/water, building footprints from colliders, roads). `Router` runs Dijkstra on the road graph; the route and waypoint appear on both maps. Points of interest live in one registry (`ui/poi.ts`); owners register them once at load (`world/pois.ts` for garages, dealerships and landmarks) with a category, icon, entrance, blurb and offer list, and both maps only read it. A new kind of place needs a category in `CATEGORIES`, a pictogram in `drawPoiIcon` and an `addPoi` call. The HUD is plain DOM/CSS.
 
 ## Assets
 

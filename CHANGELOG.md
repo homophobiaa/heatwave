@@ -4,6 +4,15 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Map: interactive places
+- Garages, dealerships and landmarks on the map are now places you can hover and click: a panel shows the name, district, distance (straight and by road), a description, and the services or vehicle types on offer. Set or remove a GPS waypoint that leads to the entrance.
+- The legend lists each kind of place and cycles through them nearest first (click, or 1-3 and Z/X on the keyboard). The map is fully usable with a gamepad (stick, triggers, A/B/X/Y, bumpers, d-pad).
+- The radar uses the same icons and keeps the place you are heading to on its edge; arriving names it.
+- Fixed: the map opened where you last closed it instead of on you.
+
+### Opening panels
+- On the four hero cars the hood, doors and trunk open on their hinges (forward-and-up doors on the Jarl), revealing a modelled engine bay: inline six, V8 or electric drive unit, or a luggage tub.
+
 ### Hero cars with authored bodies
 - Four cars are now modelled individually from real published dimensions and design cues, so they read as their real-world inspirations without badges: the AMW R3 Competition (G80-class: tall twin grilles, L-shaped lamps, gill, carbon roof, quad tips), the AMW R3 Coupé ’03 (E46-class: power-dome hood, flared arches, twin ring lamps, ducktail, L tail lamps), the Hanseo Pulse 5 N (Ioniq 5 N-class: clamshell hood, pixel lamps front and rear, diagonal door crease, red pinstripes, roof wing) and the Kvist Jarl (Jesko-class: narrow canopy, side intakes, fender louvres, swan-neck wing, mesh tail and central exhaust).
 - New wheels on every car: open spokes you can see through, brake discs and calipers behind them, and rim barrels. Eleven designs, each car with its own stock design and size.

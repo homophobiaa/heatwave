@@ -8,6 +8,8 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+1. **Map points of interest** (`src/ui/poi.ts`, `src/world/pois.ts`, `WorldMap.BigMap`, `Minimap`): a reusable registry replaces `Blips.ts`; garages, dealerships and two landmarks register name, category, district, entrance, blurb and offer list. The map hit-tests icons, shows an info panel (straight and road distance via the router), sets a waypoint to the entrance (unsnapped, so the route ends at the door), cycles places by category nearest-first, eases the camera, and supports keyboard and gamepad. The radar shares icons and pin. Fixed: the map opened centred where it was last closed (player position was only refreshed while open).
+1. **Opening panels** (`src/vehicles/body/panels.ts`, `engineBay.ts`, `CarVisual.setPanel/animatePanels`): authored bodies are split by triangle centroid into hood, trunk or tailgate and doors (dihedral on the Jarl), re-centred on hinges with dark inner skins; under the lids an inline six, V8 (mid-engine under the rear cover), electric drive unit or luggage tub. Nothing in the garage uses them yet (next step).
 1. **Dealership browsing rework** (`DealerMenu`): free orbit (drag yaw and pitch, wheel zoom, Q/E/R/F, +/-) that stops the drift and turntable until a view is picked again; camera limited by `Dealers.cameraReach` (analytic room box and prop boxes in the showroom frame; mesh raycasts cost ~89 ms against merged world meshes and were dropped); clickable category tabs, view chips (1-5), named swatches, key-hint bar, list scroll kept; canvas clicks in the showroom no longer request pointer lock; narrow-window layout.
 1. **Authored car bodies** (`src/vehicles/body/`): a lofted body surface from side- and plan-view curves (`Body.ts`), projected features (decals, rings, walls, bosses) and shared 3D parts (`Kit.ts`, `parts.ts`), and one file per model in `models/`. Done: `g80` (r3comp), `e46` (r3csl), `ioniq5n` (pulse), `jesko` (jarl). Built once per LOD and cached.
 1. **Wheels** (`src/vehicles/Wheel.ts`): swept spokes with real openings, brake disc, caliper and barrel; 11 designs (`RIM_STYLES`), per-car stock design, rim size and colour (`CarShape.wheel`).
@@ -18,7 +20,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 1. **31-car roster** (`roster.ts`): distinctive bodies per car (tapers, flares, beds, panel van, scoops, headlight/grille/tail styles) and per-car specs; `htestAll()` prints the roster handling table.
 1. **Vehicle definitions and per-vehicle physics** (`VehicleDef.ts`, `Vehicles.ts`, `roster.ts`): spec-sheet definitions turned into physics by `configFor`; RWD/FWD/AWD drive, power-limited torque curves, per-car roll softness; engine sound follows cylinders and rev range; the current five bodies are the first five roster cars. Garage upgrades scale the car's own base.
 1. **Performance pass**: the shaped low beam no longer renders its shadow map while it is dark (`shadow.autoUpdate` follows the lights, so there is no shader recompile); Ultra's pixel ratio went from 1.5 to 1.25; a Render scale row in the pause menu (Preset, 67–150 %, `RENDER_SCALES`, saved as `heatwave.renderScale`; benchmark runs ignore it).
-1. **Tuning garages** (`src/garage/`): physical garages placed before buildings (`GARAGE_CONFIG.sites`), roll-up doors, entry by driving into the bay, `GarageMenu` with live preview and framing cameras, visual mods (`CarMods`) and performance upgrades (`src/vehicles/Performance.ts`, applied to `VehiclePhysics.C`), saved in localStorage (`heatwave.garage.v1`). Radar and map blips (`src/ui/Blips.ts`).
+1. **Tuning garages** (`src/garage/`): physical garages placed before buildings (`GARAGE_CONFIG.sites`), roll-up doors, entry by driving into the bay, `GarageMenu` with live preview and framing cameras, visual mods (`CarMods`) and performance upgrades (`src/vehicles/Performance.ts`, applied to `VehiclePhysics.C`), saved in localStorage (`heatwave.garage.v1`). Radar and map markers (now `src/ui/poi.ts`).
 1. **Car models** (`src/vehicles/CarProfile.ts`, `CarDetails.ts`, `CarMods.ts`): analytic body profile, full exterior detail, mod-ready build options, near/far LODs for traffic and parked cars, tinted see-through windows with an interior on High/Ultra (`QUALITY_PRESETS.carInterior`, `carNear`).
 1. **Characters** (`src/characters/`): one detailed procedural body (15 bones) with mask-based outfit parts, three LODs, and a shader-animated instanced crowd; the player is the same body as a posable bone hierarchy. Pedestrian LOD counts are in the F3 overlay.
 1. **Performance tools**: F3 overlay (`src/ui/PerfOverlay.ts`, `src/core/Perf.ts`) with measured frame, CPU, GPU and per-system timings and world/render counters; F4 seeded benchmark (`src/core/Benchmark.ts`) with stored, compared results.
@@ -35,7 +37,7 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 
 ## Unfinished implementation work
 
-- From the owner's quality brief, still to do: deeper customisation (more part categories, opening hood, doors and trunk with an engine bay and interior previews, part-focused cameras), and an interactive points-of-interest layer on the map (hoverable icons, info panels, waypoints, legend, minimap parity).
+- The owner's work queue is listed in full in [ROADMAP](ROADMAP.md#owners-work-queue-in-order-keep-until-done): garage customisation overhaul (in progress: panels done, garage cameras and new parts next), pause menu and settings overhaul, vehicle collision overhaul, and authoring the rest of the roster.
 - Only four cars have authored bodies; the other 27 still use the older analytic profile (`CarProfile`).
 
 ## Known bugs and limitations
@@ -63,6 +65,9 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 - Source of truth for "what is on the map" is split between `roadData.ts` and generators; there is no editor.
 
 ## Testing results (what was actually run)
+
+- **Map points of interest (in-app pane at 1600x900)**: a real click on a garage icon opened its panel; a real click on Set waypoint set it (route ends exactly at the entrance, toast names the place, radar shows the place with a halo). Scripted keys: 3, X, X, 2, Z, Enter, Enter, Esc, Esc selected, cycled, set and removed the waypoint, deselected and closed. A simulated gamepad object (no physical pad) drove RB, d-pad, A, X, stick pan, RT zoom and B. Arrival at the entrance cleared the waypoint with "ARRIVED · NEON MOTORWORKS". Checked fully zoomed out. Not tested with a real gamepad.
+- **Opening panels (scripted close-ups)**: hood, doors and trunk open on all four authored cars with correct hinges, inner skins and engine bays; the Jarl's doors swing forward and up.
 
 - **Dealership rework (in-app pane; real clicks through the pane plus scripted keys)**: clicked a category tab, a car row and a swatch; dragged to orbit and scrolled to zoom (orbit, pitch and zoom changed, the turntable stopped, the "Free orbit · reset" chip appeared). With the orbit pushed behind a planter the camera stopped 3.6 m from the car, in front of it; a whole frame cost 3.6 ms in the pane with the analytic limit against ~96 ms with mesh raycasts. Keyboard: ↓, →, X, 3, Q and Enter changed car, category, paint and view, took over the camera and delivered the car, which then drove off (47 km/h after 2 s). Checked at 1280x720 and 760x700. Not tested with a real mouse and keyboard by hand.
 - **Authored bodies (in-app pane; scripted close-ups from front, rear, side and three-quarters at golden hour)**: all four render without holes or inverted faces. Build times near/far LOD (first build, cached after): E46 229/89 ms, Pulse 346/77 ms, Jarl 197/55 ms, G80 ~530 ms near. Triangles near LOD: G80 ~56k, E46 ~50k, Pulse ~64k, Jarl ~60k (Pulse trim fell from 55k to 40k after coarsening flat decals). Compared by eye against the real cars' published proportions and design cues; night frames of the new bodies were not checked.
@@ -94,7 +99,7 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 
 ## Recommended next steps
 
-1. Finish the owner's quality brief: customisation with opening panels and engine-bay and interior previews, then the map points-of-interest layer.
+1. Continue the owner's work queue in [ROADMAP](ROADMAP.md): garage cameras and parts, then settings, collisions and the roster.
 1. Play it by hand for ten minutes (driving, shooting, browsing a dealer) and write down what feels wrong; retune from that.
 2. Weapon follow-ups if wanted: drive-by shooting, destroyable parked cars, a wanted level with police.
 3. Quick wins: double-sided billboards, pedestrians reacting to the walker, automatic day/night; split `Game.ts`.
