@@ -606,6 +606,7 @@ export class Game {
         ['Loose / parked cars', `${this.abandoned.length} / ${this.world.parked.length}`],
         ['Tyre smoke puffs', String(this.smoke.live)],
         ['Instanced chunks', `${inRange} in range <i>/ ${CULL_LIST.length}</i> · ${inView} in view`],
+        ['Traffic LOD', `${this.traffic.lodCounts[0]} detailed · ${this.traffic.lodCounts[1]} simple <i>(switch at ${fmt.n(this.traffic.nearDist)} m)</i>`],
         ['Pedestrian LOD', `${life.crowd.stats[0]} full · ${life.crowd.stats[1]} medium · ${life.crowd.stats[2]} far <i>(${life.crowd.trianglesPerLod.map((t) => fmt.n(t)).join(' / ')} tris)</i>`],
         ['Streaming', fmt.na('world fully resident')],
       ];
