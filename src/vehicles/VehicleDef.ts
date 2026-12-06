@@ -128,7 +128,7 @@ export function configFor(def: VehicleDef): CarConfig {
   const eff = electric ? 0.92 : s.drive === 'AWD' ? 0.83 : 0.86;
   const drag = (s.powerKw * 1000 * eff - base.rolling * vTop) / (vTop * vTop * vTop);
   // drift character, relative to the tuned baseline (0.7)
-  const k = s.drift / 0.7;
+  const k = Math.min(1.05, s.drift / 0.7);
   return {
     ...base,
     mass: s.mass,

@@ -34,9 +34,16 @@ export interface CarProfile {
 
 export function carProfile(S: CarShape): CarProfile {
   const L = S.length, hl = L / 2, hw = S.width / 2;
+  const ft = S.frontTaper ?? 0.22, rt = S.rearTaper ?? 0.1, fl = S.flare ?? 0;
+  const flare = (z: number) => {
+    if (!fl) return 0;
+    let k = 0;
+    for (const za of [S.frontAxle, S.rearAxle]) { const d = (z - za) / (S.wheelR + 0.32); k = Math.max(k, Math.exp(-d * d * 2.2)); }
+    return fl * k;
+  };
   const halfW = (z: number) => {
     const f = smooth(hl - 0.9, hl, z), r = smooth(-hl + 0.55, -hl, z);
-    return hw * (1 - 0.22 * f * f - 0.1 * r) * (1 - 0.025 * Math.cos((z / hl) * Math.PI));
+    return (hw - fl) * (1 - ft * f * f - rt * r) * (1 - 0.025 * Math.cos((z / hl) * Math.PI)) + flare(z);
   };
   const arch = (z: number) => {
     let a = 0;

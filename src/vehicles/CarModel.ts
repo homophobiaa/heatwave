@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import { NIGHT_LIGHT } from '../config';
 import { carProfile } from './CarProfile';
-import { addExterior, buildInterior } from './CarDetails';
+import { addExterior, buildInterior, type CarStyle } from './CarDetails';
 import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, type CarMods } from './CarMods';
 import { STOCK_PERF, type PerfMods } from './Performance';
 
@@ -13,6 +13,18 @@ export interface CarShape {
   sill: number; belt: number; hood: number; nose: number; deck: number; tail: number;
   roof: number; cabinFront: number; cabinRear: number; windshield: number; fastback: number;
   roofWidth: number; squareness: number;
+  /** plan-view rounding of the nose and tail (defaults 0.22 and 0.1) */
+  frontTaper?: number; rearTaper?: number;
+  /** extra half-width over the wheels: flared arches (m) */
+  flare?: number;
+  /** pickup: length of the load bed behind the cab (m) */
+  bed?: number;
+  /** panel van: side and rear glass behind this z is solid bodywork */
+  panel?: number;
+  /** muscle-car hood scoop */
+  scoop?: boolean;
+  /** design choices that override the ones guessed from the proportions */
+  style?: Partial<CarStyle>;
 }
 
 export const SHAPES: Record<string, CarShape> = {
@@ -21,11 +33,6 @@ export const SHAPES: Record<string, CarShape> = {
   suv: { length: 4.85, width: 1.95, frontAxle: 1.45, rearAxle: -1.45, wheelR: 0.39, track: 1.66, sill: 0.42, belt: 1.15, hood: 1.12, nose: 0.92, deck: 1.15, tail: 1.12, roof: 1.78, cabinFront: 0.95, cabinRear: -2.2, windshield: 0.62, fastback: 0.15, roofWidth: 0.8, squareness: 0.22 },
   compact: { length: 4.1, width: 1.78, frontAxle: 1.25, rearAxle: -1.25, wheelR: 0.31, track: 1.52, sill: 0.24, belt: 0.92, hood: 0.88, nose: 0.66, deck: 0.98, tail: 0.95, roof: 1.42, cabinFront: 0.7, cabinRear: -1.75, windshield: 0.62, fastback: 0.3, roofWidth: 0.7, squareness: 0.3 },
   coupe: { length: 4.5, width: 1.9, frontAxle: 1.4, rearAxle: -1.3, wheelR: 0.34, track: 1.6, sill: 0.22, belt: 0.88, hood: 0.84, nose: 0.6, deck: 0.92, tail: 0.88, roof: 1.3, cabinFront: 0.75, cabinRear: -1.6, windshield: 0.85, fastback: 0.95, roofWidth: 0.64, squareness: 0.3 },
-};
-
-const smooth = (e0: number, e1: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
 };
 
 export interface CarGeometry {
@@ -52,34 +59,9 @@ export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions 
   const trim = new GeoBuilder();
   const lights = new GeoBuilder();
 
-  // profile functions over z in [-hl, hl]
-  const halfW = (z: number) => {
-    const f = smooth(hl - 0.9, hl, z), r = smooth(-hl + 0.55, -hl, z);
-    return hw * (1 - 0.22 * f * f - 0.1 * r) * (1 - 0.025 * Math.cos((z / hl) * Math.PI));
-  };
-  const arch = (z: number) => {
-    let a = 0;
-    for (const za of [S.frontAxle, S.rearAxle]) {
-      const d = (z - za) / (S.wheelR + 0.13);
-      if (Math.abs(d) < 1) a = Math.max(a, Math.sqrt(1 - d * d) * (S.wheelR * 2 - 0.1 - S.sill));
-    }
-    return a;
-  };
-  const yBot = (z: number) => {
-    const endsUp = smooth(hl - 0.5, hl, z) * 0.12 + smooth(-hl + 0.45, -hl, z) * 0.18;
-    return S.sill + endsUp + arch(z);
-  };
-  const yTop = (z: number) => {
-    if (z > S.cabinFront) {
-      const t = (z - S.cabinFront) / (hl - S.cabinFront);
-      return S.belt + (S.hood - S.belt) * smooth(0, 0.25, t) + (S.nose - S.hood) * Math.pow(t, 2.2);
-    }
-    if (z < S.cabinRear + 0.3) {
-      const t = (S.cabinRear + 0.3 - z) / (S.cabinRear + 0.3 + hl);
-      return S.belt + (S.deck - S.belt) * smooth(0, 0.3, t) + (S.tail - S.deck) * smooth(0.6, 1, t);
-    }
-    return S.belt;
-  };
+  // profile functions over z in [-hl, hl] (shared with the detail placement)
+  const P = carProfile(S);
+  const { halfW, yBot, yTop, roofTop } = P;
 
   // body loft
   const nz = Math.round(44 * detail), nr = Math.round(22 * detail);
@@ -133,13 +115,6 @@ export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions 
 
   // cabin (glass + roof)
   const cz0 = S.cabinRear, cz1 = S.cabinFront;
-  const roofTop = (z: number) => {
-    const wsTop = cz1 - S.windshield;
-    const fbTop = cz0 + S.fastback;
-    if (z > wsTop) return S.roof + (S.belt - S.roof) * smooth(wsTop, cz1, z) ** 0.9;
-    if (z < fbTop) return S.roof + (S.belt + 0.04 - S.roof) * smooth(fbTop, cz0, z);
-    return S.roof + 0.02 * Math.sin(((z - fbTop) / (wsTop - fbTop)) * Math.PI);
-  };
   const ncz = Math.round(20 * detail), ncr = 12;
   const cabBase = glass.count;
   const roofB = body;
@@ -165,7 +140,9 @@ export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions 
       const wsTop = cz1 - S.windshield + 0.05, fbTop = cz0 + S.fastback - 0.05;
       const isRoof = j >= 3 && j < ncr - 3 && (z0 + z1) / 2 < wsTop && (z0 + z1) / 2 > fbTop;
       const pillar = (j === 2 || j === ncr - 3) && ((z0 + z1) / 2 > wsTop - 0.12 && (z0 + z1) / 2 < wsTop + 0.15);
-      const B = isRoof || pillar ? roofB : glass;
+      // panel van: no windows behind the front doors
+      const panel = S.panel !== undefined && (z0 + z1) / 2 < S.panel;
+      const B = isRoof || pillar || panel ? roofB : glass;
       const p00 = cabinPts[i][j], p01 = cabinPts[i][j + 1], p10 = cabinPts[i + 1][j], p11 = cabinPts[i + 1][j + 1];
       const v = (p: number[], z: number) => B.vert(p[0], p[1], z, p[2] * 0.7, p[3], 0, 0, 0);
       const a = v(p00, z0), b = v(p01, z0), c = v(p11, z1), d = v(p10, z1);
@@ -176,7 +153,7 @@ export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions 
   // ---- exterior detail (lights, grille, mirrors, seams, bumpers, exhausts, spoiler) ----
   const chrome = new GeoBuilder();
   chrome.setColor(0xffffff);
-  addExterior(carProfile(S), { body, trim, chrome, lights }, withStock(opts.mods), lod === 0);
+  addExterior(P, { body, trim, chrome, lights }, withStock(opts.mods), lod === 0);
   // wheel arch liners: a short dark upper half-shell over each wheel (not one tube across the car)
   trim.setColor(0x050506);
   {
@@ -338,7 +315,7 @@ export class CarVisual {
     const see = on && !!this.interior;
     const g = this.glass;
     g.transparent = see;
-    g.opacity = see ? 0.55 + 0.42 * this.mods.tint : 1;
+    g.opacity = see ? 0.8 + 0.18 * this.mods.tint : 1;
     g.envMapIntensity = see ? 2.4 : 1.6;
     g.depthWrite = !see;
     g.needsUpdate = true;

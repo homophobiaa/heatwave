@@ -186,7 +186,10 @@ export class VehiclePhysics {
     this.driftTimer = Math.max(0, this.driftTimer - dt);
     if (inp.handbrake) this.driftTimer = 1.6;
     // fades out (rather than switching off) as the driver commits to a slide
-    const tcK = C.tractionControl * (1 - this.driftAmt) * (1 - smooth01((Math.abs(this.rearSlip) - 0.15) / 0.15)) * smooth01((absV - 5) / 4);
+    // centring the wheel hands traction back to the assist, so a powerful car straightens instead of power-sliding on
+    const steering = smooth01((Math.abs(inp.steer) - 0.05) / 0.2);
+    const commit = this.driftAmt * (0.25 + 0.75 * steering);
+    const tcK = C.tractionControl * (1 - commit) * (1 - smooth01((Math.abs(this.rearSlip) - 0.15) / 0.15) * steering) * smooth01((absV - 5) / 4);
     if (tcK > 0 && Math.abs(driveF) > maxTraction) {
       driveF = Math.sign(driveF) * (maxTraction + (Math.abs(driveF) - maxTraction) * (1 - tcK));
     }

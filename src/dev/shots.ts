@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../core/Game';
+import { CarVisual } from '../vehicles/CarModel';
+import { vehicle, VEHICLES } from '../vehicles/Vehicles';
 
 /**
  * Dev-only screenshot helpers for scripted visual checks (window.shots in dev builds).
@@ -78,13 +80,39 @@ export function installShots(game: Game) {
     capture();
     return show();
   };
-  const show = async () => {
+  /** each roster car in turn at the player's car position, seen from the given car views, in a grid */
+  const lineup = async (ids: string[] = VEHICLES.map((d) => d.id), views: number[][] = [[0.75, 6.2, 1.5, 0.6, 38], [Math.PI - 0.75, 6.2, 1.5, 0.6, 38]], w = 560, h = 320) => {
+    size(w, h);
+    const own = g.visual.root as THREE.Object3D, hdg = g.car.heading as number;
+    const all: string[] = [];
+    own.visible = false;
+    for (const id of ids) {
+      const d = vehicle(id);
+      const v = new CarVisual(d.id, d.traffic.paints[0], 1.4);
+      v.lightMat.uniforms.uHead.value = 0;
+      v.root.position.copy(own.position);
+      v.root.rotation.y = hdg;
+      game.scene.add(v.root);
+      frames = [];
+      at(views.map((q) => {
+        const a = hdg + q[0], p = own.position;
+        return [p.x + Math.sin(a) * q[1], p.y + q[2], p.z + Math.cos(a) * q[1], p.x, p.y + (q[3] ?? 0.6), p.z, q[4] ?? 38];
+      }));
+      all.push(...frames);
+      game.scene.remove(v.root);
+      v.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
+    }
+    own.visible = true;
+    frames = all;
+    return show(views.length === 1 ? 2 : views.length);
+  };
+  const show = async (cols = 1) => {
     const imgs = await Promise.all(frames.map((s) => new Promise<HTMLImageElement>((res) => { const i = new Image(); i.onload = () => res(i); i.src = s; })));
     const w = imgs[0].width, h = imgs[0].height;
     const cv = document.createElement('canvas');
-    cv.width = w; cv.height = h * imgs.length;
+    cv.width = w * cols; cv.height = h * Math.ceil(imgs.length / cols);
     const x = cv.getContext('2d')!;
-    imgs.forEach((im, i) => x.drawImage(im, 0, i * h));
+    imgs.forEach((im, i) => x.drawImage(im, (i % cols) * w, Math.floor(i / cols) * h));
     let el = document.getElementById('__shots') as HTMLImageElement | null;
     if (!el) {
       el = document.createElement('img');
@@ -105,5 +133,5 @@ export function installShots(game: Game) {
     dispatchEvent(new Event('resize'));
   };
 
-  (window as any).shots = { start, size, at, car, now, hide, reset, garage };
+  (window as any).shots = { start, size, at, car, now, hide, reset, garage, lineup };
 }

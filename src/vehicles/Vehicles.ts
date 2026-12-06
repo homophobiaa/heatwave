@@ -15,7 +15,7 @@ for (const d of VEHICLES) SHAPES[d.id] = d.shape;
 export const DEFAULT_VEHICLE = 'saetta';
 
 /** older saves and generic bodies name a body type; map it to a roster car */
-const ALIASES: Record<string, string> = { supercar: 'saetta', sedan: 'meridian', suv: 'cordillera', compact: 'civetta', coupe: 'stallion' };
+const ALIASES: Record<string, string> = { supercar: 'saetta', sedan: 'meridian', suv: 'xr5', compact: 'civetta', coupe: 'stallion' };
 
 export function vehicle(id: string): VehicleDef {
   return byId.get(id) ?? byId.get(ALIASES[id] ?? '') ?? byId.get(DEFAULT_VEHICLE)!;

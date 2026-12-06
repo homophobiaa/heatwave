@@ -84,18 +84,33 @@ function onBody(B: GeoBuilder, P: CarProfile, z: number, a: number, across: numb
 }
 
 // ---------- style ----------
-type FrontStyle = 'intake' | 'chrome' | 'mesh';
-type RearStyle = 'bar' | 'split' | 'vertical';
-interface Style { doors: 2 | 4; front: FrontStyle; rear: RearStyle; brightTrim: boolean; spoiler: number; exhaust: number; skirts: boolean; diffuser: boolean; splitter: boolean; rails: boolean }
+/** grille: supercar intakes, chrome slats, black mesh, twin kidneys, one big frame, blanked (electric), truck bars */
+type FrontStyle = 'intake' | 'chrome' | 'mesh' | 'kidney' | 'single' | 'blank' | 'bar';
+/** tail lights: full-width bar, split clusters, tall vertical (SUVs), twin round lamps */
+type RearStyle = 'bar' | 'split' | 'vertical' | 'round';
+/** headlights: slim projector cluster, one round lamp, twin round lamps, thin LED strip */
+type HeadStyle = 'slim' | 'round' | 'quad' | 'strip';
+export interface CarStyle {
+  doors: 2 | 4; front: FrontStyle; rear: RearStyle; head: HeadStyle; brightTrim: boolean;
+  spoiler: number; exhaust: number; skirts: boolean; diffuser: boolean; splitter: boolean; rails: boolean;
+  /** slatted engine cover behind the cabin (mid-engine cars) */
+  louvres: boolean;
+  /** kidney grille height multiplier (1 classic, ~2 the tall modern kind) */
+  kidney: number;
+}
+type Style = CarStyle;
 
 export function styleOf(P: CarProfile): Style {
   const S = P.S;
   const sporty = S.fastback > 0.8;
-  if (S.fastback > 1.0) return { doors: 2, front: 'intake', rear: 'bar', brightTrim: false, spoiler: 4, exhaust: 2, skirts: true, diffuser: true, splitter: true, rails: false };
-  if (sporty) return { doors: 2, front: 'mesh', rear: 'bar', brightTrim: false, spoiler: 2, exhaust: 1, skirts: false, diffuser: false, splitter: true, rails: false };
-  if (S.sill > 0.35) return { doors: 4, front: 'chrome', rear: 'vertical', brightTrim: true, spoiler: 1, exhaust: 1, skirts: false, diffuser: false, splitter: false, rails: true };
-  if (S.length < 4.3) return { doors: 4, front: 'mesh', rear: 'split', brightTrim: false, spoiler: 2, exhaust: 3, skirts: false, diffuser: false, splitter: false, rails: false };
-  return { doors: 4, front: 'chrome', rear: 'split', brightTrim: true, spoiler: 1, exhaust: 1, skirts: false, diffuser: false, splitter: false, rails: false };
+  const base = { head: 'slim' as HeadStyle, louvres: false, kidney: 1 };
+  let st: Style;
+  if (S.fastback > 1.0) st = { ...base, doors: 2, front: 'intake', rear: 'bar', brightTrim: false, spoiler: 4, exhaust: 2, skirts: true, diffuser: true, splitter: true, rails: false, louvres: true };
+  else if (sporty) st = { ...base, doors: 2, front: 'mesh', rear: 'bar', brightTrim: false, spoiler: 2, exhaust: 1, skirts: false, diffuser: false, splitter: true, rails: false };
+  else if (S.sill > 0.35) st = { ...base, doors: 4, front: 'chrome', rear: 'vertical', brightTrim: true, spoiler: 1, exhaust: 1, skirts: false, diffuser: false, splitter: false, rails: true };
+  else if (S.length < 4.3) st = { ...base, doors: 4, front: 'mesh', rear: 'split', brightTrim: false, spoiler: 2, exhaust: 3, skirts: false, diffuser: false, splitter: false, rails: false };
+  else st = { ...base, doors: 4, front: 'chrome', rear: 'split', brightTrim: true, spoiler: 1, exhaust: 1, skirts: false, diffuser: false, splitter: false, rails: false };
+  return S.style ? { ...st, ...S.style } : st;
 }
 
 /** where the doors are cut: [front cut z, (middle cut z,) rear cut z] */
@@ -164,33 +179,58 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
   }
 
   // ---- front: grille, headlights, intakes, splitter ----
-  const hlW = Math.min(0.42, wF * 0.5), hlH = st.front === 'intake' ? 0.075 : Math.min(0.15, (yF1 - yF0) * 0.3);
+  const faceH = yF1 - yF0;
+  const hlW = Math.min(0.42, wF * 0.5), hlH = st.front === 'intake' ? 0.075 : Math.min(0.15, faceH * 0.3);
   const hy = yF1 - hlH / 2 - 0.035;
   const hx = wF - hlW / 2 - 0.05;
   for (const sx of [1, -1]) {
     const ry = -sx * 0.18;
-    // dark housing, then a chrome reflector, two projectors and a daytime-running strip
-    trim.setColor(C.gloss);
-    bx(trim, sx * hx, hy, zF - 0.02, hlW + 0.03, hlH + 0.025, 0.08, ry);
-    if (full) {
-      bx(chrome, sx * hx, hy, zF + 0.013, hlW - 0.02, hlH - 0.012, 0.02, ry);
-      lights.setColor(C.head);
-      for (const k of [0.22, -0.12]) {
-        const px = sx * (hx + k * hlW);
-        cyl(lights, px, hy + 0.004, zF + 0.022, hlH * 0.62, 0.02, ry);
+    if (st.head === 'round' || st.head === 'quad') {
+      // round lamps in chrome bezels (classic sports cars and older saloons)
+      const n = st.head === 'quad' ? 2 : 1;
+      const d = st.head === 'quad' ? Math.min(0.15, hlW * 0.42) : Math.min(0.2, faceH * 0.5);
+      const ly = yF1 - d / 2 - 0.04;
+      trim.setColor(C.gloss);
+      bx(trim, sx * hx, ly, zF - 0.02, n === 2 ? hlW + 0.02 : d + 0.05, d + 0.04, 0.08, ry);
+      for (let i = 0; i < n; i++) {
+        const px = sx * (n === 2 ? hx + (i === 0 ? 0.25 : -0.25) * hlW : hx);
+        cyl(chrome, px, ly, zF + 0.01, d, 0.03, ry, 0, !full);
+        lights.setColor(C.head);
+        cyl(lights, px, ly, zF + 0.022, d * 0.78, 0.02, ry, 0, !full);
+        if (full) { trim.setColor(0xd8dade); cyl(trim, px, ly, zF + 0.034, d * 0.3, 0.012, ry); }
       }
-      bx(lights, sx * hx, hy - hlH / 2 + 0.008, zF + 0.025, hlW * 0.92, 0.011, 0.012, ry);
-      lights.setColor(C.amber);
-      bx(lights, sx * (hx + hlW * 0.44), hy, zF + 0.012, 0.035, hlH * 0.6, 0.02, ry);
-    } else {
+      if (full) { lights.setColor(C.amber); bx(lights, sx * (wF - 0.06), ly - d / 2 - 0.035, zF - 0.01, 0.1, 0.03, 0.02, ry); }
+    } else if (st.head === 'strip') {
+      // thin LED light line across the nose
+      trim.setColor(C.gloss);
+      bx(trim, sx * (wF * 0.5), yF1 - 0.05, zF - 0.015, wF * 0.98, 0.05, 0.06, ry * 0.4);
       lights.setColor(C.head);
-      bx(lights, sx * hx, hy, zF + 0.005, hlW - 0.02, hlH - 0.015, 0.03, ry);
+      if (full) for (let i = 0; i < 6; i++) bx(lights, sx * (wF * (0.12 + i * 0.15)), yF1 - 0.05, zF + 0.016, wF * 0.11, 0.022, 0.012, ry * 0.4);
+      else bx(lights, sx * (wF * 0.5), yF1 - 0.05, zF + 0.012, wF * 0.9, 0.025, 0.02, ry * 0.4);
+    } else {
+      // dark housing, then a chrome reflector, two projectors and a daytime-running strip
+      trim.setColor(C.gloss);
+      bx(trim, sx * hx, hy, zF - 0.02, hlW + 0.03, hlH + 0.025, 0.08, ry);
+      if (full) {
+        bx(chrome, sx * hx, hy, zF + 0.013, hlW - 0.02, hlH - 0.012, 0.02, ry);
+        lights.setColor(C.head);
+        for (const k of [0.22, -0.12]) {
+          const px = sx * (hx + k * hlW);
+          cyl(lights, px, hy + 0.004, zF + 0.022, hlH * 0.62, 0.02, ry);
+        }
+        bx(lights, sx * hx, hy - hlH / 2 + 0.008, zF + 0.025, hlW * 0.92, 0.011, 0.012, ry);
+        lights.setColor(C.amber);
+        bx(lights, sx * (hx + hlW * 0.44), hy, zF + 0.012, 0.035, hlH * 0.6, 0.02, ry);
+      } else {
+        lights.setColor(C.head);
+        bx(lights, sx * hx, hy, zF + 0.005, hlW - 0.02, hlH - 0.015, 0.03, ry);
+      }
     }
     // side marker on the front corner
     if (full) { lights.setColor(C.amber); onBody(lights, P, hl - 0.32, sx > 0 ? 0.25 : Math.PI - 0.25, 0.03, 0.006, 0.08); }
   }
   // grille between the headlights
-  const gW = Math.max(0.3, 2 * (hx - hlW / 2) - 0.08), gH = Math.min(0.2, (yF1 - yF0) * 0.42);
+  const gW = Math.max(0.3, 2 * (hx - hlW / 2) - 0.08), gH = Math.min(0.2, faceH * 0.42);
   const gy = yF1 - gH / 2 - 0.04;
   if (st.front === 'chrome') {
     trim.setColor(C.mesh);
@@ -204,8 +244,51 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
     trim.setColor(C.gloss);
     bx(trim, 0, gy, zF + 0.005, gW, gH * 0.7, 0.05);
     if (full) { trim.setColor(C.mesh); for (let i = 0; i < 3; i++) bx(trim, 0, gy - gH * 0.25 + i * gH * 0.25, zF + 0.03, gW - 0.04, 0.012, 0.012); cyl(chrome, 0, gy + gH * 0.36 + 0.02, zF + 0.01, 0.06, 0.015); }
+  } else if (st.front === 'kidney') {
+    // twin kidneys: chrome surrounds with vertical slats
+    const kh = Math.min(faceH * 0.75, 0.12 * st.kidney + 0.02), kw = Math.min(0.2, 0.1 + 0.03 * st.kidney);
+    const ky = yF1 - kh / 2 - 0.03;
+    for (const sx of [1, -1]) {
+      const kx = sx * (kw / 2 + 0.025);
+      bx(chrome, kx, ky, zF + 0.01, kw + 0.025, kh + 0.025, 0.03);
+      trim.setColor(C.gloss);
+      bx(trim, kx, ky, zF + 0.022, kw, kh, 0.02);
+      if (full) { for (let i = -2; i <= 2; i++) bx(chrome, kx + (i * kw) / 6, ky, zF + 0.03, 0.008, kh - 0.02, 0.012); }
+    }
+    if (full) cyl(chrome, 0, yF1 + 0.01, zF - 0.05, 0.075, 0.015, 0, -1.0);
+  } else if (st.front === 'single') {
+    // one large frame from the headlights down to the bumper, honeycomb inside
+    const fh = faceH * 0.62, fw = gW + 0.08, fy = yF1 - fh / 2 - 0.05;
+    trim.setColor(C.black);
+    bx(trim, 0, fy, zF + 0.005, fw + 0.04, fh + 0.03, 0.05);
+    trim.setColor(C.mesh);
+    bx(trim, 0, fy, zF + 0.02, fw, fh, 0.03);
+    if (full) {
+      trim.setColor(C.gloss);
+      for (let i = 0; i < 5; i++) bx(trim, 0, fy - fh * 0.4 + (i * fh * 0.8) / 4, zF + 0.036, fw - 0.03, 0.01, 0.01);
+      for (let i = -4; i <= 4; i++) bx(trim, (i * fw) / 10, fy, zF + 0.036, 0.01, fh - 0.03, 0.01);
+      for (let i = 0; i < 4; i++) cyl(chrome, (i - 1.5) * 0.06, fy + fh / 2 - 0.05, zF + 0.04, 0.05, 0.008);
+    }
+  } else if (st.front === 'bar') {
+    // big truck grille: a tall chrome frame with heavy horizontal bars
+    const fh = Math.min(faceH * 0.55, 0.45), fw = gW + 0.06, fy = yF1 - fh / 2 - 0.04;
+    bx(chrome, 0, fy, zF + 0.01, fw + 0.05, fh + 0.05, 0.035);
+    trim.setColor(C.mesh);
+    bx(trim, 0, fy, zF + 0.022, fw, fh, 0.02);
+    for (let i = 0; i < 3; i++) bx(chrome, 0, fy - fh / 3 + (i * fh) / 3, zF + 0.035, fw - 0.02, fh * 0.1, 0.03);
+    if (full) cyl(chrome, 0, fy, zF + 0.055, 0.14, 0.02);
+  } else if (st.front === 'blank') {
+    // electric: smooth painted nose, a slim badge and a sensor
+    if (full) { cyl(chrome, 0, yF1 - 0.06, zF + 0.005, 0.07, 0.012, 0, -0.4); trim.setColor(C.gloss); bx(trim, 0, yF0 + faceH * 0.45, zF + 0.004, 0.09, 0.05, 0.012); }
   } else if (full) {
     cyl(chrome, 0, yF1 - 0.04, zF + 0.005, 0.06, 0.015, 0, -0.5);
+  }
+  // hood scoop
+  if (S.scoop) {
+    const zs0 = S.cabinFront + (hl - S.cabinFront) * 0.42;
+    onBody(body, P, zs0, Math.PI / 2, 0.52, 0.05, 0.62);
+    trim.setColor(C.mesh);
+    onBody(trim, P, zs0 + 0.3, Math.PI / 2, 0.42, 0.05, 0.03, 0.005);
   }
   // lower intake, with side intakes on sporty fronts
   const lowW = W * (st.front === 'intake' ? 0.5 : 0.56), lowH = st.front === 'intake' ? Math.min(0.15, (yF1 - yF0) * 0.42) : 0.1;
@@ -213,7 +296,7 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
   trim.setColor(C.mesh);
   bx(trim, 0, ly, zF, lowW, lowH, 0.06);
   if (full) { trim.setColor(C.gloss); for (let i = 0; i < 2; i++) bx(trim, 0, ly - lowH * 0.18 + i * lowH * 0.36, zF + 0.028, lowW - 0.03, 0.012, 0.014); }
-  if (st.front !== 'chrome') {
+  if (st.front !== 'chrome' && st.front !== 'bar') {
     trim.setColor(C.mesh);
     for (const sx of [1, -1]) bx(trim, sx * (lowW / 2 + 0.17), ly + 0.01, zF - 0.01, 0.22, lowH * 0.85, 0.06, -sx * 0.3);
   } else if (full) {
@@ -352,6 +435,16 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
       }
     }
     if (full) bx(chrome, 0, ty - 0.03, zR - 0.01, 2 * (wR - 0.42), 0.03, 0.02);
+  } else if (st.rear === 'round') {
+    // twin round lamps each side
+    for (const sx of [1, -1]) for (const k of [0, 1]) {
+      const px = sx * (wR - 0.13 - k * 0.2);
+      trim.setColor(C.gloss);
+      cyl(trim, px, ty - 0.02, zR + 0.01, 0.15, 0.05, 0, 0, !full);
+      lights.setColor(C.tail);
+      cyl(lights, px, ty - 0.02, zR - 0.02, full ? 0.12 : 0.13, 0.02, 0, 0, !full);
+      if (full) { trim.setColor(C.gloss); cyl(trim, px, ty - 0.02, zR - 0.032, 0.05, 0.006); }
+    }
   } else {
     for (const sx of [1, -1]) {
       trim.setColor(C.gloss);
@@ -375,7 +468,7 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
   bx(trim, 0, py, zR - 0.012, 0.5, 0.115, 0.012);
   if (full) { trim.setColor(C.plateText); bx(trim, 0, py, zR - 0.019, 0.36, 0.035, 0.004); }
   // reverse lights in the bumper for styles without them in the clusters
-  if (st.rear === 'bar') { lights.setColor(C.rev); for (const sx of [1, -1]) bx(lights, sx * 0.5, yR0 + 0.1, zR - 0.01, 0.14, 0.04, 0.03); }
+  if (st.rear === 'bar' || st.rear === 'round') { lights.setColor(C.rev); for (const sx of [1, -1]) bx(lights, sx * 0.5, yR0 + 0.1, zR - 0.01, 0.14, 0.04, 0.03); }
   // lower valance / diffuser
   const rb = mods.rearBumper || (st.diffuser ? 2 : 0);
   trim.setColor(rb === 2 ? C.carbon : C.black);
@@ -392,7 +485,34 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
   };
   if (ex === 1) { tip(-W * 0.3, 0.085); if (st.doors === 2 || st.rails) tip(W * 0.3, 0.085); }
   else if (ex === 2) for (const x of [-0.27, -0.13, 0.13, 0.27]) tip(x * W / 1.9, 0.075);
-  else tip(0, 0.13);
+  else if (ex === 3) tip(0, 0.13);
+  // 0: no exhaust (electric)
+
+  // ---- mid-engine cover louvres ----
+  if (st.louvres && full) {
+    trim.setColor(C.mesh);
+    const z0 = S.cabinRear + 0.12, z1 = -hl + 0.42;
+    if (z0 > z1 + 0.2) for (let i = 0; i < 6; i++) {
+      const z = z0 + ((z1 - z0) * i) / 5;
+      onBody(trim, P, z, Math.PI / 2, P.halfW(z) * 0.8, 0.012, 0.035, 0.003);
+    }
+  }
+  // ---- pickup load bed: a hard tonneau cover between body-coloured bed rails ----
+  if (S.bed) {
+    const z0 = -hl + 0.08, z1 = S.cabinRear - 0.04, zc = (z0 + z1) / 2;
+    const bw = P.halfW(zc) * 2 - 0.12, by = P.yTop(zc);
+    trim.setColor(C.black);
+    bx(trim, 0, by + 0.012, zc, bw, 0.02, z1 - z0);
+    if (full) {
+      trim.setColor(C.gloss);
+      for (let i = 1; i < 4; i++) bx(trim, 0, by + 0.024, z0 + ((z1 - z0) * i) / 4, bw - 0.04, 0.006, 0.012);
+      for (const sx of [1, -1]) bx(body, sx * (bw / 2 + 0.03), by + 0.03, zc, 0.07, 0.05, z1 - z0);
+      // tailgate shut line and handle
+      trim.setColor(C.seam);
+      bx(trim, 0, by - 0.03, zR - 0.004, bw, 0.006, 0.01);
+      bx(chrome, 0, by - 0.09, zR - 0.01, 0.3, 0.04, 0.02);
+    }
+  }
 
   // ---- spoiler ----
   const sp = mods.spoiler || st.spoiler;
@@ -445,7 +565,10 @@ export function buildInterior(P: CarProfile): Interior {
     for (let i = 0; i < nz; i++) for (let j = 0; j < nt; j++) B.quadIdx(idx[i][j], idx[i][j + 1], idx[i + 1][j + 1], idx[i + 1][j]);
   }
   // dashboard under the windshield, instrument binnacle on the driver's side (+X)
-  const dz = cz1 - 0.3, drvX = Math.min(0.38, inW(dz) * 0.48);
+  // pulled back until the windshield clears the dash top, so it never pokes through the glass
+  let dzf = cz1 - 0.02;
+  while (dzf > cz1 - 0.8 && P.roofTop(dzf) - P.yTop(dzf) < 0.16) dzf -= 0.02;
+  const dz = dzf - 0.28, drvX = Math.min(0.38, inW(dz) * 0.48);
   B.setColor(dark);
   bx(B, 0, belt + 0.03, dz + 0.08, inW(dz) * 2, 0.12, 0.42);
   bx(B, drvX, belt + 0.1, dz - 0.08, 0.36, 0.06, 0.16, 0, 0.3);

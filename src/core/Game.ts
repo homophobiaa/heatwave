@@ -331,10 +331,11 @@ export class Game {
     try {
       const s = JSON.parse(localStorage.getItem(GARAGE_CONFIG.storageKey) ?? 'null');
       if (s && hasVehicle(s.shape)) {
-        const v = new CarVisual(s.shape, s.color, 1.4, s.mods);
+        const id = vehicle(s.shape).id; // older saves name a generic body
+        const v = new CarVisual(id, s.color, 1.4, s.mods);
         v.perf = { ...STOCK_PERF, ...(s.perf ?? {}) };
         v.custom = true;
-        this.car.C = carConfig(s.shape, v.perf, v.mods.drop);
+        this.car.C = carConfig(id, v.perf, v.mods.drop);
         return v;
       }
     } catch { /* a broken save just means a stock car */ }
