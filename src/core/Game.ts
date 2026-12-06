@@ -693,10 +693,13 @@ export class Game {
     const K = CRASH_CONFIG, I = carInertia(cd.m, cd.hx, cd.hz);
     if (cd.kind === 'traffic') {
       const c = cd.ref as Traffic['cars'][number];
-      if (c.vy !== 0) return null; // airborne after an explosion: Traffic flies it
+      if (c.vy !== 0 || c.body || !c.active) return null; // airborne after an explosion (Traffic flies it), or already simulated
       c.body = true; c.crashed = 1e9; c.turn = null; c.groundY = c.y; c.speed = 0;
       return new CarBody('traffic', c, c.x, c.y, c.z, c.heading, cd.m, I, cd.hx, cd.hz, K.trafficBrake);
     }
+    // never promote a parked car twice (that would leave a second copy behind) or wake a car twice
+    if (cd.kind === 'parked' && (cd.ref as ParkedCar).taken) return null;
+    if (cd.kind === 'loose' && (this.crashes.find(cd.ref) || !this.abandoned.includes(cd.ref as LooseCar))) return null;
     const a = cd.kind === 'parked' ? this.promoteParked(cd.ref as ParkedCar) : (cd.ref as LooseCar);
     return new CarBody('loose', a, a.x, a.h, a.z, a.ang, cd.m, I, cd.hx, cd.hz, K.parkedBrake);
   }

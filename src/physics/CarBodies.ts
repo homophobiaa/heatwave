@@ -134,11 +134,14 @@ export class CarWorld {
     const P = player ? this.playerSide(player) : null;
     const pBox = player ? { x: player.x, z: player.z, h: player.heading, hx: player.C.halfWidth, hz: player.C.halfLength } : null;
     // wake candidates something is touching
-    for (const cd of cands) {
+    for (let i = 0; i < cands.length; i++) {
+      const cd = cands[i];
       const box = { x: cd.x, z: cd.z, h: cd.h, hx: cd.hx, hz: cd.hz };
       let touched = !!(pBox && player && Math.abs(player.y - cd.y) < 1.6 && boxContact(pBox, box));
       if (!touched) for (const b of this.bodies) if (!b.asleep && Math.abs(b.y - cd.y) < 1.6 && boxContact(b, box)) { touched = true; break; }
       if (!touched) continue;
+      // the list lives for the whole frame's substeps: a woken car must not be woken again
+      cands.splice(i--, 1);
       const b = wake(cd);
       if (b) { b.vx = cd.vx; b.vz = cd.vz; this.bodies.push(b); }
     }

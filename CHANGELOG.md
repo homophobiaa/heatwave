@@ -8,6 +8,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Cars now have weight in a crash. Parked, left-behind and traffic cars get shoved, spun and slid according to both cars' masses, speeds and where they were hit, then settle; a pickup bullies a hatchback and a nudge stays a nudge. Pile-ups chain from car to car.
 - Traffic no longer flies 50 m when touched: it skids to a stop on its tyres and stays there.
 - Hard crashes damage both cars (the lighter one more); crashes between other cars are heard nearby.
+- Fixed: hitting a parked car could leave a second copy of it behind (a car was woken more than once in one frame's physics steps).
 
 ### Garage: aero and widebody
 - Body parts now fit every car, the detailed hero cars included, replacing their own parts: race splitters, dive planes, bolt-on arch flares or a full widebody, side skirts, diffusers, a swan-neck wing, side-exit exhausts and tip finishes, in carbon, gloss black or body colour.
