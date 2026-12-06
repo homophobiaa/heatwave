@@ -82,6 +82,8 @@ export interface EngineAudio {
   idleRpm: number;
   redline: number;
   electric: boolean;
+  /** V8 crankshaft: cross-plane burble or flat-plane shriek (default: flat above an 8000 rpm redline) */
+  crank?: 'cross' | 'flat';
 }
 
 /** Leonida districts used for traffic weighting */

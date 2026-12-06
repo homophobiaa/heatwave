@@ -1,0 +1,251 @@
+import type { EngineAudio } from '../vehicles/VehicleDef';
+
+/**
+ * Combustion engine synthesis in an AudioWorklet. Instead of tuned oscillators, the processor
+ * turns the crank and fires each cylinder at its real crank angle: every firing is a pressure
+ * kick (plus a burst of flow noise) sent down its bank's exhaust, a pair of pipe resonances and a
+ * muffler. The character of each layout falls out of its firing intervals: an even 180° I4 buzzes
+ * at second order, a cross-plane V8's uneven per-bank pulses burble, a 60° V12 is smooth and dense,
+ * a boxer four with unequal headers lopes. Load sharpens the pulses and opens the muffler; on
+ * overrun they thin out and occasionally misfire into a crackle.
+ */
+
+export interface EngineTune {
+  /** performance engine tune 0..4: sharper, louder pulses */
+  engine: number;
+  /** aftermarket turbo fitted */
+  turbo: number;
+  /** exhaust body kit / pipes 0..n: freer flow, lower pipe note, more crackle */
+  exhaust: number;
+}
+
+export interface EngineVoiceOpts {
+  /** crank angle (deg, 0..720) of each firing, ascending */
+  angles: number[];
+  /** exhaust bank of each firing */
+  banks: number[];
+  /** per-firing amplitude (cylinder-to-cylinder variation gives the lope) */
+  amps: number[];
+  /** two pipe resonances (Hz) and their mix per bank */
+  pipes: [number, number][];
+  res: [number, number];
+  /** pulse length scale (smaller = sharper, brighter) */
+  sharp: number;
+  /** muffler cutoff range (Hz) at no load and full load */
+  muffle: [number, number];
+  /** intake roar level */
+  intake: number;
+  /** firing-to-firing randomness */
+  rough: number;
+  /** overall level trim so every layout sits at a similar loudness */
+  trim: number;
+}
+
+const PROC = /* js */ `
+class HeatwaveEngine extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: 'rpm', defaultValue: 800, minValue: 0, maxValue: 20000, automationRate: 'k-rate' },
+      { name: 'load', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'level', defaultValue: 0, minValue: 0, maxValue: 4, automationRate: 'k-rate' },
+    ];
+  }
+  constructor(o) {
+    super();
+    const c = o.processorOptions;
+    this.c = c;
+    this.N = c.angles.length;
+    this.th = 0; this.next = 0;
+    const B = c.pipes.length;
+    this.kick = new Float64Array(B); this.nz = new Float64Array(B);
+    // two band-pass resonators and a low-pass body per bank
+    this.r = [];
+    for (let b = 0; b < B; b++) this.r.push({ a: this.bq(), b: this.bq(), lp: 0 });
+    this.dc = 0; this.dcx = 0; this.muf = 0; this.muf2 = 0; this.inN = 0; this.inEnv = 0;
+    this.seed = 12345 + Math.floor(Math.random() * 1e6);
+    this.lastCut = -1;
+    this.setPipes(1);
+  }
+  bq() { return { b0: 0, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 }; }
+  band(f, q, s) {
+    const w = 2 * Math.PI * Math.min(f, sampleRate * 0.45) / sampleRate, al = Math.sin(w) / (2 * q), a0 = 1 + al;
+    s.b0 = al / a0; s.b1 = 0; s.b2 = -al / a0; s.a1 = -2 * Math.cos(w) / a0; s.a2 = (1 - al) / a0;
+  }
+  setPipes(scale) {
+    const c = this.c;
+    for (let b = 0; b < this.r.length; b++) { this.band(c.pipes[b][0] * scale, 2.2, this.r[b].a); this.band(c.pipes[b][1] * scale, 3.5, this.r[b].b); }
+  }
+  run(s, x) {
+    const y = s.b0 * x + s.b1 * s.x1 + s.b2 * s.x2 - s.a1 * s.y1 - s.a2 * s.y2;
+    s.x2 = s.x1; s.x1 = x; s.y2 = s.y1; s.y1 = y; return y;
+  }
+  rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
+  fire(i, load, over) {
+    const c = this.c, b = c.banks[i];
+    let a = c.amps[i] * (1 + c.rough * (this.rnd() - 0.5)) * (0.28 + 0.72 * load);
+    if (over) {
+      // overrun: weak, uneven combustion, now and then a late bang in the pipe
+      a *= 0.4 + 0.3 * this.rnd();
+      if (this.rnd() < 0.035) a *= 4;
+    }
+    this.kick[b] += a;
+    this.nz[b] += a * (0.35 + 0.5 * load + (over ? 0.5 : 0));
+    this.inEnv += a;
+  }
+  process(_in, out, p) {
+    const o = out[0][0];
+    if (!o) return true;
+    const c = this.c, N = this.N;
+    const rpm = p.rpm[0], load = p.load[0], level = p.level[0];
+    const B = this.r.length;
+    if (level <= 0.0001 && rpm < 1) { o.fill(0); for (let ch = 1; ch < out[0].length; ch++) out[0][ch].fill(0); return true; }
+    const dth = (rpm / 60) * 360 / sampleRate; // crank degrees per sample
+    const fireHz = Math.max(1, (rpm / 120) * N);
+    // pulse length: shorter with load and tune, never longer than about half the firing interval
+    const tau = Math.min(c.sharp * (1.9 - 0.8 * load) * 0.001, 0.42 / fireHz);
+    const dk = Math.exp(-1 / (sampleRate * tau));
+    const dn = Math.exp(-1 / (sampleRate * tau * 1.6));
+    // pipes sing a little higher as the gas heats up with rpm
+    const scale = 1 + Math.min(1, rpm / 9000) * 0.18;
+    if (Math.abs(scale - this.lastCut) > 0.004) { this.setPipes(scale); this.lastCut = scale; }
+    const cut = c.muffle[0] + (c.muffle[1] - c.muffle[0]) * (0.35 * Math.min(1, rpm / 8000) + 0.65 * load);
+    const mk = 1 - Math.exp(-2 * Math.PI * cut / sampleRate);
+    const lpk = 1 - Math.exp(-2 * Math.PI * 180 / sampleRate);
+    const over = load < 0.06 && rpm > 2600;
+    const inK = 1 - Math.exp(-2 * Math.PI * 1600 / sampleRate);
+    const gr0 = c.res[0], gr1 = c.res[1];
+    for (let n = 0; n < o.length; n++) {
+      this.th += dth;
+      while (this.next < N && this.th >= c.angles[this.next]) this.fire(this.next++, load, over);
+      if (this.th >= 720) {
+        this.th -= 720; this.next = 0;
+        while (this.next < N && this.th >= c.angles[this.next]) this.fire(this.next++, load, over);
+      }
+      let sum = 0;
+      for (let b = 0; b < B; b++) {
+        const k = this.kick[b], z = this.nz[b] * (this.rnd() * 2 - 1);
+        this.kick[b] = k * dk; this.nz[b] *= dn;
+        const x = k + z * 0.6;
+        const R = this.r[b];
+        R.lp += (x - R.lp) * lpk;
+        sum += R.lp * 1.6 + this.run(R.a, x) * gr0 + this.run(R.b, x) * gr1 + x * 0.12;
+      }
+      // remove DC (the kicks are one-sided pressure), then the muffler (two poles)
+      const hp = sum - this.dcx + 0.995 * this.dc; this.dcx = sum; this.dc = hp;
+      this.muf += (hp - this.muf) * mk; this.muf2 += (this.muf - this.muf2) * mk;
+      // intake: band noise breathing with the firings, mostly under load
+      this.inEnv *= 0.9985;
+      this.inN += ((this.rnd() * 2 - 1) - this.inN) * inK;
+      const intake = this.inN * this.inEnv * c.intake * (0.15 + load) * Math.min(1, rpm / 4000);
+      const v = (this.muf2 * 0.85 + this.muf * 0.15 + intake) * c.trim * level;
+      o[n] = Math.tanh(v);
+    }
+    for (let ch = 1; ch < out[0].length; ch++) out[0][ch].set(o);
+    return true;
+  }
+}
+registerProcessor('heatwave-engine', HeatwaveEngine);
+`;
+
+const loaded = new WeakMap<BaseAudioContext, Promise<boolean>>();
+
+/** register the processor once per context; false when AudioWorklet is unavailable */
+export function loadEngineWorklet(ctx: BaseAudioContext): Promise<boolean> {
+  let p = loaded.get(ctx);
+  if (!p) {
+    p = (async () => {
+      if (!ctx.audioWorklet) return false;
+      const url = URL.createObjectURL(new Blob([PROC], { type: 'application/javascript' }));
+      try { await ctx.audioWorklet.addModule(url); return true; } catch { return false; } finally { URL.revokeObjectURL(url); }
+    })();
+    loaded.set(ctx, p);
+  }
+  return p;
+}
+
+/** seeded per-cylinder variation, so a given car always lopes the same way */
+function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+/** the firing layout and exhaust voicing of an engine configuration */
+export function engineVoice(e: EngineAudio, tune: EngineTune = { engine: 0, turbo: 0, exhaust: 0 }): EngineVoiceOpts {
+  const n = Math.max(1, e.cylinders);
+  const even = (k: number, bankOf: (i: number) => number) => {
+    const angles: number[] = [], banks: number[] = [];
+    for (let i = 0; i < k; i++) { angles.push((720 / k) * i); banks.push(bankOf(i)); }
+    return { angles, banks };
+  };
+  let fire: { angles: number[]; banks: number[] };
+  let pipes: [number, number][];
+  let res: [number, number] = [0.9, 0.35];
+  let sharp = 1, rough = 0.08, intake = 0.25, trim = 1, vary = 0.06;
+  let muffle: [number, number] = [900, 4200];
+  const flatPlane = e.layout === 'V' && n === 8 && (e.crank === 'flat' || (e.crank !== 'cross' && e.redline >= 8000));
+  if (e.layout === 'V' && n === 8 && !flatPlane) {
+    // cross-plane: firing order 1-8-4-3-6-5-7-2, odd cylinders on the left bank. Each bank sees
+    // uneven gaps (90/180/270°) - the burble
+    fire = { angles: [0, 90, 180, 270, 360, 450, 540, 630], banks: [0, 1, 1, 0, 1, 0, 0, 1] };
+    pipes = [[92, 410], [98, 430]]; sharp = 1.25; rough = 0.14; vary = 0.1; muffle = [650, 3200]; trim = 1.05;
+  } else if (flatPlane) {
+    fire = even(8, (i) => i % 2);
+    pipes = [[125, 690], [130, 720]]; sharp = 0.8; res = [0.7, 0.55]; muffle = [1100, 5600]; trim = 0.95;
+  } else if (e.layout === 'flat' && n === 4) {
+    // boxer four with unequal-length headers: the right bank's pulses arrive late - the lope
+    fire = { angles: [0, 205, 360, 565], banks: [0, 1, 0, 1] };
+    pipes = [[118, 520], [126, 560]]; sharp = 1.1; rough = 0.12; vary = 0.08; muffle = [800, 3800];
+  } else if (e.layout === 'flat') {
+    fire = even(n, (i) => i % 2);
+    pipes = [[150, 640], [156, 610]]; sharp = 0.85; res = [0.75, 0.5]; muffle = [1000, 5400]; trim = 0.95;
+  } else if (e.layout === 'I' && n <= 4) {
+    fire = even(n, () => 0);
+    pipes = [[165, 640]]; sharp = 0.9; rough = 0.07; intake = 0.35; muffle = [900, 4400]; trim = n === 3 ? 1.15 : 1.1;
+  } else if (e.layout === 'I' && n === 5) {
+    fire = even(5, () => 0);
+    pipes = [[140, 560]]; sharp = 0.95; vary = 0.08; muffle = [850, 4200]; trim = 1.05;
+  } else if (e.layout === 'I') {
+    // straight six: two 3-into-1 manifolds, perfectly even - smooth and silky
+    fire = even(n, (i) => i % 2);
+    pipes = [[132, 540], [136, 560]]; sharp = 0.85; rough = 0.05; vary = 0.03; muffle = [950, 5000]; trim = 0.95;
+  } else if (e.layout === 'V' && n === 6) {
+    fire = even(6, (i) => i % 2);
+    pipes = [[142, 590], [148, 600]]; sharp = 0.95; vary = 0.07; muffle = [900, 4600];
+  } else if (e.layout === 'V' && n === 10) {
+    fire = even(10, (i) => i % 2);
+    pipes = [[136, 780], [140, 800]]; sharp = 0.7; res = [0.65, 0.6]; muffle = [1200, 6200]; trim = 0.9;
+  } else if (e.layout === 'V' && n >= 12) {
+    fire = even(n, (i) => i % 2);
+    pipes = [[124, 830], [128, 860]]; sharp = 0.65; rough = 0.05; vary = 0.03; res = [0.6, 0.65]; muffle = [1200, 6800]; trim = 0.85;
+  } else {
+    // W engines and anything unusual: even firing over two banks
+    fire = even(n, (i) => i % 2);
+    pipes = [[100, 470], [104, 490]]; sharp = 0.75; rough = 0.06; muffle = [700, 3600]; trim = 0.85;
+  }
+  // forced induction: the turbine smooths and muffles the exhaust; the blower is heard separately
+  if (e.aspiration === 'turbo' || e.aspiration === 'twin-turbo' || e.aspiration === 'quad-turbo' || tune.turbo > 0) {
+    muffle = [muffle[0] * 0.8, muffle[1] * 0.75]; rough *= 0.8; intake *= 0.6;
+  }
+  if (e.aspiration === 'na' && !tune.turbo) intake *= 1.3;
+  // tune: sharper pulses; freer exhaust: lower, louder pipe note and an open muffler
+  sharp *= 1 - 0.07 * tune.engine;
+  const ex = Math.min(1, tune.exhaust / 3);
+  pipes = pipes.map(([a, b]) => [a * (1 - 0.1 * ex), b * (1 - 0.06 * ex)] as [number, number]);
+  muffle = [muffle[0] * (1 + 0.35 * ex), muffle[1] * (1 + 0.25 * ex)];
+  trim *= 1 + 0.06 * tune.engine + 0.2 * ex;
+  const r = rng(n * 977 + e.redline + (e.layout.charCodeAt(0) << 8));
+  const amps = fire.angles.map(() => 1 + vary * (r() * 2 - 1));
+  return { angles: fire.angles, banks: fire.banks, amps, pipes, res, sharp, muffle, intake, rough, trim };
+}
+
+/** one running engine: a worklet node with rpm/load/level parameters */
+export class EngineVoice {
+  node: AudioWorkletNode;
+  constructor(ctx: BaseAudioContext, opts: EngineVoiceOpts) {
+    this.node = new AudioWorkletNode(ctx, 'heatwave-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: opts });
+  }
+  param(name: 'rpm' | 'load' | 'level') { return this.node.parameters.get(name)!; }
+  set(rpm: number, load: number, level: number, t: number, tc = 0.03) {
+    this.param('rpm').setTargetAtTime(rpm, t, tc);
+    this.param('load').setTargetAtTime(load, t, 0.05);
+    this.param('level').setTargetAtTime(level, t, 0.06);
+  }
+  dispose() { this.node.disconnect(); }
+}
