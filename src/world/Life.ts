@@ -4,7 +4,7 @@ import { RoadNetwork, SIDEWALK_Y, type SurfaceInfo } from './roads/RoadNetwork';
 import { KINDS, type RoadEdge } from './roads/roadTypes';
 import { shoreEast, terrainHeight, landSD } from './geo';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
-import { COMBAT_CONFIG } from '../config';
+import { COMBAT_CONFIG, MELEE_CONFIG } from '../config';
 import { Crowd, Pose, packLook, randomLook, type CrowdLook } from '../characters/Crowd';
 import { Part, bit } from '../characters/Body';
 
@@ -19,6 +19,8 @@ interface Ped {
   panic: number;
   /** walking back to the path after a dive: seconds left and where the dive ended */
   ret: number; rx: number; rz: number;
+  /** health against fists (restored on getting up) and seconds left stumbling from a punch */
+  hp: number; hurt: number;
   /** appearance, held pose, gait phase (rad) and smoothed gait speed (0 stand, 1 walk, 2 run) */
   look: CrowdLook; pose: Pose; anim: number; gait: number;
 }
@@ -61,7 +63,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
     }
     // beach-goers (static, standing or lying)
     const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];
@@ -181,6 +183,68 @@ export class Life {
     return hit >= 0 ? { i: hit, t: best } : null;
   }
 
+  /** where a lying body's torso is (the feet stay at p.x, p.z) */
+  private torso(p: Ped) { return { x: p.x - Math.sin(p.ang) * 0.8, z: p.z - Math.cos(p.ang) * 0.8 }; }
+
+  /**
+   * The person a fight move from (x, z) facing (dx, dz) would go for: nearest within range in the
+   * cone; lying people only if low (a kick). Returns their position, or null.
+   */
+  meleeTarget(x: number, z: number, dx: number, dz: number, range: number, arc: number, low: boolean) {
+    let best = range, at: { x: number; z: number } | null = null;
+    for (let i = 0; i < this.peds.length; i++) {
+      if (!this.on(i)) continue;
+      const p = this.peds[i];
+      if (Math.abs(p.x - x) > range + 1 || Math.abs(p.z - z) > range + 1) continue;
+      const lying = p.fall > 0.5;
+      if (lying && !low) continue;
+      const c = lying ? this.torso(p) : p;
+      const ox = c.x - x, oz = c.z - z, d = Math.hypot(ox, oz);
+      if (d >= best || (d > 0.4 && (ox * dx + oz * dz) / d < arc)) continue;
+      best = d; at = { x: c.x, z: c.z };
+    }
+    return at;
+  }
+
+  /**
+   * A punch or kick from (x, z) along (dx, dz): hits the nearest person in reach and cone. Standing
+   * people stumble back and lose health, going down when it runs out or on a knockdown move;
+   * lying people get shoved. Returns true on a hit.
+   */
+  melee(x: number, z: number, dx: number, dz: number, reach: number, arc: number, low: boolean, damage: number, force: number, knock: boolean) {
+    let best = reach, hit = -1;
+    for (let i = 0; i < this.peds.length; i++) {
+      if (!this.on(i)) continue;
+      const p = this.peds[i];
+      if (Math.abs(p.x - x) > reach + 1 || Math.abs(p.z - z) > reach + 1) continue;
+      const lying = p.fall > 0.5;
+      if (lying && !low) continue;
+      const c = lying ? this.torso(p) : p;
+      const ox = c.x - x, oz = c.z - z, d = Math.hypot(ox, oz) - (lying ? 0.35 : 0.25);
+      if (d >= best || (d > 0.3 && (ox * dx + oz * dz) / Math.hypot(ox, oz) < arc)) continue;
+      best = d; hit = i;
+    }
+    if (hit < 0) return false;
+    const p = this.peds[hit];
+    if (p.fall > 0.5 || p.down > 0) {
+      p.kvx += dx * force * 0.5; p.kvz += dz * force * 0.5;
+      p.down = Math.max(p.down, 3);
+    } else {
+      p.hp -= damage;
+      if (p.hp <= 0 || knock) this.knock(hit, dx, dz, force);
+      else {
+        // stumble back facing the attacker, then run away
+        p.ang = Math.atan2(-dx, -dz);
+        p.flee = p.hurt = MELEE_CONFIG.staggerTime;
+        p.fvx = dx * force; p.fvz = dz * force;
+        p.panic = COMBAT_CONFIG.panicTime;
+        this.fleeFrom(p, x, z);
+      }
+    }
+    this.panic(x, z, 14);
+    return true;
+  }
+
   /** gunfire or an explosion nearby: people run away */
   panic(x: number, z: number, r: number) {
     for (let i = 0; i < this.peds.length; i++) {
@@ -280,7 +344,7 @@ export class Life {
             p.kvx *= f; p.kvz *= f;
             p.ky = this.net.surfaceAt(p.kx, p.kz, p.ky + 0.4, this.surf).h;
           }
-          if (p.down <= 0) { p.panic = COMBAT_CONFIG.panicTime; this.fleeFrom(p, px, pz); }
+          if (p.down <= 0) { p.panic = COMBAT_CONFIG.panicTime; p.hp = MELEE_CONFIG.pedHealth; this.fleeFrom(p, px, pz); }
         } else p.fall = Math.max(0, p.fall - dt * 1.8);
         // ease the fall (fast start, settle) and blend back to the path while getting up
         const f = p.fall, e = 1 - (1 - f) * (1 - f);
@@ -294,9 +358,17 @@ export class Life {
         // diving out of the way
         p.flee -= dt;
         p.x += p.fvx * dt; p.z += p.fvz * dt;
-        p.fvx *= 1 - dt * 2; p.fvz *= 1 - dt * 2;
-        p.ang = Math.atan2(p.fvx, p.fvz);
-        v = Math.max(4.5, Math.hypot(p.fvx, p.fvz));
+        if (p.hurt > 0) {
+          // stumbling back from a punch: leaning away, feet shuffling
+          p.hurt -= dt;
+          p.fvx *= 1 - dt * 6; p.fvz *= 1 - dt * 6;
+          tilt = 0.32 * Math.sin(Math.PI * Math.max(0, p.hurt) / MELEE_CONFIG.staggerTime);
+          v = 1.2;
+        } else {
+          p.fvx *= 1 - dt * 2; p.fvz *= 1 - dt * 2;
+          p.ang = Math.atan2(p.fvx, p.fvz);
+          v = Math.max(4.5, Math.hypot(p.fvx, p.fvz));
+        }
         if (p.flee <= 0) { p.ret = 0.8; p.rx = p.x; p.rz = p.z; } // walk back to the path
         if (car) this.carCheck(i, car);
       } else {

@@ -215,6 +215,33 @@ export const COMBAT_CONFIG = {
   aimShoulder: 0.8,
 };
 
+/**
+ * Unarmed fighting. Moves run from wind-up (until a) to the strike (at b, when the hit lands)
+ * to recovery, as fractions of dur (seconds). Punches chain into a combo: jab, cross, uppercut.
+ */
+export const MELEE_CONFIG = {
+  /** reach of a punch / a kick from the body's centre (m), and the half-angle of the hit (cos) */
+  reach: 1.2, kickReach: 1.45, arc: 0.5,
+  /** soft lock-on: a person within this range and cone of the attack is turned to */
+  lockRange: 3.0, lockArc: 0.3,
+  /** fastest the lunge closes the gap to a locked target (m/s) */
+  closeSpeed: 6,
+  /** next punch must start within this long after the last to continue the combo (s) */
+  comboWindow: 0.55,
+  /** seconds the fists stay up after a fight move */
+  guardHold: 2.5,
+  pedHealth: 100,
+  /** how long a punched pedestrian stumbles back (s) */
+  staggerTime: 0.5,
+  moves: {
+    jab: { dur: 0.3, a: 0.3, b: 0.48, damage: 18, force: 2.2, lunge: 1.4, knock: false, kick: false },
+    cross: { dur: 0.38, a: 0.34, b: 0.52, damage: 26, force: 2.8, lunge: 1.8, knock: false, kick: false },
+    upper: { dur: 0.56, a: 0.4, b: 0.58, damage: 45, force: 5.5, lunge: 1.5, knock: true, kick: false },
+    kick: { dur: 0.64, a: 0.38, b: 0.56, damage: 40, force: 7, lunge: 1.1, knock: true, kick: true },
+  },
+};
+export type MeleeMove = keyof typeof MELEE_CONFIG.moves;
+
 export type Quality ='low' | 'medium' | 'high' | 'ultra';
 
 export const QUALITY_PRESETS: Record<Quality, {

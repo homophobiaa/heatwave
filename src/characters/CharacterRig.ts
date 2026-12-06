@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { clamp } from '../utils/math';
+import { GeoBuilder } from '../utils/GeoBuilder';
 import { buildBodyParts, LODS, PIVOTS, PARENT, BONE_COUNT, Bone, Part, bit, type Look } from './Body';
 import { buildGun, buildReloadProp, MUZZLE } from '../weapons/GunModel';
 import { reloadPose, type ReloadPose } from '../weapons/reloadAnim';
-import { FOOT_CONFIG, type WeaponId } from '../config';
+import { FOOT_CONFIG, MELEE_CONFIG, type WeaponId, type MeleeMove } from '../config';
 
 /** the player's look: pink shirt, cream trousers, shades (the game's established outfit) */
 export const PLAYER_LOOK: Look = {
@@ -13,6 +14,57 @@ export const PLAYER_LOOK: Look = {
 };
 
 const TAU = Math.PI * 2;
+
+/**
+ * A closed fist in hand-bone space (wrist at the origin, hanging along -Y, knuckles forward along
+ * +Z): the back of the hand, the knuckle row, the folded fingers on the palm side and the thumb
+ * across them. inward = the palm's side (+1 or -1 along X).
+ */
+export const FIST = { back: [0.024, 0.046, 0.04, 0.003, -0.05], knuckle: [0.0185, 0.076, 0.005, -0.088], fold: [0.017, 0.07, 0.024, -0.07], thumb: [0.0105, 0.046, 0.022, -0.064, 0.036, 0.7] };
+function buildFist(inward: number, skin: number) {
+  const b = new GeoBuilder(), F = FIST;
+  b.setColor(skin);
+  const along = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+  b.geometry(new THREE.SphereGeometry(1, 12, 8), new THREE.Matrix4().makeScale(F.back[0], F.back[1], F.back[2]).setPosition(inward * F.back[3], F.back[4], 0.004));
+  b.geometry(new THREE.CapsuleGeometry(F.knuckle[0], F.knuckle[1] - 2 * F.knuckle[0], 4, 10), along.clone().setPosition(inward * F.knuckle[2], F.knuckle[3], 0.004));
+  b.setColor(skin, 0.92);
+  b.geometry(new THREE.CapsuleGeometry(F.fold[0], F.fold[1] - 2 * F.fold[0], 4, 10), along.clone().setPosition(inward * F.fold[2], F.fold[3], 0.002));
+  b.setColor(skin);
+  b.geometry(new THREE.CapsuleGeometry(F.thumb[0], F.thumb[1] - 2 * F.thumb[0], 4, 8), new THREE.Matrix4().makeRotationX(F.thumb[5]).setPosition(inward * F.thumb[2], F.thumb[3], F.thumb[4]));
+  return b.build();
+}
+
+type BonePose = Partial<Record<Bone, [number, number, number]>>;
+/**
+ * Fighting poses (joint angles x, y, z per bone). Chest and pelvis yaw: + turns to the left, so -
+ * brings the left shoulder forward. Upper arms: x - raises forward, y - swings the left arm across.
+ * Each move has a wind-up and a strike pose; the guard is the base between them.
+ */
+export const MELEE_POSE: { guard: BonePose; moves: Record<MeleeMove, { wind: BonePose; strike: BonePose }> } = {
+  guard: {
+    [Bone.Chest]: [0.08, -0.2, 0], [Bone.Head]: [0.06, 0.2, 0],
+    [Bone.LUpper]: [-0.55, -0.45, 0], [Bone.LFore]: [-2.0, 0, 0], [Bone.LHand]: [0, 0, 0],
+    [Bone.RUpper]: [-0.45, 0.5, 0], [Bone.RFore]: [-2.15, 0, 0], [Bone.RHand]: [0, 0, 0],
+  },
+  moves: {
+    jab: {
+      wind: { [Bone.LUpper]: [-1.05, -0.35, 0.1], [Bone.LFore]: [-1.8, 0, 0], [Bone.Chest]: [0.08, -0.12, 0] },
+      strike: { [Bone.LUpper]: [-1.55, 0.12, 0], [Bone.LFore]: [-0.08, 0, 0], [Bone.Chest]: [0.12, -0.45, 0], [Bone.Head]: [0.06, 0.4, 0] },
+    },
+    cross: {
+      wind: { [Bone.RUpper]: [-0.6, 0.5, -0.1], [Bone.RFore]: [-2.2, 0, 0], [Bone.Chest]: [0.06, -0.42, 0] },
+      strike: { [Bone.RUpper]: [-1.55, -0.12, 0], [Bone.RFore]: [-0.08, 0, 0], [Bone.Chest]: [0.14, 0.42, 0], [Bone.Pelvis]: [0, 0.22, 0], [Bone.Head]: [0.06, -0.35, 0] },
+    },
+    upper: {
+      wind: { [Bone.RUpper]: [0.15, 0.25, -0.1], [Bone.RFore]: [-1.7, 0, 0], [Bone.Chest]: [0.32, -0.3, 0], [Bone.LThigh]: [-0.3, 0, 0.04], [Bone.LShin]: [0.5, 0, 0], [Bone.RThigh]: [-0.25, 0, -0.04], [Bone.RShin]: [0.45, 0, 0] },
+      strike: { [Bone.RUpper]: [-1.15, 0.15, 0], [Bone.RFore]: [-1.5, 0, 0], [Bone.Chest]: [-0.1, 0.32, 0], [Bone.Pelvis]: [0, 0.2, 0], [Bone.Head]: [-0.1, -0.3, 0] },
+    },
+    kick: {
+      wind: { [Bone.RThigh]: [-1.6, 0, -0.05], [Bone.RShin]: [2.2, 0, 0], [Bone.RFoot]: [0, 0, 0], [Bone.LShin]: [0.2, 0, 0], [Bone.Chest]: [-0.08, -0.1, 0] },
+      strike: { [Bone.RThigh]: [-1.55, 0, -0.05], [Bone.RShin]: [0.08, 0, 0], [Bone.RFoot]: [0.5, 0, 0], [Bone.LThigh]: [0.12, 0, 0], [Bone.LShin]: [0.15, 0, 0], [Bone.Chest]: [-0.32, -0.1, 0], [Bone.Head]: [0.25, 0.1, 0] },
+    },
+  },
+};
 
 /**
  * Reload poses (joint angles x, y, z): the right arm's hold, and the left arm's key poses as
@@ -48,6 +100,10 @@ export class CharacterVisual {
   /** aim pitch in radians (+ = up) */
   aimPitch = 0;
   private kick = 0;
+  /** unarmed fighting: the move in progress, its progress 0..1, and how far the fists are up */
+  fight: MeleeMove | null = null;
+  fightP = -1;
+  guard = 0;
   /** reload progress 0..1, or -1 when not reloading */
   reload = -1;
   private rp: ReloadPose = { env: 0, lw: 1, front: 0, rack: 0, carry: false, jolt: 0 };
@@ -80,7 +136,16 @@ export class CharacterVisual {
     this.offHand.rotation.x = Math.PI / 2;
     this.offHand.visible = false;
     this.bones[Bone.LHand].add(this.offHand);
+    // closed fists that replace the open hands when fighting (and the gun hand's grip)
+    for (const b of [Bone.LHand, Bone.RHand]) {
+      const fist = new THREE.Mesh(buildFist(-Math.sign(PIVOTS[b][0]), look.skin), mat);
+      fist.castShadow = true;
+      fist.visible = false;
+      this.bones[b].add(fist);
+      this.fists.push({ fist, open: this.bones[b].children[0] });
+    }
   }
+  private fists: { fist: THREE.Object3D; open: THREE.Object3D }[] = [];
 
   setWeapon(id: WeaponId | null) {
     this.weapon = id;
@@ -223,11 +288,30 @@ export class CharacterVisual {
     }
     this.offHand.visible = !!rp && rp.carry && rw > 0.3;
 
+    // fists: guard up, then each move eases from the guard to its wind-up, the strike and back
+    const fw = this.weapon ? 0 : this.guard;
+    if (fw > 0.01) {
+      const apply = (P: BonePose, w: number) => { for (const k in P) { const v = P[k as unknown as Bone]!; lerpE(Number(k) as Bone, v[0], v[1], v[2], w); } };
+      apply(MELEE_POSE.guard, fw);
+      if (this.fight && this.fightP >= 0) {
+        const M = MELEE_CONFIG.moves[this.fight], P = MELEE_POSE.moves[this.fight], p = this.fightP;
+        const s = (a: number, b: number) => { const t = clamp((p - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+        const wind = p < M.a ? s(0, M.a) : 1 - s(M.a, M.b);
+        const strike = p < M.a ? 0 : p < M.b ? s(M.a, M.b) : 1 - s(M.b + (1 - M.b) * 0.35, 1);
+        apply(P.wind, wind);
+        apply(P.strike, strike);
+      }
+    }
+
+    // fists closed while fighting; the right hand also closes round a gun's grip
+    const closed = [!this.weapon && this.guard > 0.25, !!this.weapon || this.guard > 0.25];
+    this.fists.forEach((f, i) => { f.fist.visible = closed[i]; f.open.visible = !closed[i]; });
+
     // ease the joints towards the targets (aim follows tightly)
     const k = 1 - Math.exp(-dt * (airborne || climb >= 0 ? 18 : 14));
     for (let b = 0; b < BONE_COUNT; b++) {
       const r = this.bones[b].rotation, e = E[b];
-      const kk = (a > 0.05 || rw > 0.05) && (b === Bone.RUpper || b === Bone.RFore || b === Bone.LUpper || b === Bone.LFore) ? 1 : k;
+      const kk = this.fight && fw > 0.01 ? Math.max(k, 1 - Math.exp(-dt * 45)) : (a > 0.05 || rw > 0.05) && (b === Bone.RUpper || b === Bone.RFore || b === Bone.LUpper || b === Bone.LFore) ? 1 : k;
       r.x += (e.x - r.x) * kk; r.y += (e.y - r.y) * kk; r.z += (e.z - r.z) * kk;
     }
     // pelvis height: stride bob and the landing dip

@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Fists and kicks
+- Unarmed, you can fight: left mouse throws a jab, cross and uppercut combo, Q kicks, and holding right mouse raises your guard. You step in and turn to the nearest person in front of you. Punches make people stumble back and run; the uppercut, a kick or running out of health puts them on the ground, and you can kick them while they are down. Fists dent cars and thud off walls. The hands close into real fists (also round a gun's grip).
+
 ### Reload animations
 - Every weapon now has a visible reload: the gun comes down across the chest and the free hand works it. Pistol and SMG drop the magazine, fetch a fresh one from the hip, slap it in and rack the slide; the shotgun thumbs in four shells and pumps; the bazooka takes a new rocket and pushes it into the front of the tube. Each step has its own sound.
 

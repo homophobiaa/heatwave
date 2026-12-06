@@ -22,7 +22,7 @@ async function boot() {
   (window as any).hbench = (preset?: string) => Benchmark.launch(preset as any);
   if (import.meta.env.DEV) import('./dev/worldTest').then((m) => ((window as any).ctest = (n?: number) => m.worldTest(game, n)));
   if (import.meta.env.DEV) import('./dev/shots').then((m) => m.installShots(game));
-  if (import.meta.env.DEV) import('./characters/CharacterRig').then((m) => ((window as any).RELOAD_POSE = m.RELOAD_POSE));
+  if (import.meta.env.DEV) import('./characters/CharacterRig').then((m) => ((window as any).RELOAD_POSE = m.RELOAD_POSE, (window as any).MELEE_POSE = m.MELEE_POSE, (window as any).FIST = m.FIST));
   if (import.meta.env.DEV) import('./dev/handlingTest').then((m) => {
     (window as any).htest = () => m.handlingTest(game.car);
     (window as any).htestAll = () => m.rosterTest(game.car);

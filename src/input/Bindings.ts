@@ -33,6 +33,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'shoot', label: 'Shoot', group: 'Weapons', keys: ['Mouse0'] },
   { id: 'aim', label: 'Aim', group: 'Weapons', keys: ['Mouse2'] },
   { id: 'reload', label: 'Reload', group: 'Weapons', keys: ['KeyR'] },
+  { id: 'kick', label: 'Kick (unarmed)', group: 'Weapons', keys: ['KeyQ'] },
   { id: 'unarmed', label: 'Unarmed', group: 'Weapons', keys: ['Digit1'] },
   { id: 'weapon1', label: 'Pistol', group: 'Weapons', keys: ['Digit2'] },
   { id: 'weapon2', label: 'SMG', group: 'Weapons', keys: ['Digit3'] },

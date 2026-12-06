@@ -34,6 +34,7 @@ import type { ParkedCar } from '../world/World';
 import type { Col, BoxCol } from '../physics/Colliders';
 import { CarWorld, CarBody, carInertia, type Candidate } from '../physics/CarBodies';
 import { WeaponFX } from '../weapons/WeaponFX';
+import { Melee } from '../weapons/Melee';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
 import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
 import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG } from '../config';
@@ -92,6 +93,7 @@ export class Game {
   private startWas = false;
   fx = new WeaponFX();
   weapons!: Weapons;
+  melee!: Melee;
   private padWas: boolean[] = [];
   private hudWeapon = '';
   /** cars the player has left behind or that were damaged (full visuals kept in the scene) */
@@ -167,6 +169,7 @@ export class Game {
     this.scene.add(this.fx.group);
     this.weapons = new Weapons(this.world.colliders, this.world.net, this.world.life, this.traffic, this.fx, this.audio);
     this.weapons.onCarHit = (t, dmg) => this.hitCar(t, dmg);
+    this.melee = new Melee(this.world.life, this.audio, this.weapons);
     for (const p of this.world.parked) this.parkedByCol.set(p.col, p);
     this.spawn();
     this.applyQuality(false);
@@ -988,8 +991,9 @@ export class Game {
       const jump = inp.actHit('jump') || !!gp?.buttons[2]?.pressed;
       const crouch = inp.act('crouch') || !!gp?.buttons[10]?.pressed;
       this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);
-      const aiming = this.weapons.aiming;
-      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming, jump, aim: aiming, crouch }, this.chase.footYaw, obstacles);
+      const aiming = this.weapons.aiming, M = this.melee;
+      const fighting = M.move !== null;
+      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming && !fighting, jump: jump && !fighting, aim: aiming, crouch, face: M.face ?? (M.guard > 0.5 && !M.move && this.input.act('aim') ? this.chase.footYaw : null) }, this.chase.footYaw, obstacles);
     }
 
     perf.mark('player');
@@ -1151,9 +1155,18 @@ export class Game {
       aim: this.started && (inp.act('aim') || lt),
     }, this.camera, this.foot, this.foot.visual, obstacles);
     if (W.kick || W.shake) { this.chase.recoil(W.kick, W.shake); inp.rumble(W.shake * 0.6, W.shake, 70); }
+    // fists and feet when unarmed
+    const M = this.melee;
+    if (!W.current && this.started) {
+      const guard = inp.act('aim') || lt;
+      const lunge = M.update(dt, { punch: inp.actHit('shoot') || rtHit, kick: inp.actHit('kick') || pad(1), guard }, this.foot, guard ? this.chase.footYaw : this.foot.heading, obstacles);
+      if (lunge && M.face !== null) this.foot.nudge(Math.sin(M.face) * lunge, Math.cos(M.face) * lunge);
+      if (M.kick || M.shake) { this.chase.recoil(M.kick, M.shake); inp.rumble(M.shake * 0.8, M.shake, 90); }
+    } else if (M.guard > 0 || M.move) M.reset();
     const v = this.foot.visual;
     v.setWeapon(W.current);
     v.aim = W.aim;
+    v.fight = M.move; v.fightP = M.progress; v.guard = M.guard;
     v.reload = W.current && W.reloading > 0 ? 1 - W.reloading / WEAPON_CONFIG[W.current].reload : -1;
     const d = this.camera.getWorldDirection(new THREE.Vector3());
     v.aimPitch = Math.asin(Math.max(-1, Math.min(1, d.y))) + 0.04;
@@ -1235,7 +1248,7 @@ export class Game {
     const k = (...ids: string[]) => ids.map((id) => keyLabel(keysOf(id).find(Boolean) ?? '').toUpperCase()).join('/');
     const h = (keys: string, what: string) => `<b>${keys}</b> ${what}`;
     $('hint').innerHTML = (foot
-      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump/climb'), h(k('crouch'), 'crouch'), h(`${k('unarmed')}–${k('weapon4')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim'), h(k('shoot'), 'shoot'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
+      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump/climb'), h(k('crouch'), 'crouch'), h(`${k('unarmed')}–${k('weapon4')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim/guard'), h(k('shoot'), 'shoot/punch'), h(k('kick'), 'kick'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
       : [h(k('accelerate', 'brake'), 'drive'), h(k('steerLeft', 'steerRight'), 'steer'), h(k('handbrake'), 'handbrake'), h(k('camera'), 'camera'), h(k('lookBack'), 'look back'), h(k('enterExit'), 'exit car'), h(k('map'), 'map'), h(k('horn'), 'horn'), h(k('lights'), 'lights'), h(k('timeOfDay'), 'time of day'), h(k('reset'), 'reset'), h('ESC', 'menu')]
     ).join(' &nbsp; ');
     $('hint').classList.remove('gone');

@@ -254,6 +254,29 @@ export class AudioSystem {
     else { one(t, 700, 0.6, 0.1, 2); one(t + 0.06, 1800, 0.4); }
   }
 
+  /** fists and feet: a swing through the air, or a blow landing on a body, a car or a wall */
+  punch(kind: 'whiff' | 'flesh' | 'metal' | 'wall', strength = 1) {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime;
+    const noise = (at: number, type: BiquadFilterType, f0: number, f1: number, vol: number, len: number) => {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + len);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + len * 0.25); g.gain.exponentialRampToValueAtTime(0.001, at + len);
+      src.connect(f).connect(g).connect(this.busFx); src.start(at, Math.random()); src.stop(at + len + 0.02);
+    };
+    const thud = (at: number, f0: number, vol: number, len: number) => {
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f0 * 0.45, at + len);
+      const g = ctx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + len);
+      o.connect(g).connect(this.busFx); o.start(at); o.stop(at + len + 0.02);
+    };
+    if (kind === 'whiff') noise(t, 'bandpass', 500, 1500, 0.18 * strength, 0.14);
+    else if (kind === 'flesh') { noise(t, 'lowpass', 1800, 300, 0.9 * strength, 0.09); thud(t, 120, 0.9 * strength, 0.14); }
+    else if (kind === 'metal') { noise(t, 'bandpass', 2400, 900, 0.5, 0.08); thud(t, 90, 0.5, 0.1); this.ping(); }
+    else { noise(t, 'lowpass', 900, 200, 0.7, 0.08); thud(t, 80, 0.7, 0.12); }
+  }
+
   /** bullet hitting a car: metallic ping */
   ping() {
     const ctx = this.ctx; if (!ctx) return;

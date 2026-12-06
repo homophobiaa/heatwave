@@ -64,6 +64,9 @@ export class OnFoot {
     this.climb = null; this.crouched = false;
   }
 
+  /** shift the walker (a lunge into a punch); collisions push them back out on the next update */
+  nudge(dx: number, dz: number) { this.x += dx; this.z += dz; }
+
   /**
    * A car top within reach in front of the walker (or under the point it is moving into):
    * returns where to climb to, or null. reach = how far above the feet a hand can grab.
@@ -106,7 +109,7 @@ export class OnFoot {
 
   /** move: input relative to camera yaw */
   /** while aiming the character faces the camera and strafes at walking pace */
-  update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean; crouch?: boolean }, camYaw: number, obstacles: Obb[]): void {
+  update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean; crouch?: boolean; face?: number | null }, camYaw: number, obstacles: Obb[]): void {
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     // camera right = (-cos, sin) in our convention (local -x)
     const rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
@@ -143,13 +146,15 @@ export class OnFoot {
     this.crouched = want || (this.crouched && !this.canStand());
     this.crouchW += ((this.crouched ? 1 : 0) - this.crouchW) * Math.min(1, dt * 9);
     this.visual.crouch = this.crouchW;
-    const maxSpeed = (this.crouched ? F.crouchSpeed : inp.aim ? F.aimSpeed : inp.sprint ? F.runSpeed : F.walkSpeed) * (this.recover > 0 ? 0.45 : 1);
+    const fight = inp.face !== undefined && inp.face !== null;
+    const maxSpeed = (this.crouched ? F.crouchSpeed : inp.aim || fight ? F.aimSpeed : inp.sprint ? F.runSpeed : F.walkSpeed) * (this.recover > 0 ? 0.45 : 1);
     const tvx = mx * maxSpeed, tvz = mz * maxSpeed;
     // in the air the jump can be steered a little but keeps its take-off momentum
     const accel = this.airborne ? F.airControl : 12;
     this.vx += (tvx - this.vx) * Math.min(1, dt * accel);
     this.vz += (tvz - this.vz) * Math.min(1, dt * accel);
-    if (inp.aim) this.heading += wrapAngle(camYaw - this.heading) * damp(22, dt);
+    if (fight) this.heading += wrapAngle(inp.face! - this.heading) * damp(30, dt);
+    else if (inp.aim) this.heading += wrapAngle(camYaw - this.heading) * damp(22, dt);
     else if (ml > 0.1) {
       const target = Math.atan2(mx, mz);
       this.heading += wrapAngle(target - this.heading) * damp(12, dt);

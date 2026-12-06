@@ -228,6 +228,17 @@ export class Weapons {
     }
   }
 
+  /** a fist or a foot against cars and walls: dents the car it lands on; returns what was hit */
+  meleeTrace(o: THREE.Vector3, d: THREE.Vector3, reach: number, obstacles: Obb[], damage: number): 'metal' | 'wall' | null {
+    const hit = this.trace(o, d, reach, obstacles);
+    if (hit.kind === 'metal') {
+      if (hit.car) this.traffic.damage(hit.car, damage, d.x, d.z);
+      else if (hit.obj !== undefined && hit.obj !== 'own') this.onCarHit?.(hit.obj, damage, d.x, d.z);
+      return 'metal';
+    }
+    return hit.kind === 'wall' ? 'wall' : null;
+  }
+
   /** nearest hit along the ray: pedestrians, traffic, parked/static colliders, other cars, ground and water */
   private trace(o: THREE.Vector3, d: THREE.Vector3, range: number, obstacles: Obb[]) {
     let t = range, kind: HitKind = 'none';
