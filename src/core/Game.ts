@@ -205,6 +205,11 @@ export class Game {
     this.world.life.crowd.setDetail(q.crowd.near, q.crowd.nearMax, q.crowd.mid);
     if (live) this.world.palms.traverse((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).count = Math.floor(m.userData.full * q.vegetation); });
     if (this.visual.headlight) configureHeadlight(this.visual.headlight, this.visual.shape, q.headlightShadows);
+    CarVisual.seeThrough = q.carInterior;
+    this.visual.setSeeThrough(q.carInterior);
+    for (const a of this.abandoned) a.visual.setSeeThrough(q.carInterior);
+    this.traffic.nearDist = q.carNear;
+    this.world.setCarNear(q.carNear);
   }
 
   setupMenu() {
@@ -515,6 +520,7 @@ export class Game {
     perf.mark('player');
     // traffic + signals
     this.signalClock += dt;
+    this.traffic.setEye(this.camera.position);
     this.traffic.update(dt, this.car, this.signalPhase, this.onFoot ? this.foot : undefined);
     this.updateCarDamage(dt);
     this.explosions();
@@ -771,6 +777,7 @@ export class Game {
     // squat / dive bounce
     v.body.position.y = -Math.abs(c.pitch) * 0.6 + (c.landed > 0 ? -c.landed * 0.08 : 0);
     c.landed = Math.max(0, c.landed - dt * 3);
+    if (v.steeringWheel) v.steeringWheel.rotation.z = -c.steerVisual * 7;
     v.wheels.forEach((w, i) => {
       w.pivot.rotation.y = w.front ? c.steerVisual : 0;
       const idx = w.front ? (w.side < 0 ? 0 : 1) : (w.side < 0 ? 2 : 3);

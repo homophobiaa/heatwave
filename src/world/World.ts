@@ -10,7 +10,7 @@ import { buildCarGeometry, SHAPES } from '../vehicles/CarModel';
 import { RNG } from '../utils/math';
 import { PALETTE } from '../config';
 import { KINDS } from './roads/roadTypes';
-import { chunkedInstances, type InstSpec } from '../utils/chunked';
+import { chunkedInstances, type InstSpec, type CullEntry } from '../utils/chunked';
 import type { Col } from '../physics/Colliders';
 import { Detail } from './Detail';
 import { Life } from './Life';
@@ -28,6 +28,15 @@ export class World {
   buildingCount = 0;
   life!: Life;
   parked: ParkedCar[] = [];
+  /** distance bands of the parked cars' detailed (near) and simple (far) chunks */
+  private parkedNear: CullEntry[] = [];
+  private parkedFar: CullEntry[] = [];
+
+  /** parked cars within this distance use the detailed model */
+  setCarNear(d: number) {
+    for (const e of this.parkedNear) e.max = d;
+    for (const e of this.parkedFar) e.min = d;
+  }
 
   /** nearest untaken parked car within range */
   nearestParked(x: number, z: number, range: number) {
@@ -127,29 +136,35 @@ export class World {
     shapes.forEach((name, si) => {
       const list2 = groups[si];
       if (!list2.length) return;
-      const cg = buildCarGeometry(SHAPES[name], 0.6);
-      // bake wheels into one geometry
-      const wheels = new THREE.BufferGeometry();
-      const S = cg.shape;
-      const parts: THREE.BufferGeometry[] = [];
-      for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) parts.push(cg.wheel.clone().applyMatrix4(new THREE.Matrix4().makeTranslation(sx * S.track / 2, S.wheelR, z)));
-      const merged = mergeGeos(parts);
-      void wheels;
+      const S = SHAPES[name];
       const cols: Col[] = [];
       const specs = list2.map((p) => {
         q.setFromAxisAngle(up, p.ang);
         cols.push(this.colliders.addBox(p.x, p.z, S.width / 2, S.length / 2, p.ang, p.h - 0.5, p.h + 1.6, 'car'));
         return { matrix: new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.h, p.z), q.clone(), new THREE.Vector3(1, 1, 1)), color: new THREE.Color(name === 'supercar' ? r.pick([0xff2d7a, 0x2ee6d6, 0xffb020, 0xffffff, 0x111111]) : r.pick(PALETTE.carPaints)) } as InstSpec;
       });
-      const glassS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
-      const trimS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
-      const wheelS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
-      g.add(chunkedInstances(cg.body, paint, specs, { maxDist: 650 }));
-      g.add(chunkedInstances(cg.glass, glass, glassS, { cast: false, maxDist: 650 }));
-      g.add(chunkedInstances(mergeGeos([cg.trim, cg.lights]), trim, trimS, { cast: false, maxDist: 400 }));
-      g.add(chunkedInstances(merged, wheelM, wheelS, { cast: false, maxDist: 400 }));
+      // two levels of detail in matching 90 m chunks: detailed close up, simple further out
+      const parts: InstSpec[][] = specs.map(() => []);
+      for (const lod of [0, 1]) {
+        const cg = buildCarGeometry(S, lod === 0 ? 0.85 : 0.6, { lod });
+        const wheels: THREE.BufferGeometry[] = [];
+        for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) wheels.push(cg.wheel.clone().applyMatrix4(new THREE.Matrix4().makeTranslation(sx * S.track / 2, S.wheelR, z)));
+        const chromeG = cg.chrome.clone();
+        chromeG.setAttribute('color', new THREE.BufferAttribute(new Float32Array(chromeG.getAttribute('position').count * 3).fill(0.78), 3));
+        const bodyS = lod === 0 ? specs : specs.map((sp) => ({ matrix: sp.matrix, color: sp.color }));
+        const glassS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
+        const trimS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
+        const wheelS: InstSpec[] = specs.map((sp) => ({ matrix: sp.matrix }));
+        const band = lod === 0 ? { chunk: 90, maxDist: 70, fixed: true, entries: this.parkedNear } : { chunk: 90, minDist: 70, entries: this.parkedFar };
+        const far = (d: number) => (lod === 0 ? band : { ...band, maxDist: d });
+        g.add(chunkedInstances(cg.body, paint, bodyS, far(650)));
+        g.add(chunkedInstances(cg.glass, glass, glassS, { cast: false, ...far(650) }));
+        g.add(chunkedInstances(mergeGeos([cg.trim, chromeG, cg.lights]), trim, trimS, { cast: false, ...far(400) }));
+        g.add(chunkedInstances(mergeGeos(wheels), wheelM, wheelS, { cast: false, ...far(400) }));
+        specs.forEach((_, i) => parts[i].push(bodyS[i], glassS[i], trimS[i], wheelS[i]));
+      }
       list2.forEach((p, i) => {
-        this.parked.push({ x: p.x, z: p.z, h: p.h, ang: p.ang, shape: name, color: specs[i].color!.getHex(), parts: [specs[i], glassS[i], trimS[i], wheelS[i]], col: cols[i], taken: false });
+        this.parked.push({ x: p.x, z: p.z, h: p.h, ang: p.ang, shape: name, color: specs[i].color!.getHex(), parts: parts[i], col: cols[i], taken: false });
       });
     });
     return g;

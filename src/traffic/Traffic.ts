@@ -41,9 +41,15 @@ export interface TrafficCarInfo { shape: string; color: number; x: number; y: nu
 /** Lightweight lane-following civilian traffic, rendered with instancing */
 export class Traffic {
   cars: Car[] = [];
-  private bodies: THREE.InstancedMesh[] = [];
-  private details: THREE.InstancedMesh[] = [];
-  private wheels: THREE.InstancedMesh[] = [];
+  /** per LOD (0 near, 1 far), per variant */
+  private bodies: THREE.InstancedMesh[][] = [[], []];
+  private details: THREE.InstancedMesh[][] = [[], []];
+  private wheels: THREE.InstancedMesh[][] = [[], []];
+  /** cars closer than this to the camera use the detailed model */
+  nearDist = 60;
+  /** last LOD counts, for the perf overlay */
+  lodCounts = [0, 0];
+  private eye = new THREE.Vector3();
   private rng = new RNG(2024);
   private density = 30;
   private shapes = VARIANTS.map((v) => SHAPES[v]);
@@ -62,20 +68,23 @@ export class Traffic {
           else if (vColor.r > 0.9 && vColor.g < 0.1) totalEmissiveRadiance += vec3(2.0, 0.05, 0.03) * (0.15 + uNight);`);
     };
     const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 });
-    VARIANTS.forEach((v, i) => {
-      const g = buildCarGeometry(SHAPES[v], 0.55);
-      // glass dark colour baked into detail
-      const glass = g.glass.clone();
-      const cnt = glass.getAttribute('position').count;
-      const col = new Float32Array(cnt * 3).fill(0.05);
-      glass.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const det = mergeGeos([glass, g.trim, g.lights]);
-      const b = new THREE.InstancedMesh(g.body, paint, PER_VARIANT);
-      const d = new THREE.InstancedMesh(det, detail, PER_VARIANT);
-      const w = new THREE.InstancedMesh(g.wheel, wheelMat, PER_VARIANT * 4);
-      for (let k = 0; k < PER_VARIANT; k++) { b.setColorAt(k, WHITE); d.setColorAt(k, WHITE); }
-      for (const im of [b, d, w]) { im.count = 0; im.castShadow = true; im.frustumCulled = false; scene.add(im); }
-      this.bodies.push(b); this.details.push(d); this.wheels.push(w);
+    const tint = (geo: THREE.BufferGeometry, c: number) => {
+      geo = geo.clone();
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count * 3).fill(c), 3));
+      return geo;
+    };
+    VARIANTS.forEach((v) => {
+      for (const lod of [0, 1]) {
+        const g = buildCarGeometry(SHAPES[v], lod === 0 ? 0.85 : 0.55, { lod });
+        // glass and chrome colours baked into the detail mesh's vertex colours
+        const det = mergeGeos([tint(g.glass, 0.05), g.trim, tint(g.chrome, 0.78), g.lights]);
+        const b = new THREE.InstancedMesh(g.body, paint, PER_VARIANT);
+        const d = new THREE.InstancedMesh(det, detail, PER_VARIANT);
+        const w = new THREE.InstancedMesh(g.wheel, wheelMat, PER_VARIANT * 4);
+        for (let k = 0; k < PER_VARIANT; k++) { b.setColorAt(k, WHITE); d.setColorAt(k, WHITE); }
+        for (const im of [b, d, w]) { im.count = 0; im.castShadow = true; im.frustumCulled = false; scene.add(im); }
+        this.bodies[lod].push(b); this.details[lod].push(d); this.wheels[lod].push(w);
+      }
       this.free.push(Array.from({ length: PER_VARIANT }, (_, k) => PER_VARIANT - 1 - k));
     });
   }
@@ -104,8 +113,7 @@ export class Traffic {
         hp: COMBAT_CONFIG.carHealth, fuse: 0, burnt: false, burnT: 0, vy: 0, groundY: p.h, roll: 0, rollV: 0, panic: 0,
         color: r.chance(0.08) ? 0xffd23f : r.pick(PALETTE.carPaints),
       };
-      this.bodies[variant].setColorAt(slot, new THREE.Color(car.color));
-      this.details[variant].setColorAt(slot, WHITE);
+      for (const l of [0, 1]) { this.bodies[l][variant].setColorAt(slot, new THREE.Color(car.color)); this.details[l][variant].setColorAt(slot, WHITE); }
       this.colorsDirty = true;
       this.cars.push(car);
       return;
@@ -348,8 +356,7 @@ export class Traffic {
     c.vy = 6.5 + Math.random() * 3;
     c.rollV = (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2.5);
     c.spin += (Math.random() - 0.5) * 2;
-    this.bodies[c.variant].setColorAt(c.slot, CHARRED);
-    this.details[c.variant].setColorAt(c.slot, CHARRED_DETAIL);
+    for (const l of [0, 1]) { this.bodies[l][c.variant].setColorAt(c.slot, CHARRED); this.details[l][c.variant].setColorAt(c.slot, CHARRED_DETAIL); }
     this.colorsDirty = true;
     this.explosions.push({ x: c.x, y: c.y, z: c.z });
   }
@@ -421,46 +428,54 @@ export class Traffic {
   }
 
   private eul = new THREE.Euler();
+  /** camera position for choosing each car's level of detail */
+  setEye(p: THREE.Vector3) { this.eye.copy(p); }
+
   private render() {
-    const counts = VARIANTS.map(() => 0);
+    const counts = [VARIANTS.map(() => 0), VARIANTS.map(() => 0)];
     const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     // instanced meshes are indexed by slot; we write all slots and hide inactive ones by scale 0
     const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (let v = 0; v < VARIANTS.length; v++) {
+    for (const l of [0, 1]) for (let v = 0; v < VARIANTS.length; v++) {
       for (let s = 0; s < PER_VARIANT; s++) {
-        this.bodies[v].setMatrixAt(s, hidden); this.details[v].setMatrixAt(s, hidden);
-        for (let w = 0; w < 4; w++) this.wheels[v].setMatrixAt(s * 4 + w, hidden);
+        this.bodies[l][v].setMatrixAt(s, hidden); this.details[l][v].setMatrixAt(s, hidden);
+        for (let w = 0; w < 4; w++) this.wheels[l][v].setMatrixAt(s * 4 + w, hidden);
       }
     }
     const wm = new THREE.Matrix4(), rot = new THREE.Matrix4();
+    const near2 = this.nearDist * this.nearDist;
+    this.lodCounts[0] = this.lodCounts[1] = 0;
     for (const c of this.cars) {
       if (!c.active) continue;
       const S = this.shapes[c.variant];
+      const l = (c.x - this.eye.x) ** 2 + (c.z - this.eye.z) ** 2 < near2 ? 0 : 1;
+      this.lodCounts[l]++;
       if (c.roll !== 0) this.q.setFromEuler(this.eul.set(0, c.heading, c.roll, 'YXZ'));
       else this.q.setFromAxisAngle(up, c.heading);
       // lift the body while it rolls so an upside-down car rests on its roof
       this.m.compose(new THREE.Vector3(c.x, c.y + S.roof * 0.5 * (1 - Math.cos(c.roll)), c.z), this.q, one);
-      this.bodies[c.variant].setMatrixAt(c.slot, this.m);
-      this.details[c.variant].setMatrixAt(c.slot, this.m);
+      this.bodies[l][c.variant].setMatrixAt(c.slot, this.m);
+      this.details[l][c.variant].setMatrixAt(c.slot, this.m);
       let w = 0;
       for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) {
         wm.makeTranslation(sx * S.track / 2, S.wheelR, z);
         rot.makeRotationX(c.wheel);
         wm.multiply(rot);
         wm.premultiply(this.m);
-        this.wheels[c.variant].setMatrixAt(c.slot * 4 + w++, wm);
+        this.wheels[l][c.variant].setMatrixAt(c.slot * 4 + w++, wm);
       }
-      counts[c.variant] = Math.max(counts[c.variant], c.slot + 1);
+      counts[l][c.variant] = Math.max(counts[l][c.variant], c.slot + 1);
     }
     const dirty = this.colorsDirty;
-    for (let v = 0; v < VARIANTS.length; v++) {
-      this.bodies[v].count = counts[v]; this.details[v].count = counts[v]; this.wheels[v].count = counts[v] * 4;
-      this.bodies[v].instanceMatrix.needsUpdate = true;
-      this.details[v].instanceMatrix.needsUpdate = true;
-      this.wheels[v].instanceMatrix.needsUpdate = true;
+    for (const l of [0, 1]) for (let v = 0; v < VARIANTS.length; v++) {
+      const n = counts[l][v], b = this.bodies[l][v], d = this.details[l][v], w = this.wheels[l][v];
+      b.count = n; d.count = n; w.count = n * 4;
+      b.instanceMatrix.needsUpdate = true;
+      d.instanceMatrix.needsUpdate = true;
+      w.instanceMatrix.needsUpdate = true;
       if (dirty) {
-        const ic = this.bodies[v].instanceColor; if (ic) ic.needsUpdate = true;
-        const dc = this.details[v].instanceColor; if (dc) dc.needsUpdate = true;
+        const ic = b.instanceColor; if (ic) ic.needsUpdate = true;
+        const dc = d.instanceColor; if (dc) dc.needsUpdate = true;
       }
     }
     this.colorsDirty = false;
