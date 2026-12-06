@@ -71,6 +71,12 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - `CarMods` lists visual modifications (0 = the shape's stock part). `CarVisual` builds from them; the tuning garage rebuilds a visual with new mods.
 - Traffic keeps near and far instanced meshes per variant and picks per car by camera distance (`Traffic.nearDist`). Parked cars use matching 90 m chunks with complementary distance bands (`CullEntry.min/max`, `World.setCarNear`).
 
+## Tuning garages
+
+- `Garages` (`src/garage/Garages.ts`) claims the nearest free plot to each configured site before `BuildingSystem` runs, builds the shell, interior and sign as merged meshes, adds wall colliders and a door collider that is disabled while the door is open, and reserves the driveway until street decoration is done. One shared workshop light follows the nearest garage, so the scene's light count never changes.
+- `Garages.update` opens doors for the nearby player and reports when the player's car stops in a bay; `Game.enterGarage` freezes driving, opens `GarageMenu` and hands the camera to it. Leaving turns the car round inside the closed garage and lets the player drive out.
+- `GarageMenu` edits a working copy (colour, `CarMods`, `PerfMods`) through a small host interface. Geometry-affecting changes rebuild the car's `CarVisual` (`Game.replaceVisual` keeps the lights); paint, finish and calipers change materials in place. `applyPerformance(base, perf, drop)` scales the car's own base configuration, so upgrades stay relative per vehicle.
+
 ## Characters
 
 - `Body.ts` builds one body out of tubes, blobs and boxes, every vertex tagged with a bone, a colour slot (skin, top, bottom, shoes, hair, accent) and an optional outfit part. Each look is a bit mask of parts plus packed colours, build and height, so every outfit shares one geometry per LOD.

@@ -214,3 +214,16 @@ export const PALETTE = {
   carPaints: [0xe8e8ea, 0x101114, 0x8a8f96, 0x1d3f8f, 0xb31b1b, 0xf2f2f2, 0x2a2d33, 0xc7c9cc, 0x0f5c4c, 0xd9c7a1, 0x5a1a2a, 0x2b6fb8, 0xffd23f],
   glass: [0x9fd6ea, 0x6cb9c9, 0x86a8d8, 0x5f8fae, 0xa8c4c0],
 };
+
+/** tuning garages: rough sites (each claims the nearest free plot), door and entry behaviour */
+export const GARAGE_CONFIG = {
+  sites: [[615, 240], [-420, 60], [-640, -560]] as [number, number][],
+  searchRadius: 240,
+  /** the door opens when the player is this close to it (m) */
+  doorOpenDistance: 15,
+  doorTime: 1.1,
+  /** a car rolling slower than this in the bay starts the tuning session (m/s) */
+  enterSpeed: 2.5,
+  /** saved customised car */
+  storageKey: 'heatwave.garage.v1',
+};

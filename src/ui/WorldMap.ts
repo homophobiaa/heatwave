@@ -1,4 +1,5 @@
 import { RoadNetwork } from '../world/roads/RoadNetwork';
+import { BLIPS, drawBlip } from './Blips';
 import { WORLD_HALF, landSD, sandFactor, urbanFactor, MARINA } from '../world/geo';
 import type { StaticColliders } from '../physics/Colliders';
 
@@ -353,6 +354,17 @@ export class BigMap {
         c.strokeStyle = 'rgba(0,0,0,0.7)'; c.lineWidth = 3 * ui;
         c.strokeText(e.name, 0, 4); c.fillText(e.name, 0, 4);
         c.restore();
+      }
+    }
+    // garages and other places
+    for (const b of BLIPS) {
+      const [x, y] = S(b.x, b.z);
+      if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+      drawBlip(c, x, y, b.kind, 11 * ui);
+      if (this.zoom > 0.6) {
+        c.font = `600 ${Math.round(13 * ui)}px Oswald, sans-serif`;
+        c.lineWidth = 3 * ui; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.fillStyle = '#fff';
+        c.strokeText(b.name.toUpperCase(), x, y + 26 * ui); c.fillText(b.name.toUpperCase(), x, y + 26 * ui);
       }
     }
     // waypoint

@@ -1,0 +1,60 @@
+import { CAR_CONFIG } from '../config';
+
+export type CarConfig = typeof CAR_CONFIG;
+
+/** performance upgrades; each level is relative to the car's own base configuration */
+export interface PerfMods {
+  /** 0 stock .. 4 race engine tune */
+  engine: number;
+  /** 0 none, 1 turbo */
+  turbo: number;
+  /** 0 stock .. 3 race gearbox (quicker shifts, shorter gearing) */
+  transmission: number;
+  /** 0 stock .. 3 race brakes */
+  brakes: number;
+  /** 0 street .. 3 semi-slick tyres */
+  tyres: number;
+  /** 0 stock .. 3 race suspension (stiffer, lower centre of gravity) */
+  suspension: number;
+}
+
+export const STOCK_PERF: PerfMods = { engine: 0, turbo: 0, transmission: 0, brakes: 0, tyres: 0, suspension: 0 };
+
+export const PERF_LEVELS: Record<keyof PerfMods, string[]> = {
+  engine: ['Stock', 'Street tune', 'Sport tune', 'Race tune', 'Competition build'],
+  turbo: ['None', 'Turbo'],
+  transmission: ['Stock', 'Street', 'Sport', 'Race'],
+  brakes: ['Stock', 'Street', 'Sport', 'Race'],
+  tyres: ['Street', 'Sport', 'Performance', 'Semi-slick'],
+  suspension: ['Stock', 'Street', 'Sport', 'Race'],
+};
+
+/** a car's physics configuration with its upgrades applied to its own base values */
+export function applyPerformance(base: CarConfig, p: PerfMods, drop = 0): CarConfig {
+  const c: CarConfig = { ...base, gears: base.gears.slice() };
+  const power = (1 + 0.08 * p.engine) * (p.turbo ? 1.14 : 1);
+  c.maxTorque = base.maxTorque * power;
+  c.redline = base.redline + 150 * p.engine;
+  c.revLimiter = base.revLimiter + 150 * p.engine;
+  c.shiftUpRpm = base.shiftUpRpm + 140 * p.engine;
+  c.shiftTime = base.shiftTime * (1 - 0.22 * p.transmission);
+  c.finalDrive = base.finalDrive * (1 + 0.035 * p.transmission);
+  c.brakeForce = base.brakeForce * (1 + 0.12 * p.brakes);
+  c.mu = base.mu * (1 + 0.045 * p.tyres);
+  // stiffer, lower suspension: less weight transfer and roll, a little more turn-in
+  c.cgHeight = Math.max(0.3, base.cgHeight - 0.03 * p.suspension - drop * 0.6);
+  c.yawDamping = base.yawDamping * (1 + 0.05 * p.suspension);
+  c.maxSteerLow = base.maxSteerLow * (1 + 0.02 * p.suspension);
+  return c;
+}
+
+/** rough 0..1 ratings for the garage's stat bars (relative to a fully upgraded car) */
+export function perfStats(c: CarConfig) {
+  const top = c.maxTorque * c.gears[c.gears.length - 1] * c.finalDrive;
+  return {
+    acceleration: Math.min(1, (c.maxTorque * c.gears[0] * c.finalDrive) / c.mass / 11),
+    topSpeed: Math.min(1, Math.sqrt(top / c.drag) / 105),
+    braking: Math.min(1, c.brakeForce / c.mass / 15),
+    grip: Math.min(1, c.mu / 1.55),
+  };
+}

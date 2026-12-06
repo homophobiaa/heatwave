@@ -5,7 +5,11 @@ import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { SKY_UNIFORMS } from '../rendering/Sky';
 import { Input } from '../input/Input';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
-import { CarVisual, configureHeadlight } from '../vehicles/CarModel';
+import { CarVisual, configureHeadlight, SHAPES } from '../vehicles/CarModel';
+import { GarageMenu } from '../garage/GarageMenu';
+import type { Garage } from '../garage/Garages';
+import { applyPerformance, STOCK_PERF } from '../vehicles/Performance';
+import { withStock } from '../vehicles/CarMods';
 import { ChaseCamera } from '../camera/ChaseCamera';
 import { AudioSystem } from '../audio/AudioSystem';
 import { Minimap } from '../ui/Minimap';
@@ -23,7 +27,7 @@ import type { ParkedCar } from '../world/World';
 import type { Col } from '../physics/Colliders';
 import { WeaponFX } from '../weapons/WeaponFX';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
-import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CAR_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
@@ -113,8 +117,9 @@ export class Game {
     await this.world.build(progress, QUALITY_PRESETS[this.quality].vegetation);
     this.scene.add(this.world.group);
     this.car = new VehiclePhysics(this.world.net, this.world.colliders);
-    this.visual = new CarVisual('supercar', 0xff2d7a);
+    this.visual = this.loadSavedCar();
     this.visual.addHeadlights();
+    this.setupGarage();
     this.scene.add(this.visual.root);
     this.scene.add(this.smoke.mesh, this.skids.mesh);
     this.chase = new ChaseCamera(this.camera, this.world.colliders);
@@ -307,6 +312,104 @@ export class Game {
     return best;
   }
 
+  // ---------- tuning garage ----------
+  garageMenu!: GarageMenu;
+  private garageAt: Garage | null = null;
+
+  /** the player's saved customised car, or the stock pink supercar */
+  private loadSavedCar() {
+    try {
+      const s = JSON.parse(localStorage.getItem(GARAGE_CONFIG.storageKey) ?? 'null');
+      if (s && SHAPES[s.shape]) {
+        const v = new CarVisual(s.shape, s.color, 1.4, s.mods);
+        v.perf = { ...STOCK_PERF, ...(s.perf ?? {}) };
+        v.custom = true;
+        this.car.C = applyPerformance(CAR_CONFIG, v.perf, v.mods.drop);
+        return v;
+      }
+    } catch { /* a broken save just means a stock car */ }
+    return new CarVisual('supercar', 0xff2d7a);
+  }
+
+  private saveCar() {
+    const v = this.visual;
+    try { localStorage.setItem(GARAGE_CONFIG.storageKey, JSON.stringify({ shape: v.shapeName, color: v.color, mods: v.mods, perf: v.perf })); } catch { /* storage full or blocked */ }
+  }
+
+  /** physics for the car the player is in: its upgrades applied to its base configuration */
+  private applyCarPhysics() {
+    this.car.C = applyPerformance(CAR_CONFIG, this.visual.perf, this.visual.mods.drop);
+  }
+
+  /** swap the player's car model (keeps the lights; disposes the old model) */
+  private replaceVisual(v: CarVisual) {
+    const old = this.visual;
+    v.takeLightsFrom(old);
+    v.root.position.copy(old.root.position);
+    v.root.rotation.copy(old.root.rotation);
+    this.scene.remove(old.root);
+    old.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }
+    });
+    this.scene.add(v.root);
+    this.visual = v;
+  }
+
+  private setupGarage() {
+    const game = this;
+    const host = {
+      color: 0, mods: withStock(), perf: { ...STOCK_PERF }, base: CAR_CONFIG,
+      apply(rebuild: boolean) {
+        const v = game.visual;
+        if (rebuild) {
+          const nv = new CarVisual(v.shapeName, host.color, 1.4, { ...host.mods });
+          game.replaceVisual(nv);
+        } else {
+          v.paint.color.setHex(host.color);
+          v.setFinish(host.mods.finish);
+          v.setCaliper(host.mods.caliper);
+          v.mods = { ...host.mods };
+        }
+        game.visual.perf = { ...host.perf };
+        game.visual.custom = true;
+        game.applyCarPhysics();
+        game.saveCar();
+      },
+      exit() { game.leaveGarage(); },
+    };
+    this.garageMenu = new GarageMenu(host);
+    (this as any).garageHost = host;
+  }
+
+  private enterGarage(g: Garage) {
+    const host = (this as any).garageHost;
+    const v = this.visual;
+    host.color = v.color; host.mods = { ...v.mods }; host.perf = { ...v.perf };
+    this.garageAt = g;
+    this.world.garages.serve(g, this.car.x, this.car.z, true);
+    this.garageMenu.open(g);
+    document.body.classList.add('in-garage');
+  }
+
+  private leaveGarage() {
+    const g = this.garageAt;
+    if (!g) return;
+    this.garageMenu.close();
+    document.body.classList.remove('in-garage');
+    // the mechanic turns the car round while the door is down; drive out forwards
+    const p = this.world.garages.exitPose(g);
+    this.car.place(p.x, p.z, p.heading);
+    this.car.y = g.y;
+    this.car.savePrev(); this.car.interp(1);
+    this.syncVisual(0);
+    this.chase.snap(this.car);
+    g.exitLock = true;
+    this.world.garages.serve(g, 0, 0, false);
+    this.garageAt = null;
+    this.toast(this.visual.custom ? 'CAR SAVED' : 'SEE YOU AGAIN');
+  }
+
   /** park the current car where it is as a loose car (keeps its damage state) */
   private leaveCurrentCar() {
     const c = this.car, S = this.visual.shape;
@@ -401,6 +504,7 @@ export class Game {
         this.world.life.panic(info.x, info.z, 20);
       }
       this.visual.takeLightsFrom(prev);
+      this.applyCarPhysics();
       this.car.place(pose.x, pose.z, pose.ang);
       this.car.y = pose.h;
       this.car.savePrev(); this.car.interp(1);
@@ -458,12 +562,14 @@ export class Game {
       inp.endFrame();
       return;
     }
-    if (this.started && inp.hit('Escape')) this.setPaused(!this.paused);
+    const inGarage = !!this.garageAt;
+    if (inGarage) this.garageMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)), (...c: string[]) => inp.down(...c), dt);
+    else if (this.started && inp.hit('Escape')) this.setPaused(!this.paused);
     if (this.paused) { inp.endFrame(); return; }
     GLOBAL_UNIFORMS.uTime.value += dt;
     SKY_UNIFORMS.uTime.value = GLOBAL_UNIFORMS.uTime.value;
 
-    if (this.started) {
+    if (this.started && !inGarage) {
       if (inp.hit('KeyC')) { this.chase.cycle(); this.toast(['STANDARD', 'FAR', 'CLOSE', 'BUMPER'][this.chase.mode] + ' CAMERA'); }
       if (inp.hit('KeyL')) { this.headlights = !this.headlights; this.toast(this.headlights ? 'HEADLIGHTS ON' : 'HEADLIGHTS OFF'); }
       if (inp.hit('KeyR')) { if (this.onFoot && this.weapons.current) this.weapons.reload(); else this.resetToRoad(); }
@@ -484,7 +590,7 @@ export class Game {
 
     perf.mark('input');
     // fixed-step physics
-    const drive = this.started && !this.onFoot && !this.ownSt.burnt ? inp.drive() : { throttle: 0, brake: 0, steer: 0, handbrake: true };
+    const drive = this.started && !this.onFoot && !this.ownSt.burnt && !inGarage ? inp.drive() : { throttle: 0, brake: inGarage ? 1 : 0, steer: 0, handbrake: true };
     const step = 1 / PHYSICS_HZ;
     this.acc += dt;
     let n = 0;
@@ -524,6 +630,11 @@ export class Game {
     this.traffic.update(dt, this.car, this.signalPhase, this.onFoot ? this.foot : undefined);
     this.updateCarDamage(dt);
     this.explosions();
+    {
+      const F = this.focus();
+      const g = this.world.garages.update(dt, F, this.started && !this.onFoot && !this.ownSt.burnt ? this.car : null, this.garageAt);
+      if (g && !this.garageAt) this.enterGarage(g);
+    }
     perf.mark('traffic');
     this.traffic.effects(this.fx, dt);
     this.fx.update(dt);
@@ -545,6 +656,7 @@ export class Game {
     perf.mark('effects');
     if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
     else if (this.started) this.chase.update(dt, this.car);
+    if (this.garageAt) this.garageMenu.camera(dt, this.camera, { x: this.car.ix, y: this.car.iy, z: this.car.iz, heading: this.car.ih, track: this.visual.shape.track, length: this.visual.shape.length });
     else this.intro(dt);
     if (this.bench) this.bench.camera();
     perf.mark('camera');
@@ -776,7 +888,7 @@ export class Game {
     v.body.rotation.set(c.pitch - c.groundPitch, 0, -c.roll + c.groundRoll, 'YXZ');
     v.body.rotation.order = 'YXZ';
     // squat / dive bounce
-    v.body.position.y = -Math.abs(c.pitch) * 0.6 + (c.landed > 0 ? -c.landed * 0.08 : 0);
+    v.body.position.y = -Math.abs(c.pitch) * 0.6 + (c.landed > 0 ? -c.landed * 0.08 : 0) - v.mods.drop;
     c.landed = Math.max(0, c.landed - dt * 3);
     if (v.steeringWheel) v.steeringWheel.rotation.z = -c.steerVisual * 7;
     v.wheels.forEach((w, i) => {

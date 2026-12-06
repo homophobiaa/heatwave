@@ -56,6 +56,20 @@ export function installShots(game: Game) {
       return [r.position.x + Math.sin(a) * v[1], r.position.y + v[2], r.position.z + Math.cos(a) * v[1], r.position.x, r.position.y + (v[3] ?? 0.7), r.position.z, v[4] ?? 40];
     }));
   };
+  /** drive the player's car into garage i and wait for the session (dev check) */
+  const garage = (i = 0) => {
+    const G = g.world.garages.list[i];
+    g.car.place(G.front.x + Math.sin(G.ang) * 10, G.front.z + Math.cos(G.ang) * 10, G.ang - Math.PI);
+    g.chase.snap(g.car);
+    g.input.drive = () => ({ throttle: 0.25, brake: 0, steer: 0, handbrake: false });
+    for (let k = 0; k < 900 && !g.garageAt; k++) {
+      game.frame(1 / 60);
+      if (g.world.garages.local(G, g.car.x, g.car.z).lz < 0) g.input.drive = () => ({ throttle: 0, brake: 1, steer: 0, handbrake: false });
+    }
+    delete g.input.drive;
+    for (let k = 0; k < 90; k++) game.frame(1 / 60);
+    return !!g.garageAt;
+  };
   /** capture the current game camera after stepping a frame */
   const now = () => {
     if (!big) size();
@@ -83,6 +97,13 @@ export function installShots(game: Game) {
     return [cv.width, cv.height];
   };
   const hide = () => document.getElementById('__shots')?.remove();
+  /** back to the window's own size, for normal screenshots of the page with its UI */
+  const reset = () => {
+    big = null;
+    hide();
+    g.env.setQuality(g.quality);
+    dispatchEvent(new Event('resize'));
+  };
 
-  (window as any).shots = { start, size, at, car, now, hide };
+  (window as any).shots = { start, size, at, car, now, hide, reset, garage };
 }

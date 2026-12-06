@@ -14,6 +14,8 @@ import { chunkedInstances, type InstSpec, type CullEntry } from '../utils/chunke
 import type { Col } from '../physics/Colliders';
 import { Detail } from './Detail';
 import { Life } from './Life';
+import { Garages } from '../garage/Garages';
+import { BLIPS } from '../ui/Blips';
 
 export interface ParkedCar { x: number; z: number; h: number; ang: number; shape: string; color: number; parts: InstSpec[]; col: Col; taken: boolean }
 
@@ -27,6 +29,7 @@ export class World {
   palms!: THREE.Group;
   buildingCount = 0;
   life!: Life;
+  garages!: Garages;
   parked: ParkedCar[] = [];
   /** distance bands of the parked cars' detailed (near) and simple (far) chunks */
   private parkedNear: CullEntry[] = [];
@@ -80,6 +83,10 @@ export class World {
     await tick();
     // props first (lamps/palms colliders keep lots clear of furniture)
     this.props = new Props(this.net, this.colliders, spots);
+    // tuning garages claim their plots before the buildings fill the lots
+    this.garages = new Garages(this.net, this.colliders).build();
+    this.group.add(this.garages.group);
+    for (const g of this.garages.list) BLIPS.push({ x: g.front.x, z: g.front.z, kind: 'garage', name: g.name });
     const bs = new BuildingSystem(this.net, this.colliders, spots);
     bs.generate();
     this.buildingCount = bs.count;
@@ -94,6 +101,9 @@ export class World {
     this.life = new Life(this.net).build();
     this.group.add(this.life.group);
     this.addStreetParking(spots);
+    this.garages.releaseDriveways();
+    // keep garage driveways clear of parked cars
+    spots.parked = spots.parked.filter((p) => this.garages.list.every((g) => Math.hypot(p.x - g.front.x, p.z - g.front.z) > 11));
     this.palms = createPalms(spots.palms, vegetation);
     this.group.add(this.palms);
     this.group.add(createBushes(spots.bushes, spots.hedges));

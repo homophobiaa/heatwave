@@ -8,6 +8,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+1. **Tuning garages** (`src/garage/`): physical garages placed before buildings (`GARAGE_CONFIG.sites`), roll-up doors, entry by driving into the bay, `GarageMenu` with live preview and framing cameras, visual mods (`CarMods`) and performance upgrades (`src/vehicles/Performance.ts`, applied to `VehiclePhysics.C`), saved in localStorage (`heatwave.garage.v1`). Radar and map blips (`src/ui/Blips.ts`).
 1. **Car models** (`src/vehicles/CarProfile.ts`, `CarDetails.ts`, `CarMods.ts`): analytic body profile, full exterior detail, mod-ready build options, near/far LODs for traffic and parked cars, tinted see-through windows with an interior on High/Ultra (`QUALITY_PRESETS.carInterior`, `carNear`).
 1. **Characters** (`src/characters/`): one detailed procedural body (15 bones) with mask-based outfit parts, three LODs, and a shader-animated instanced crowd; the player is the same body as a posable bone hierarchy. Pedestrian LOD counts are in the F3 overlay.
 1. **Performance tools**: F3 overlay (`src/ui/PerfOverlay.ts`, `src/core/Perf.ts`) with measured frame, CPU, GPU and per-system timings and world/render counters; F4 seeded benchmark (`src/core/Benchmark.ts`) with stored, compared results.

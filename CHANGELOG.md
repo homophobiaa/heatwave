@@ -4,6 +4,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Tuning garages
+- Three tuning garages around the city (Neon Motorworks is a few metres from the spawn on Ocean Drive), shown on the radar and the map. Drive up and the roll-up door opens; pull into the bay and stop to start customising. No teleporting: you drive in, and you drive out forwards when you are done.
+- Pastel Art Deco workshops with neon signs, a lit interior (tool chests, workbench and pegboard, tyre stacks, a lift, posters) and a mechanic who comes over to your car.
+- A tuning menu with cameras that frame the part you are changing (drag or Q/E to orbit) and changes applied live: paint colour and finish (gloss, metallic, pearlescent, satin, matte, chrome), six rim designs and rim colours, brake calipers, spoilers, bumpers, side skirts, exhausts, window tint, headlight colour and ride height.
+- Real performance upgrades applied to the car's own physics: engine tunes, turbo, transmission, brakes, tyres and suspension, with stat bars showing the gain.
+- Everything is free, and your customised car is saved and comes back next time you play.
+
 ### Car models
 - Every car is far more detailed: panel seams, door handles, fuel flap, grilles styled per body type (chrome slats, mesh, open intakes), projector headlights with daytime running lights and indicators, tail-light clusters with reverse lights and a high brake light, shaped mirrors with repeaters, wipers, pillar trim, side skirts, diffusers, exhaust tips, spoilers and roof rails.
 - On High and Ultra the windows are tinted, see-through glass with a modelled cabin: dashboard, seats, console, headliner and a steering wheel that turns with the wheels.

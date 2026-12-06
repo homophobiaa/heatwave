@@ -1,5 +1,5 @@
 /**
- * Visual modifications a car is built with. Every field's 0 is the shape's stock part, so an
+ * Visual modifications a car is built with. For part fields, 0 is the shape's stock part, so an
  * empty object is a stock car; the tuning garage writes these and rebuilds the car.
  */
 export interface CarMods {
@@ -9,18 +9,52 @@ export interface CarMods {
   frontBumper: number;
   /** 0 stock, 1 sport valance, 2 race diffuser */
   rearBumper: number;
-  /** 0 stock, 1 side skirts */
+  /** 0 stock, 1 side skirts, 2 none */
   skirts: number;
   /** 0 stock, 1 twin round, 2 quad, 3 large centre */
   exhaust: number;
-  /** rim design, 0 = the shape's stock rim */
+  /** rim design (index into RIM_STYLES) */
   rim: number;
-  /** window tint 0 (clear) .. 1 (limo) */
+  /** rim colour (index into RIM_COLORS) */
+  rimColor: number;
+  /** window tint 0 (light) .. 1 (limo) */
   tint: number;
   /** headlight colour: 0 warm white, 1 xenon, 2 yellow */
   headlights: number;
+  /** paint finish (index into FINISHES) */
+  finish: number;
+  /** brake caliper colour (index into CALIPER_COLORS) */
+  caliper: number;
+  /** body lowered by this many metres (visual ride height; also lowers the centre of gravity) */
+  drop: number;
 }
 
-export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, skirts: 0, exhaust: 0, rim: 0, tint: 0.35, headlights: 0 };
+export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, skirts: 0, exhaust: 0, rim: 0, rimColor: 0, tint: 0.35, headlights: 0, finish: 0, caliper: 0, drop: 0 };
 
 export const withStock = (m?: Partial<CarMods>): CarMods => ({ ...STOCK_MODS, ...(m ?? {}) });
+
+export const RIM_STYLES = ['Stock twin-spoke', 'Five-spoke', 'Mesh', 'Deep dish', 'Turbine', 'Split ten-spoke'];
+export const RIM_COLORS: { name: string; c: number }[] = [
+  { name: 'Silver', c: 0xc4c9cf }, { name: 'Gunmetal', c: 0x50545a }, { name: 'Gloss black', c: 0x1b1c1f },
+  { name: 'Gold', c: 0xc9a24a }, { name: 'White', c: 0xeeeeee }, { name: 'Bronze', c: 0x8a5a2b }, { name: 'Neon pink', c: 0xff4f9b },
+];
+export const CALIPER_COLORS: { name: string; c: number }[] = [
+  { name: 'Yellow', c: 0xffcc00 }, { name: 'Red', c: 0xd8202a }, { name: 'Black', c: 0x18191b }, { name: 'Blue', c: 0x2a6cff },
+  { name: 'Lime', c: 0x9be22c }, { name: 'Orange', c: 0xff7a1a }, { name: 'Silver', c: 0xb9bec4 },
+];
+/** paint finishes: physical material settings over the paint colour */
+export const FINISHES: { name: string; metalness: number; roughness: number; clearcoat: number; iridescence?: number; chrome?: boolean }[] = [
+  { name: 'Gloss', metalness: 0.55, roughness: 0.28, clearcoat: 1 },
+  { name: 'Metallic', metalness: 0.9, roughness: 0.32, clearcoat: 1 },
+  { name: 'Pearlescent', metalness: 0.6, roughness: 0.25, clearcoat: 1, iridescence: 0.9 },
+  { name: 'Satin', metalness: 0.4, roughness: 0.5, clearcoat: 0.3 },
+  { name: 'Matte', metalness: 0.1, roughness: 0.8, clearcoat: 0 },
+  { name: 'Chrome', metalness: 1, roughness: 0.06, clearcoat: 1, chrome: true },
+];
+export const PAINTS: { name: string; c: number }[] = [
+  { name: 'Heatwave pink', c: 0xff2d7a }, { name: 'Biscayne teal', c: 0x2ee6d6 }, { name: 'Sunset orange', c: 0xff7b29 },
+  { name: 'Lemon', c: 0xffd23f }, { name: 'Palm green', c: 0x3fae5a }, { name: 'Ocean blue', c: 0x1f6fff },
+  { name: 'Ultraviolet', c: 0x7a3cff }, { name: 'Flamingo', c: 0xff8fb8 }, { name: 'Mint', c: 0x9be8c8 },
+  { name: 'Cream', c: 0xf2e6c8 }, { name: 'Pure white', c: 0xf4f4f2 }, { name: 'Silver', c: 0xb9bec4 },
+  { name: 'Gunmetal', c: 0x4a4e55 }, { name: 'Midnight', c: 0x14161c }, { name: 'Race red', c: 0xd11a2a }, { name: 'Royal purple', c: 0x5b2a86 },
+];

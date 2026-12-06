@@ -1,5 +1,6 @@
 import { WORLD_HALF } from '../world/geo';
 import type { BaseMap, Pt } from './WorldMap';
+import { BLIPS, drawBlip } from './Blips';
 
 /** Radar: the detailed base map drawn rotated around the player, with GPS route and waypoint blip */
 export class Minimap {
@@ -36,6 +37,17 @@ export class Minimap {
       }
     }
     c.restore();
+    // garages and other places: shown within 450 m, held at the radar's edge
+    {
+      const a = camYaw + Math.PI;
+      for (const b of BLIPS) {
+        const dx = (b.x - x) * zoom, dz = (b.z - z) * zoom;
+        if (Math.hypot(b.x - x, b.z - z) > 450) continue;
+        const sx = Math.max(10, Math.min(W - 10, ox + dx * Math.cos(a) - dz * Math.sin(a)));
+        const sy = Math.max(10, Math.min(H - 10, oy + dx * Math.sin(a) + dz * Math.cos(a)));
+        drawBlip(c, sx, sy, b.kind, 8);
+      }
+    }
     // waypoint blip (clamped to the radar edge)
     if (this.waypoint) {
       const a = camYaw + Math.PI;
