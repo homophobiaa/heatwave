@@ -205,8 +205,11 @@ export const QUALITY_PRESETS: Record<Quality, {
   low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250, headlightShadows: false, crowd: { near: 9, nearMax: 6, mid: 40 }, carInterior: false, carNear: 25 },
   medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400, headlightShadows: false, crowd: { near: 15, nearMax: 12, mid: 60 }, carInterior: false, carNear: 45 },
   high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650, headlightShadows: true, crowd: { near: 24, nearMax: 28, mid: 85 }, carInterior: true, carNear: 70 },
-  ultra: { pixelRatio: 1.5, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130 }, carInterior: true, carNear: 110 },
+  ultra: { pixelRatio: 1.25, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130 }, carInterior: true, carNear: 110 },
 };
+
+/** render-scale choices in the pause menu (0 = use the preset's own pixel ratio) */
+export const RENDER_SCALES = [0, 0.67, 0.85, 1, 1.25, 1.5];
 
 export const PALETTE = {
   pastels: [0xf7b7c8, 0xf9d0b0, 0xa8e6d4, 0xc9b8f0, 0xfff1d0, 0xffc9a3, 0x9fd8ef, 0xf6a6b9, 0xbdf0e0, 0xffe0a8, 0xe9c6ff, 0xffffff],

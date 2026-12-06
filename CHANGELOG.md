@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Performance
+- In daylight the headlight beam no longer costs a whole extra shadow pass (about 15 % fewer draw calls and 18 % fewer triangles at the spawn).
+- New Render scale setting in the pause menu (Preset, 67–150 %) to trade sharpness for frame rate. Ultra now renders at 1.25× instead of 1.5× (2.25× the pixels was a poor default for 1440p).
+
 ### Tuning garages
 - Three tuning garages around the city (Neon Motorworks is a few metres from the spawn on Ocean Drive), shown on the radar and the map. Drive up and the roll-up door opens; pull into the bay and stop to start customising. No teleporting: you drive in, and you drive out forwards when you are done.
 - Pastel Art Deco workshops with neon signs, a lit interior (tool chests, workbench and pegboard, tyre stacks, a lift, posters) and a mechanic who comes over to your car.

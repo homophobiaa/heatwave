@@ -16,7 +16,7 @@ import { Minimap } from '../ui/Minimap';
 import { createBaseMap, Router, BigMap, routeLen, type Pt } from '../ui/WorldMap';
 import { Smoke, SkidMarks } from '../vehicles/Effects';
 import { districtAt, shoreEast, urbanFactor } from '../world/geo';
-import { PHYSICS_HZ, QUALITY_PRESETS, type Quality } from '../config';
+import { PHYSICS_HZ, QUALITY_PRESETS, RENDER_SCALES, type Quality } from '../config';
 import { Traffic } from '../traffic/Traffic';
 import { distanceCull, CULL_SCALE, CULL_LIST } from '../utils/chunked';
 import { PerfStats, gpuLabel } from './Perf';
@@ -112,6 +112,9 @@ export class Game {
   async load(progress: (p: number, m: string) => void) {
     const saved = ((localStorage.getItem('heatwave.quality') ?? localStorage.getItem('leonida.quality')) as Quality) || 'high';
     this.quality = Benchmark.preset ?? (QUALITY_PRESETS[saved] ? saved : 'high');
+    const rs = +(localStorage.getItem('heatwave.renderScale') ?? 0);
+    // a benchmark run measures the preset as defined, without the player's override
+    this.env.renderScale = !Benchmark.preset && RENDER_SCALES.includes(rs) ? rs : 0;
     const smokeSaved = localStorage.getItem('heatwave.smoke');
     if (smokeSaved !== null && isFinite(+smokeSaved)) this.smoke.amount = +smokeSaved;
     await this.world.build(progress, QUALITY_PRESETS[this.quality].vegetation);
@@ -221,6 +224,7 @@ export class Game {
     const pause = $('pause');
     const mark = () => {
       document.querySelectorAll('#opt-quality button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.q === this.quality));
+      document.querySelectorAll('#opt-scale button').forEach((b) => b.classList.toggle('on', +((b as HTMLElement).dataset.rs ?? -1) === this.env.renderScale));
       document.querySelectorAll('#opt-time button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === this.env.time));
       document.querySelectorAll('#opt-units button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.u === this.units));
       document.querySelectorAll('#opt-smoke button').forEach((b) => b.classList.toggle('on', +((b as HTMLElement).dataset.s ?? -1) === this.smoke.amount));
@@ -235,6 +239,11 @@ export class Game {
         this.quality = b.dataset.q as Quality;
         localStorage.setItem('heatwave.quality', this.quality);
         this.applyQuality(true);
+      }
+      if (b.dataset.rs) {
+        this.env.renderScale = +b.dataset.rs;
+        localStorage.setItem('heatwave.renderScale', b.dataset.rs);
+        this.env.setQuality(this.quality);
       }
       if (b.dataset.t) this.env.setTime(b.dataset.t as TimeOfDay);
       if (b.dataset.u) this.units = b.dataset.u as 'mph' | 'kmh';
@@ -737,7 +746,7 @@ export class Game {
         ['API', `WebGL ${r.capabilities.isWebGL2 ? '2' : '1'} · three r${THREE.REVISION}`],
         ['GPU', gpuName ? gpuLabel(gpuName) : fmt.na('masked')],
         ['Resolution', `${db.x}×${db.y} <i>(${innerWidth}×${innerHeight} css, scale ${r.getPixelRatio().toFixed(2)})</i>`],
-        ['Preset', `${this.quality} <i>MSAA ${q.msaa} · shadows ${q.shadows ? q.shadowSize : 'off'} · bloom ${q.bloom ? 'on' : 'off'}</i>`],
+        ['Preset', `${this.quality}${this.env.renderScale ? ` · render scale ${Math.round(this.env.renderScale * 100)}%` : ''} <i>MSAA ${q.msaa} · shadows ${q.shadows ? q.shadowSize : 'off'} · bloom ${q.bloom ? 'on' : 'off'}</i>`],
       ];
     } });
   }
@@ -908,7 +917,12 @@ export class Game {
     v.lightMat.uniforms.uHead.value = lightsOn ? 1 : 0;
     v.lightMat.uniforms.uBrake.value = c.braking || (c.gear === 0 && c.brake > 0) ? 1 : 0;
     v.lightMat.uniforms.uRev.value = c.reversing ? 1 : 0;
-    if (v.headlight) v.headlight.intensity = lightsOn ? (v.headlight.userData.intensity ?? NIGHT_LIGHT.headlightIntensity) : 0;
+    if (v.headlight) {
+      v.headlight.intensity = lightsOn ? (v.headlight.userData.intensity ?? NIGHT_LIGHT.headlightIntensity) : 0;
+      // a dark beam needs no shadow pass (the map stays allocated, so no shader recompile)
+      v.headlight.shadow.autoUpdate = lightsOn;
+      if (lightsOn) v.headlight.shadow.needsUpdate = true;
+    }
     const tl = (v as any).tailLight as THREE.PointLight;
     if (tl) tl.intensity = (c.braking ? 6 : 0) + (lightsOn ? 1.5 : 0);
   }

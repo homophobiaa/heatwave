@@ -114,10 +114,13 @@ export class Environment {
     this.composer.addPass(new OutputPass());
   }
 
+  /** player's render-scale override (0 = the preset's pixel ratio) */
+  renderScale = 0;
+
   setQuality(q: Quality) {
     this.quality = q;
     const p = QUALITY_PRESETS[q];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * p.pixelRatio);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * (this.renderScale || p.pixelRatio));
     this.sun.castShadow = p.shadows;
     this.renderer.shadowMap.enabled = p.shadows;
     this.sun.shadow.mapSize.set(p.shadowSize, p.shadowSize);
