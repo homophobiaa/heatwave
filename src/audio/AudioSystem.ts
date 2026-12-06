@@ -1,3 +1,4 @@
+import type { EngineAudio } from '../vehicles/VehicleDef';
 /**
  * Fully synthesized audio: V8 engine (firing-pulse harmonics through distortion & filters),
  * tyre squeal, wind, ocean, city ambience, horn and impacts.
@@ -129,26 +130,29 @@ export class AudioSystem {
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.7, this.ctx.currentTime, 0.05);
   }
 
-  update(p: { rpm: number; throttle: number; speed: number; slip: number; gearShift: boolean; oceanAmt: number; cityAmt: number; horn: boolean; inAir: boolean; dt: number; engineOn?: boolean }) {
+  update(p: { rpm: number; throttle: number; speed: number; slip: number; gearShift: boolean; oceanAmt: number; cityAmt: number; horn: boolean; inAir: boolean; dt: number; engineOn?: boolean; engine?: EngineAudio }) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
     const e = this.engine;
-    // V8: 4 firing pulses per revolution
-    const fire = (p.rpm / 60) * 4;
+    // firing pulses per revolution = cylinders / 2 (four-stroke); an electric motor whines instead
+    const eng = p.engine;
+    const elec = !!eng?.electric;
+    const fire = (p.rpm / 60) * (elec ? 2.4 : (eng?.cylinders ?? 8) / 2);
     const base = fire / 2;
     e.oscs.forEach((o) => o.frequency.setTargetAtTime(base * (o as any).harm, t, 0.02));
     e.sub.frequency.setTargetAtTime(base * 0.5, t, 0.02);
     const load = 0.25 + 0.75 * p.throttle;
-    const rpmN = Math.min(1, p.rpm / 8000);
+    const rpmN = Math.min(1, p.rpm / (eng?.redline ?? 8000));
     e.filter.frequency.setTargetAtTime(280 + rpmN * 2600 * (0.45 + 0.55 * p.throttle), t, 0.03);
-    e.out.gain.setTargetAtTime(p.engineOn === false ? 0 : (0.22 + 0.25 * load) * (0.7 + rpmN * 0.5), t, p.engineOn === false ? 0.3 : 0.04);
+    const vol = elec ? (0.05 + 0.1 * load) * rpmN : (0.22 + 0.25 * load) * (0.7 + rpmN * 0.5);
+    e.out.gain.setTargetAtTime(p.engineOn === false ? 0 : vol, t, p.engineOn === false ? 0.3 : 0.04);
     e.subGain.gain.setTargetAtTime(0.35 + 0.25 * p.throttle, t, 0.05);
     e.noiseFilter.frequency.setTargetAtTime(600 + rpmN * 3000, t, 0.05);
-    e.noiseGain.gain.setTargetAtTime(0.04 + 0.08 * p.throttle * rpmN, t, 0.05);
+    e.noiseGain.gain.setTargetAtTime(elec ? 0.01 : 0.04 + 0.08 * p.throttle * rpmN, t, 0.05);
     // exhaust crackle on lift-off at high rpm
     this.crackleT -= p.dt;
-    if (p.throttle < 0.1 && this.lastRpm > 4500 && this.crackleT <= 0 && Math.random() < 0.25) {
+    if (!elec && p.throttle < 0.1 && this.lastRpm > (eng?.redline ?? 8000) * 0.56 && this.crackleT <= 0 && Math.random() < 0.25) {
       this.crackleT = 0.06 + Math.random() * 0.1;
       this.pop(0.25 + Math.random() * 0.25, 120 + Math.random() * 300);
     }

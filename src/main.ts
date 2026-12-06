@@ -19,7 +19,10 @@ async function boot() {
   (window as any).game = game;
   (window as any).hbench = (preset?: string) => Benchmark.launch(preset as any);
   if (import.meta.env.DEV) import('./dev/shots').then((m) => m.installShots(game));
-  if (import.meta.env.DEV) import('./dev/handlingTest').then((m) => ((window as any).htest = () => m.handlingTest(game.car)));
+  if (import.meta.env.DEV) import('./dev/handlingTest').then((m) => {
+    (window as any).htest = () => m.handlingTest(game.car);
+    (window as any).htestAll = () => m.rosterTest(game.car);
+  });
   await game.load((p, msg) => {
     ($('loadbar') as HTMLElement).style.width = `${Math.round(p * 100)}%`;
     $('loadtext').textContent = msg;

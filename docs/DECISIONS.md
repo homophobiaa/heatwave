@@ -39,7 +39,7 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 
 **Weight transfer and body motion are visual and force-level** (nose dive, squat, roll), not a full suspension simulation.
 
-**All cars share one handling model for now.** (Agent.) Body shapes differ; physics do not. Per-vehicle classes are on the [roadmap](ROADMAP.md), not forgotten.
+**One handling model, per-car figures.** (Agent, owner asked for per-vehicle physics.) Every car runs the same tyre model and assists, fed from its own spec sheet: real-world-style mass, weight split, power, torque, gearing, drivetrain and grip, with drag derived from power and top speed. The drift assists are scaled by a per-car drift character instead of being retuned per car, so every car stays controllable on a keyboard. Front-drive cars do weak power-brake donuts and smoke from the front tyres; rear-drive cars keep the full donut. Rejected: separate handling code per class.
 
 **Chase camera blends heading with velocity** so drifts show the car's angle; it is never rigidly attached. Rejected: fixed-offset cameras, aggressive shake.
 

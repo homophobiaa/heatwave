@@ -5,10 +5,11 @@ import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { SKY_UNIFORMS } from '../rendering/Sky';
 import { Input } from '../input/Input';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
-import { CarVisual, configureHeadlight, SHAPES } from '../vehicles/CarModel';
+import { CarVisual, configureHeadlight } from '../vehicles/CarModel';
+import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE } from '../vehicles/Vehicles';
 import { GarageMenu } from '../garage/GarageMenu';
 import type { Garage } from '../garage/Garages';
-import { applyPerformance, STOCK_PERF } from '../vehicles/Performance';
+import { STOCK_PERF } from '../vehicles/Performance';
 import { withStock } from '../vehicles/CarMods';
 import { ChaseCamera } from '../camera/ChaseCamera';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -27,7 +28,7 @@ import type { ParkedCar } from '../world/World';
 import type { Col } from '../physics/Colliders';
 import { WeaponFX } from '../weapons/WeaponFX';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
-import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CAR_CONFIG } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
@@ -329,15 +330,17 @@ export class Game {
   private loadSavedCar() {
     try {
       const s = JSON.parse(localStorage.getItem(GARAGE_CONFIG.storageKey) ?? 'null');
-      if (s && SHAPES[s.shape]) {
+      if (s && hasVehicle(s.shape)) {
         const v = new CarVisual(s.shape, s.color, 1.4, s.mods);
         v.perf = { ...STOCK_PERF, ...(s.perf ?? {}) };
         v.custom = true;
-        this.car.C = applyPerformance(CAR_CONFIG, v.perf, v.mods.drop);
+        this.car.C = carConfig(s.shape, v.perf, v.mods.drop);
         return v;
       }
     } catch { /* a broken save just means a stock car */ }
-    return new CarVisual('supercar', 0xff2d7a);
+    const v = new CarVisual(DEFAULT_VEHICLE, 0xff2d7a);
+    this.car.C = carConfig(DEFAULT_VEHICLE);
+    return v;
   }
 
   private saveCar() {
@@ -347,7 +350,7 @@ export class Game {
 
   /** physics for the car the player is in: its upgrades applied to its base configuration */
   private applyCarPhysics() {
-    this.car.C = applyPerformance(CAR_CONFIG, this.visual.perf, this.visual.mods.drop);
+    this.car.C = carConfig(this.visual.shapeName, this.visual.perf, this.visual.mods.drop);
   }
 
   /** swap the player's car model (keeps the lights; disposes the old model) */
@@ -368,7 +371,7 @@ export class Game {
   private setupGarage() {
     const game = this;
     const host = {
-      color: 0, mods: withStock(), perf: { ...STOCK_PERF }, base: CAR_CONFIG,
+      color: 0, mods: withStock(), perf: { ...STOCK_PERF }, base: baseConfig(DEFAULT_VEHICLE),
       apply(rebuild: boolean) {
         const v = game.visual;
         if (rebuild) {
@@ -395,6 +398,7 @@ export class Game {
     const host = (this as any).garageHost;
     const v = this.visual;
     host.color = v.color; host.mods = { ...v.mods }; host.perf = { ...v.perf };
+    host.base = baseConfig(v.shapeName);
     this.garageAt = g;
     this.world.garages.serve(g, this.car.x, this.car.z, true);
     this.garageMenu.open(g);
@@ -517,7 +521,8 @@ export class Game {
       this.car.place(pose.x, pose.z, pose.ang);
       this.car.y = pose.h;
       this.car.savePrev(); this.car.interp(1);
-      this.toast(target.kind === 'traffic' ? 'CARJACKED' : 'NEW RIDE');
+      const def = vehicle(this.visual.shapeName);
+      this.toast(`${target.kind === 'traffic' ? 'CARJACKED' : 'NEW RIDE'} · ${def.make} ${def.model}`.toUpperCase());
     }
     this.onFoot = false;
     this.foot.visual.root.visible = false;
@@ -681,7 +686,7 @@ export class Game {
     this.audio.update({
       rpm: this.car.rpm, throttle: this.car.throttle, speed: this.car.speed,
       slip: Math.max(Math.abs(this.car.rearSlip) * (this.car.airborne ? 0 : 1), this.car.wheelspinAmt * 0.8, drive.handbrake && this.car.speed > 3 ? 0.5 : 0),
-      gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.down('KeyH'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt,
+      gearShift: false, oceanAmt: Math.max(0, 1 - oceanD / 400), cityAmt: urbanFactor(P.x, P.z), horn: this.started && !this.onFoot && inp.down('KeyH'), engineOn: this.engineOffTimer < 1.2, inAir: this.car.airborne, dt, engine: vehicle(this.visual.shapeName).audio,
     });
     perf.mark('audio');
     this.camera.updateMatrixWorld();
@@ -932,11 +937,14 @@ export class Game {
     const slip = Math.abs(c.rearSlip);
     const sliding = !c.airborne && c.speed > 4 && slip > 0.22;
     const spin = !c.airborne && c.wheelspinAmt > 0.3;
-    const hl = c.C.halfLength * 0.6;
+    // front-drive burnouts smoke from the front tyres
+    const front = c.C.driveFront > 0.5 && c.frontSlipSpeed > c.rearSlipSpeed;
+    const hl = c.C.halfLength * 0.6 * (front ? -1 : 1);
     const right = new THREE.Vector3(-Math.cos(c.heading), 0, Math.sin(c.heading));
     for (const side of [0, 1]) {
       const sx = side ? 1 : -1;
-      const lx = Math.cos(c.heading) * sx * 0.82, lz = -Math.sin(c.heading) * sx * 0.82;
+      const lw = front ? 1.05 : 0.82; // front puffs start outside the wheel arches
+      const lx = Math.cos(c.heading) * sx * lw, lz = -Math.sin(c.heading) * sx * lw;
       const p = new THREE.Vector3(c.x - Math.sin(c.heading) * hl + lx, c.y, c.z - Math.cos(c.heading) * hl + lz);
       const paved = c.surface.type === 'road' || c.surface.type === 'paved' || c.surface.type === 'sidewalk';
       if (sliding || spin || (c.brake > 0.8 && c.speed > 12 && c.surface.type === 'road')) {
@@ -945,8 +953,8 @@ export class Game {
       } else this.skids.lift(side);
       // smoke follows how hard the tread scrubs and how hot the tyre has got
       const water = c.surface.type === 'water' || c.inWater > 0;
-      this.smoke.tyre(side, p.x, p.y, p.z, c.vx, c.vz, -Math.sin(c.heading), -Math.cos(c.heading),
-        this.onFoot || water || c.airborne ? 0 : c.rearSlipSpeed, c.wheelspinAmt, !paved, dt);
+      this.smoke.tyre(side, p.x, p.y, p.z, c.vx, c.vz, (front ? 0.6 : -1) * Math.sin(c.heading), (front ? 0.6 : -1) * Math.cos(c.heading),
+        this.onFoot || water || c.airborne ? 0 : front ? c.frontSlipSpeed : c.rearSlipSpeed, c.wheelspinAmt, !paved, dt);
     }
     this.smoke.update(dt);
   }

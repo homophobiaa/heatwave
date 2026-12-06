@@ -19,11 +19,15 @@ export const CAR_CONFIG = {
   idleRpm: 950,
   redline: 7900,
   revLimiter: 8100,
-  maxTorque: 640,
+  maxTorque: 600, // Nm at the torque peak
+  maxPower: 430, // kW: torque above the power peak is limited to power / engine speed
+  torqueLow: 0.62, // share of peak torque at idle
+  torquePeakRpm: 5600,
   gears: [3.35, 2.35, 1.78, 1.40, 1.13, 0.94, 0.79],
   reverseGear: 3.1,
   finalDrive: 3.45,
   drivetrainEff: 0.86,
+  driveFront: 0, // share of drive torque at the front axle (0 RWD, 1 FWD)
   shiftUpRpm: 7500,
   shiftDownRpm: 3400,
   shiftTime: 0.16,
@@ -31,6 +35,10 @@ export const CAR_CONFIG = {
   // resistance
   drag: 0.36,
   rolling: 11,
+
+  // visual suspension
+  rollGain: 1, // body roll and pitch multiplier
+  suspStiffness: 70, // spring rate of the body motion
 
   // brakes
   brakeForce: 15500,

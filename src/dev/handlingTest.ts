@@ -3,6 +3,7 @@
  * Runs the car on an infinite flat road with no colliders and reports key metrics.
  */
 import type { VehiclePhysics, DriveInput } from '../vehicles/VehiclePhysics';
+import { VEHICLES, baseConfig } from '../vehicles/Vehicles';
 
 type Inp = DriveInput | ((t: number) => DriveInput);
 
@@ -43,4 +44,22 @@ export function handlingTest(c: VehiclePhysics) {
   r.brake30 = (() => { c.place(0, 0, 0); c.vz = 30; let t = 0; while (c.speed > 0.5 && t < 10) { c.step(1 / 120, I(0, 0, false, 1)); t += 1 / 120; } return +t.toFixed(2); })();
   net.surfaceAt = sa; col.collideBox = cb;
   return r;
+}
+
+/** every roster car through the same tests, as a compact table (the player's own car config is restored) */
+export function rosterTest(c: VehiclePhysics) {
+  const own = c.C;
+  const rows: Record<string, unknown> = {};
+  for (const d of VEHICLES) {
+    c.C = baseConfig(d.id);
+    const r = handlingTest(c) as any;
+    rows[d.id] = {
+      drive: d.spec.drive, t60: r.accel.t60, t100: r.accel.t100, v20s: r.accel.after20s, brake30: r.brake30,
+      slalom: r.slalom30.maxSlip, lane: r.laneChange60.maxSlip, powerTurn: r.powerTurn15.maxSlip,
+      hbDrift: r.handbrakeDrift.maxSlip, hbEnd: r.handbrakeDrift.endSlip, donutYaw: r.donut.maxYaw,
+    };
+  }
+  c.C = own;
+  console.table(rows);
+  return rows;
 }

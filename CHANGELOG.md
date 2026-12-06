@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Per-vehicle physics
+- Every car now drives like itself: its own weight, balance, power and torque curve, gearbox, rear-, front- or all-wheel drive, grip, brakes, steering and body roll. A front-drive hatchback pulls and understeers, an SUV leans, the V8 coupe loves a burnout, and the supercar still drifts.
+- Front-drive cars smoke their front tyres; engine sound follows each car's cylinder count and rev range.
+
 ### Performance
 - In daylight the headlight beam no longer costs a whole extra shadow pass (about 15 % fewer draw calls and 18 % fewer triangles at the spawn).
 - New Render scale setting in the pause menu (Preset, 67–150 %) to trade sharpness for frame rate. Ultra now renders at 1.25× instead of 1.5× (2.25× the pixels was a poor default for 1440p).

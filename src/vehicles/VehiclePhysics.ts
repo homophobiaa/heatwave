@@ -36,6 +36,7 @@ export class VehiclePhysics {
   airTime = 0;
   rearSlip = 0; frontSlip = 0; wheelspinAmt = 0;
   rearSlipSpeed = 0; // m/s the rear tread scrubs over the ground
+  frontSlipSpeed = 0; // same for the front tread (front-drive burnouts)
   surface: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
   impact = 0; // last impact strength (consumed by effects)
   impactTag = '';
@@ -92,12 +93,12 @@ export class VehiclePhysics {
     return this.net.surfaceAt(wx, wz, this.y + 0.3, out).h;
   }
 
+  /** engine torque: rises from idle to the torque peak, then held to the power limit */
   torqueAt(rpm: number) {
     const C = this.C;
-    const t = clamp(rpm / C.redline, 0, 1.1);
-    // broad V8-ish curve peaking around 5500rpm
-    const curve = 0.55 + 0.75 * t - 0.42 * t * t * t * 1.15;
-    return C.maxTorque * clamp(curve, 0.35, 1.0);
+    const u = smooth01((rpm - C.idleRpm) / Math.max(1, C.torquePeakRpm - C.idleRpm));
+    const t = C.maxTorque * (C.torqueLow + (1 - C.torqueLow) * u);
+    return Math.min(t, (C.maxPower * 1000) / Math.max(1, (rpm * Math.PI) / 30));
   }
 
   step(dt: number, inp: DriveInput) {
@@ -169,7 +170,9 @@ export class VehiclePhysics {
         if (engineRpm < C.shiftDownRpm * (this.throttle > 0.5 ? 1.25 : 0.8) && lower < C.shiftUpRpm * 0.92) { this.gear--; this.shiftTimer = C.shiftTime * 0.7; }
       }
     }
-    const maxTraction = C.mu * grip * Nr;
+    // driven axles: traction from the load on each, in proportion to the torque split
+    const df = C.driveFront;
+    const maxTraction = C.mu * grip * (df <= 0 ? Nr : df >= 1 ? Nf : Math.min(Nr / (1 - df), Nf / df));
     let driveF = 0;
     const cut = this.shiftTimer > 0 ? 0.15 : 1;
     if (this.throttle > 0) {
@@ -239,12 +242,15 @@ export class VehiclePhysics {
     const brakeUse = brakeF > 0 && absV > 1 ? Math.min(brakeF, C.mu * grip * (NfE + NrE)) : 0;
     const circle = (fx: number, cap: number) => Math.sqrt(Math.max(0.15, 1 - (fx / cap) * (fx / cap)));
     const frontCap = C.mu * grip * NfE, rearCap = C.mu * grip * NrE;
-    let FyF = tyre(slipF, C.frontPeakSlip) * frontCap * circle(Math.min(brakeUse * C.brakeBias, frontCap), frontCap);
+    // combined slip: drive force eats lateral grip on the driven axles (power understeer at the front)
+    const longUse = clamp(Math.abs(driveF) / (maxTraction + 1), 0, 1);
+    const fwdUse = df * longUse;
+    let FyF = tyre(slipF, C.frontPeakSlip) * frontCap * circle(Math.min(brakeUse * C.brakeBias, frontCap), frontCap)
+      * (1 - C.powerOversteer * 0.8 * fwdUse * fwdUse * smooth01((absV - 3) / 3) - this.wheelspinAmt * 0.25 * df);
     let rearMu = rearCap * circle(Math.min(brakeUse * (1 - C.brakeBias), rearCap), rearCap);
     if (hb) rearMu *= C.handbrakeRearGrip;
-    // combined slip: longitudinal force eats lateral grip on driven axle
-    const longUse = clamp(Math.abs(driveF) / (maxTraction + 1), 0, 1);
-    rearMu *= 1 - C.powerOversteer * longUse * longUse * smooth01((absV - 3) / 3) - this.wheelspinAmt * 0.25;
+    const rwdUse = (1 - df) * longUse;
+    rearMu *= 1 - C.powerOversteer * rwdUse * rwdUse * smooth01((absV - 3) / 3) - this.wheelspinAmt * 0.25 * (1 - df);
     // drift sustain: once sliding, keep rear grip slightly lower so slides are holdable
     // drift mode: entered with the handbrake (or a power slide at low speed), kept alive while sliding
     if (this.throttle > 0.9 && absV < 20 && Math.abs(slipR) > 0.2) this.driftTimer = Math.max(this.driftTimer, 0.6);
@@ -401,9 +407,10 @@ export class VehiclePhysics {
     }
 
     // ---------- body motion (visual suspension) ----------
-    const tPitch = clamp(-this.accelLong * 0.0075, -0.07, 0.07);
-    const tRoll = clamp(-this.accelLat * 0.0085, -0.085, 0.085);
-    const k = 70, c = 11;
+    const rg = C.rollGain;
+    const tPitch = clamp(-this.accelLong * 0.0075 * rg, -0.07 * rg, 0.07 * rg);
+    const tRoll = clamp(-this.accelLat * 0.0085 * rg, -0.085 * rg, 0.085 * rg);
+    const k = C.suspStiffness, c = 11 * Math.sqrt(k / 70);
     this.pitchVel += ((tPitch - this.pitch) * k - this.pitchVel * c) * dt;
     this.rollVel += ((tRoll - this.roll) * k - this.rollVel * c) * dt;
     this.pitch += this.pitchVel * dt;
@@ -429,12 +436,15 @@ export class VehiclePhysics {
     const vLongF = this.vx * hx + this.vz * hz;
     const vLatFa = this.vx * lx2 + this.vz * lz2 + this.yawRate * a;
     const frontSpin = (vLongF * Math.cos(this.steer) + vLatFa * Math.sin(this.steer)) / C.wheelRadius;
-    this.wheelRot[0] += frontSpin * dt; this.wheelRot[1] += frontSpin * dt;
+    const frontBoost = spinBoost * (df > 0.5 ? 1 : 0);
+    this.wheelRot[0] += (frontSpin + frontBoost) * dt; this.wheelRot[1] += (frontSpin + frontBoost) * dt;
+    this.frontSlipSpeed = onGround ? Math.abs(frontBoost * C.wheelRadius) + Math.abs(vLatFa * Math.cos(this.steer) - vLongF * Math.sin(this.steer)) * 0.5 : 0;
     // how fast the rear tread scrubs over the road (wheelspin, locked wheels, sideways slide): drives tyre smoke
-    const rearSurf = (fwdSpin * lock + spinBoost) * C.wheelRadius;
     const vLatRa = this.vx * lx2 + this.vz * lz2 - this.yawRate * C.cgToRear;
+    const rearBoost = df > 0.5 ? 0 : spinBoost;
+    const rearSurf = (fwdSpin * lock + rearBoost) * C.wheelRadius;
     this.rearSlipSpeed = onGround ? Math.hypot(rearSurf - vLongF, vLatRa) : 0;
-    this.wheelRot[2] += (fwdSpin * lock + spinBoost) * dt; this.wheelRot[3] += (fwdSpin * lock + spinBoost) * dt;
+    this.wheelRot[2] += (fwdSpin * lock + rearBoost) * dt; this.wheelRot[3] += (fwdSpin * lock + rearBoost) * dt;
   }
 
   private collide() {
