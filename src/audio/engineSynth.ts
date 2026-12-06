@@ -39,6 +39,8 @@ export interface EngineVoiceOpts {
   rough: number;
   /** overall level trim so every layout sits at a similar loudness */
   trim: number;
+  /** flow-noise amount (1 = normal; tests set 0 to measure the tonal part alone) */
+  noise: number;
 }
 
 const PROC = /* js */ `
@@ -57,11 +59,12 @@ class HeatwaveEngine extends AudioWorkletProcessor {
     this.N = c.angles.length;
     this.th = 0; this.next = 0;
     const B = c.pipes.length;
-    this.kick = new Float64Array(B); this.nz = new Float64Array(B);
+    this.kick = new Float64Array(B); this.nz = new Float64Array(B); this.att = new Float64Array(B); this.nlp = new Float64Array(B);
+    this.dk = 0.99; this.ak = 0.5; this.post = 0;
     // two band-pass resonators and a low-pass body per bank
     this.r = [];
     for (let b = 0; b < B; b++) this.r.push({ a: this.bq(), b: this.bq(), lp: 0 });
-    this.dc = 0; this.dcx = 0; this.muf = 0; this.muf2 = 0; this.inN = 0; this.inEnv = 0;
+    this.dc = 0; this.dcx = 0; this.muf = 0; this.muf2 = 0; this.inN = 0; this.inN2 = 0; this.inEnv = 0;
     this.seed = 12345 + Math.floor(Math.random() * 1e6);
     this.lastCut = -1;
     this.setPipes(1);
@@ -80,7 +83,7 @@ class HeatwaveEngine extends AudioWorkletProcessor {
     s.x2 = s.x1; s.x1 = x; s.y2 = s.y1; s.y1 = y; return y;
   }
   rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
-  fire(i, load, over) {
+  fire(i, load, over, frac) {
     const c = this.c, b = c.banks[i];
     let a = c.amps[i] * (1 + c.rough * (this.rnd() - 0.5)) * (0.28 + 0.72 * load);
     if (over) {
@@ -88,8 +91,11 @@ class HeatwaveEngine extends AudioWorkletProcessor {
       a *= 0.4 + 0.3 * this.rnd();
       if (this.rnd() < 0.035) a *= 4;
     }
-    this.kick[b] += a;
-    this.nz[b] += a * (0.35 + 0.5 * load + (over ? 0.5 : 0));
+    // the firing happened frac samples ago: start the pulse part-way through, so firing times are
+    // not snapped to the sample grid (the jitter of snapping is heard as an inharmonic whine)
+    this.kick[b] += a * Math.pow(this.dk, frac);
+    this.att[b] += a * (1 - Math.pow(this.ak, frac)) * 0.5;
+    this.nz[b] += a * (0.35 + 0.5 * load + (over ? 0.5 : 0)) * c.noise;
     this.inEnv += a;
   }
   process(_in, out, p) {
@@ -103,29 +109,37 @@ class HeatwaveEngine extends AudioWorkletProcessor {
     const fireHz = Math.max(1, (rpm / 120) * N);
     // pulse length: shorter with load and tune, never longer than about half the firing interval
     const tau = Math.min(c.sharp * (1.9 - 0.8 * load) * 0.001, 0.42 / fireHz);
-    const dk = Math.exp(-1 / (sampleRate * tau));
+    const dk = (this.dk = Math.exp(-1 / (sampleRate * tau)));
     const dn = Math.exp(-1 / (sampleRate * tau * 1.6));
+    // every pulse rises over a fraction of a millisecond instead of jumping: a pressure wave has a
+    // finite front, and an instant step sprays energy past Nyquist that folds back as whine
+    const ak = (this.ak = Math.exp(-1 / (sampleRate * 0.00012)));
     // pipes sing a little higher as the gas heats up with rpm
     const scale = 1 + Math.min(1, rpm / 9000) * 0.18;
     if (Math.abs(scale - this.lastCut) > 0.004) { this.setPipes(scale); this.lastCut = scale; }
     const cut = c.muffle[0] + (c.muffle[1] - c.muffle[0]) * (0.35 * Math.min(1, rpm / 8000) + 0.65 * load);
     const mk = 1 - Math.exp(-2 * Math.PI * cut / sampleRate);
     const lpk = 1 - Math.exp(-2 * Math.PI * 180 / sampleRate);
+    // gas-flow noise is broadband but rolls off well below the hiss of white noise
+    const nk = 1 - Math.exp(-2 * Math.PI * Math.min(cut * 0.9, 1400 + 2600 * load) / sampleRate);
     const over = load < 0.06 && rpm > 2600;
     const inK = 1 - Math.exp(-2 * Math.PI * 1600 / sampleRate);
-    const gr0 = c.res[0], gr1 = c.res[1];
+    const pk = 1 - Math.exp(-2 * Math.PI * 7500 / sampleRate);
+    const gr0 = c.res[0], gr1 = c.res[1], drive = c.trim * level * 0.6;
     for (let n = 0; n < o.length; n++) {
       this.th += dth;
-      while (this.next < N && this.th >= c.angles[this.next]) this.fire(this.next++, load, over);
+      while (this.next < N && this.th >= c.angles[this.next]) { this.fire(this.next, load, over, (this.th - c.angles[this.next]) / dth); this.next++; }
       if (this.th >= 720) {
         this.th -= 720; this.next = 0;
-        while (this.next < N && this.th >= c.angles[this.next]) this.fire(this.next++, load, over);
+        while (this.next < N && this.th >= c.angles[this.next]) { this.fire(this.next, load, over, (this.th - c.angles[this.next]) / dth); this.next++; }
       }
       let sum = 0;
       for (let b = 0; b < B; b++) {
-        const k = this.kick[b], z = this.nz[b] * (this.rnd() * 2 - 1);
+        const k = this.kick[b];
         this.kick[b] = k * dk; this.nz[b] *= dn;
-        const x = k + z * 0.6;
+        const a = (this.att[b] += (k - this.att[b]) * (1 - ak));
+        const z = (this.nlp[b] += (this.nz[b] * (this.rnd() * 2 - 1) - this.nlp[b]) * nk);
+        const x = a + z * 1.1;
         const R = this.r[b];
         R.lp += (x - R.lp) * lpk;
         sum += R.lp * 1.6 + this.run(R.a, x) * gr0 + this.run(R.b, x) * gr1 + x * 0.12;
@@ -135,10 +149,13 @@ class HeatwaveEngine extends AudioWorkletProcessor {
       this.muf += (hp - this.muf) * mk; this.muf2 += (this.muf - this.muf2) * mk;
       // intake: band noise breathing with the firings, mostly under load
       this.inEnv *= 0.9985;
-      this.inN += ((this.rnd() * 2 - 1) - this.inN) * inK;
-      const intake = this.inN * this.inEnv * c.intake * (0.15 + load) * Math.min(1, rpm / 4000);
-      const v = (this.muf2 * 0.85 + this.muf * 0.15 + intake) * c.trim * level;
-      o[n] = Math.tanh(v);
+      // two poles, so the roar stays a roar and does not reach up into a hiss
+      this.inN += ((this.rnd() * 2 - 1) - this.inN) * inK; this.inN2 += (this.inN - this.inN2) * inK;
+      const intake = this.inN2 * 1.8 * this.inEnv * c.intake * c.noise * (0.15 + load) * Math.min(1, rpm / 4000);
+      // gentle saturation (driven well short of clipping), then smooth off what it adds up top
+      const v = (this.muf2 * 0.92 + this.muf * 0.08 + intake) * drive;
+      this.post += (1.6 * Math.tanh(v) - this.post) * pk;
+      o[n] = this.post;
     }
     for (let ch = 1; ch < out[0].length; ch++) out[0][ch].set(o);
     return true;
@@ -232,7 +249,7 @@ export function engineVoice(e: EngineAudio, tune: EngineTune = { engine: 0, turb
   trim *= 1 + 0.06 * tune.engine + 0.2 * ex;
   const r = rng(n * 977 + e.redline + (e.layout.charCodeAt(0) << 8));
   const amps = fire.angles.map(() => 1 + vary * (r() * 2 - 1));
-  return { angles: fire.angles, banks: fire.banks, amps, pipes, res, sharp, muffle, intake, rough, trim };
+  return { angles: fire.angles, banks: fire.banks, amps, pipes, res, sharp, muffle, intake, rough, trim, noise: 1 };
 }
 
 /** one running engine: a worklet node with rpm/load/level parameters */
