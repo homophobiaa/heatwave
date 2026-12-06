@@ -247,6 +247,13 @@ export const MELEE_CONFIG = {
 };
 export type MeleeMove = keyof typeof MELEE_CONFIG.moves;
 
+/**
+ * Knocked-down people: the topple is a rod on its feet (gravity term 3g/2L for a 1.75 m body),
+ * starting with a spin from the hit (rad/s), bouncing off the ground and settling; limbs go limp
+ * at limpRate per second. jolt: the most spin a blow gives a body already lying.
+ */
+export const RAGDOLL = { gravity: 8.4, spin0: 1.1, spinPerForce: 0.22, bounce: 0.28, restSpin: 0.8, limpRate: 5, jolt: 2 };
+
 export type Quality ='low' | 'medium' | 'high' | 'ultra';
 
 export const QUALITY_PRESETS: Record<Quality, {

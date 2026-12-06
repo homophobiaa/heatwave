@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Ragdoll falls
+- People knocked down by a car, a blast or a blow now topple with gravity instead of snapping flat: the fall starts with the hit, speeds up as they tip, lands with a small bounce and settles, while their arms fling and their legs buckle and go limp. A kick to someone lying down jolts the body.
+
 ### People fight back
 - Punch a man and he may square up instead of running: fists up, he closes in and throws rights at you, and each one that lands shoves you back with a red flash. He gives up if you pull a gun, get in a car or get away, and may get back up angry after being knocked down.
 

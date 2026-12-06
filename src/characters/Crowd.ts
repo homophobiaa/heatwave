@@ -63,12 +63,15 @@ vec4 poseEuler(int b) {
   } else if (cPose == 4) { // arms crossed
     if (b == 9 || b == 12) return vec4(-0.18, 0.0, -0.08 * L, 1.0);
     if (b == 10 || b == 13) return vec4(-1.62, 1.05 * L, 0.0, 1.0);
-  } else if (cPose == 5) { // knocked down, limp
-    if (b == 9 || b == 12) return vec4(0.4, 0.0, 1.15 * L, 1.0);
-    if (b == 10 || b == 13) return vec4(-0.35, 0.0, 0.0, 1.0);
-    if (b == 3 || b == 6) return vec4(-0.08, 0.0, 0.14 * L, 1.0);
-    if (b == 4 || b == 7) return vec4(0.25, 0.0, 0.0, 1.0);
-    if (b == 2) return vec4(0.0, 0.5, 0.15, 1.0);
+  } else if (cPose == 5) { // knocked down: limbs go limp (cPh 0..1) and fling with the topple (cLook = spin)
+    float lw = clamp(cPh, 0.0, 1.0), fl = cLook, af = abs(fl);
+    if (b == 9 || b == 12) return vec4(0.4 * lw - 1.5 * fl, 0.0, (0.07 + 1.08 * lw + 0.35 * af) * L, 1.0);
+    if (b == 10 || b == 13) return vec4(-0.2 - 0.15 * lw - 0.6 * af, 0.0, 0.0, 1.0);
+    if (b == 3 || b == 6) return vec4(-0.08 * lw - 0.55 * fl, 0.0, (0.02 + 0.12 * lw) * L, 1.0);
+    if (b == 4 || b == 7) return vec4(0.05 + 0.2 * lw + 0.8 * af, 0.0, 0.0, 1.0);
+    if (b == 5 || b == 8) return vec4(0.25 * lw, 0.0, 0.0, 1.0);
+    if (b == 1) return vec4(-0.1 * fl, 0.0, 0.0, 1.0);
+    if (b == 2) return vec4(0.45 * fl, 0.5 * lw, 0.15 * lw, 1.0);
   } else if (cPose == 7) { // fighting: fists up, a right cross thrown through cPunch 0..1
     float k = smoothstep(0.15, 0.5, cPunch) * (1.0 - smoothstep(0.55, 0.95, cPunch));
     if (b == 1) return vec4(0.08 + 0.06 * k, -0.2 + 0.62 * k, 0.0, 1.0);

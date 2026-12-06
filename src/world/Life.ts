@@ -4,7 +4,7 @@ import { RoadNetwork, SIDEWALK_Y, type SurfaceInfo } from './roads/RoadNetwork';
 import { KINDS, type RoadEdge } from './roads/roadTypes';
 import { shoreEast, terrainHeight, landSD } from './geo';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
-import { COMBAT_CONFIG, MELEE_CONFIG } from '../config';
+import { COMBAT_CONFIG, MELEE_CONFIG, RAGDOLL } from '../config';
 import { Crowd, Pose, packLook, randomLook, type CrowdLook } from '../characters/Crowd';
 import { Part, bit } from '../characters/Body';
 
@@ -23,6 +23,8 @@ interface Ped {
   hp: number; hurt: number;
   /** men may fight back: seconds left fighting, punch progress (-1 none), pause before the next, landed yet */
   male: boolean; fight: number; atk: number; cd: number; atkHit: boolean;
+  /** ragdoll fall: angular speed of the topple (rad/s) and how limp the limbs are (0..1) */
+  tw: number; limp: number;
   /** seconds the walk back to the path takes (ret counts down from it) */
   retT: number;
   /** appearance, held pose, gait phase (rad) and smoothed gait speed (0 stand, 1 walk, 2 run) */
@@ -72,7 +74,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
     }
     // beach-goers (static, standing or lying)
     const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];
@@ -148,7 +150,9 @@ export class Life {
     if (p.down <= 0 && p.fall <= 0) {
       p.kx = p.x; p.kz = p.z; p.ky = p.y;
       p.ang = Math.atan2(-dx, -dz); // face the hit, fall away from it
-    }
+      // the topple starts with the blow's spin; the limbs start from wherever they were
+      p.tw = RAGDOLL.spin0 + force * RAGDOLL.spinPerForce; p.limp = 0;
+    } else if (p.fall > 0.9) p.tw = -Math.min(RAGDOLL.jolt, force * 0.22); // a body on the ground jolts
     p.flee = 0;
     p.down = Math.max(p.down, time);
     p.kvx += dx * force; p.kvz += dz * force;
@@ -190,6 +194,21 @@ export class Life {
       best = t; hit = i;
     }
     return hit >= 0 ? { i: hit, t: best } : null;
+  }
+
+  /**
+   * Basic ragdoll: the body is a rod pivoting on its feet. Gravity speeds the topple up as it tips
+   * (alpha = 3g/2L sin theta), it lands with a small bounce and settles; the limbs go limp meanwhile.
+   */
+  private topple(p: Ped, dt: number) {
+    const H = Math.PI / 2, R = RAGDOLL;
+    let th = p.fall * H;
+    p.tw += R.gravity * Math.sin(th + 0.06) * dt;
+    th += p.tw * dt;
+    if (th >= H) { th = H; p.tw = Math.abs(p.tw) > R.restSpin ? -p.tw * R.bounce : 0; }
+    if (th < 0) { th = 0; p.tw = Math.max(p.tw, 0.5); }
+    p.fall = th / H;
+    p.limp = Math.min(1, p.limp + dt * R.limpRate);
   }
 
   /** where a lying body's torso is (the feet stay at p.x, p.z) */
@@ -350,7 +369,7 @@ export class Life {
         if (car && p.down > 0 && d2 < 196) this.carCheck(i, car);
         if (p.down > 0) {
           p.down -= dt;
-          p.fall = Math.min(1, p.fall + dt * 4.5);
+          this.topple(p, dt);
           const sp = Math.hypot(p.kvx, p.kvz);
           if (sp > 0.05) {
             p.kx += p.kvx * dt; p.kz += p.kvz * dt;
@@ -364,9 +383,10 @@ export class Life {
             if (p.fight > 0 && !this.playerArmed && this.rng.next() < 0.5) { p.fight = MELEE_CONFIG.pedFight.time; p.atk = -1; p.cd = 0.6; p.kx = p.x; p.kz = p.z; }
             else { p.fight = 0; p.panic = COMBAT_CONFIG.panicTime; this.fleeFrom(p, px, pz); }
           }
-        } else p.fall = Math.max(0, p.fall - dt * 1.8);
+        } else { p.fall = Math.max(0, p.fall - dt * 1.8); p.limp = p.fall; p.tw = 0; }
         // ease the fall (fast start, settle) and blend back to the path while getting up
-        const f = p.fall, e = 1 - (1 - f) * (1 - f);
+        // falling: the simulated angle; getting up: eased
+        const f = p.fall, e = p.down > 0 ? f : 1 - (1 - f) * (1 - f);
         tilt = e * Math.PI / 2;
         const pt = this.net.pointAt(p.e, p.s);
         const pathX = pt.x - pt.tz * p.off, pathZ = pt.z + pt.tx * p.off, pathY = pt.h + SIDEWALK_Y;
@@ -448,10 +468,11 @@ export class Life {
       // gait: phase advances with the distance covered; speed eases between stand, walk and run
       p.anim = (p.anim + strideRate(v) * dt) % (TAU * 64);
       p.gait += (gaitOf(v) - p.gait) * Math.min(1, dt * 6);
-      const down = p.fall > 0.25;
+      const down = p.down > 0 || p.fall > 0.02;
       const pose = down ? Pose.Limp : p.fight > 0 && p.flee <= 0 ? Pose.Fight + 0.9 * Math.max(0, p.atk) : p.panic > 0 || p.flee > 0 ? Pose.None : p.pose;
       const lookYaw = p.standing && !down ? Math.sin(t * 0.25 + p.phase) * 0.45 : 0;
-      crowd.add(p.look, Math.sqrt(d2), p.x, p.y + (tilt ? 0.11 * Math.sin(tilt) : 0), p.z, p.ang, tilt, p.anim, down ? 0 : p.gait, pose, lookYaw);
+      // lying or falling: the phase carries how limp the body is and the look the topple speed (flailing)
+      crowd.add(p.look, Math.sqrt(d2), p.x, p.y + (tilt ? 0.11 * Math.sin(tilt) : 0), p.z, p.ang, tilt, down ? p.limp : p.anim, down ? 0 : p.gait, pose, down ? Math.max(-1, Math.min(1, p.tw / 6)) : lookYaw);
     }
     for (let i = 0; i < this.beach.length; i++) {
       if (!this.on(i + 7919)) continue;
