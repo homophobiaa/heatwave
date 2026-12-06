@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../core/Game';
 import { CarVisual } from '../vehicles/CarModel';
 import { vehicle, VEHICLES } from '../vehicles/Vehicles';
+import { bit, Part } from '../characters/Body';
 
 /**
  * Dev-only screenshot helpers for scripted visual checks (window.shots in dev builds).
@@ -32,7 +33,7 @@ export function installShots(game: Game) {
   const capture = () => frames.push(g.renderer.domElement.toDataURL('image/jpeg', 0.9));
 
   /** views from fixed world positions: [x, y, z, targetX, targetY, targetZ, fov?] */
-  const at = (views: number[][]) => {
+  const at = (views: number[][], cols = 1) => {
     if (!big) size();
     frames = [];
     const cam = game.camera;
@@ -48,7 +49,19 @@ export function installShots(game: Game) {
       cam.fov = f;
       cam.updateProjectionMatrix();
     }
-    return show();
+    return show(cols);
+  };
+  /** close-ups of the nearest pedestrians: sex 'f', 'm' or any; three-quarter front views in a grid */
+  const peds = (n = 4, skip = 0, sex = '', w = 420, h = 560, cols = 2) => {
+    size(w, h);
+    const L = g.world.life, P = game.camera.position;
+    const F = bit(Part.TorsoF) | bit(Part.CropTop) | bit(Part.Bikini);
+    const list = (L.peds as any[]).filter((p, i) => {
+      if (!L.on(i) || p.down > 0) return false;
+      const female = (p.look.b[2] & F) !== 0;
+      return sex === '' || (sex === 'f') === female;
+    }).map((p) => [p, Math.hypot(p.x - P.x, p.z - P.z)] as [any, number]).sort((a, b) => a[1] - b[1]).slice(skip, skip + n).map((a) => a[0]);
+    return at(list.map((p) => { const a = p.ang + 0.35; return [p.x + Math.sin(a) * 2.4, p.y + 1.25, p.z + Math.cos(a) * 2.4, p.x, p.y + 0.92, p.z, 40]; }), cols);
   };
   /** views around the player's car: [yaw offset from heading, distance, height, target height?, fov?] */
   const car = (views: number[][]) => {
@@ -165,7 +178,7 @@ export function installShots(game: Game) {
     const cv = document.createElement('canvas');
     cv.width = w * cols; cv.height = h * Math.ceil(imgs.length / cols);
     const x = cv.getContext('2d')!;
-    imgs.forEach((im, i) => x.drawImage(im, (i % cols) * w, Math.floor(i / cols) * h));
+    imgs.forEach((im, i) => x.drawImage(im, (i % cols) * w, Math.floor(i / cols) * h, w, h));
     let el = document.getElementById('__shots') as HTMLImageElement | null;
     if (!el) {
       el = document.createElement('img');
@@ -186,5 +199,5 @@ export function installShots(game: Game) {
     dispatchEvent(new Event('resize'));
   };
 
-  (window as any).shots = { start, size, at, car, now, hide, reset, garage, lineup, close };
+  (window as any).shots = { start, size, at, car, now, hide, reset, garage, lineup, close, peds };
 }

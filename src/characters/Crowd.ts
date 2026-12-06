@@ -258,41 +258,72 @@ const BOTTOMS = [0x2b2f3a, 0x3d5a80, 0xe8e2d0, 0x151515, 0x8d99ae, 0xf5f0e6, 0x4
 const SHOES = [0xf2f2f2, 0x151515, 0x8b5e3c, 0xd62828, 0x3a86ff, 0xe9c46a, 0x6c757d];
 const SWIM = [0xff3d7f, 0x00b4d8, 0xffbe0b, 0x06d6a0, 0xff6b35, 0x8338ec, 0x111111, 0xffffff];
 
-/** a random street or beach outfit */
+/** a random street or beach outfit: Vice City dresses for the heat and to be seen */
 export function randomLook(r: RNG, beach = false): Look & { female: boolean } {
   const female = r.chance(0.5);
   const skin = r.pick(SKIN_TONES);
-  let mask = bit(female ? Part.TorsoF : Part.TorsoM) | bit(Part.Brows);
+  let mask = bit(Part.Brows);
   let top = r.pick(TOPS), bottom = r.pick(BOTTOMS), accent = r.pick(TOPS);
-  const hairC = r.chance(0.12) ? r.pick([0x9a9a9a, 0xd0d0d0]) : r.pick(HAIR);
+  const hairC = r.chance(0.08) ? r.pick([0x9a9a9a, 0xd0d0d0]) : r.chance(0.18) ? r.pick([0xe8c98a, 0xf0dca8, 0xd9a35b]) : r.pick(HAIR);
   if (female) {
-    mask |= bit(r.pick([Part.HairLong, Part.HairLong, Part.HairPony, Part.HairBun, Part.HairCurly, Part.HairShort]));
+    mask |= bit(r.pick([Part.HairWavy, Part.HairWavy, Part.HairWavy, Part.HairLong, Part.HairPony, Part.HairPony, Part.HairBun, Part.HairCurly]));
   } else {
     const h = r.next();
     if (h < 0.42) mask |= bit(Part.HairShort); else if (h < 0.7) mask |= bit(Part.HairBuzz); else if (h < 0.85) mask |= bit(Part.HairCurly);
-    if (r.chance(0.22)) mask |= bit(Part.Beard);
+    if (r.chance(0.2)) mask |= bit(Part.Beard);
   }
   if (beach) {
-    // swimwear: shirtless men in swim shorts, one-piece swimsuits
+    // swimwear: bikinis (sometimes mismatched), trunks, shirtless men
     const sw = r.pick(SWIM);
-    if (female) { top = sw; bottom = sw; } else { top = skin; bottom = sw; mask |= bit(Part.Shorts); }
+    if (female) {
+      if (r.chance(0.8)) { mask |= bit(Part.Bikini); top = sw; bottom = r.chance(0.7) ? sw : r.pick(SWIM); }
+      else { mask |= bit(Part.TorsoF); top = sw; bottom = sw; }
+    } else { mask |= bit(Part.TorsoM) | bit(Part.Shorts); top = skin; bottom = sw; }
+    if (r.chance(0.6)) mask |= bit(Part.Shades);
+    if (r.chance(0.1)) mask |= bit(Part.Cap);
+  } else if (female) {
+    // Miami: plenty of skin. Swimsuits straight from the beach, bikini tops over cut-offs, crop tops, mini dresses
+    const o = r.next();
+    if (o < 0.22) {
+      mask |= bit(Part.Bikini);
+      top = r.pick(SWIM); bottom = r.chance(0.7) ? top : r.pick(SWIM);
+      if (r.chance(0.3)) mask |= bit(Part.Skirt); // a sarong-style wrap
+    } else if (o < 0.42) {
+      mask |= bit(Part.Bikini) | bit(r.chance(0.65) ? Part.Shorts : Part.Skirt);
+      top = r.pick(SWIM); bottom = r.chance(0.6) ? r.pick([0x4a6fa5, 0x3d5a80, 0xf5f0e6]) : r.pick(TOPS);
+    } else if (o < 0.67) {
+      mask |= bit(Part.CropTop) | bit(r.chance(0.6) ? Part.Shorts : Part.Skirt);
+      top = r.pick([0xffffff, 0xff5c8a, 0xffbe3d, 0x151515, 0x7ad3ff, 0xc77dff, 0xe63946, 0x2ec4b6]);
+      bottom = r.pick([0x4a6fa5, 0x3d5a80, 0xf5f0e6, 0x151515, 0xe8e2d0]);
+    } else if (o < 0.87) {
+      mask |= bit(Part.TorsoF) | bit(Part.Dress);
+      top = r.pick([0xe63946, 0x151515, 0xffffff, 0xff5c8a, 0x2ec4b6, 0xffbe3d, 0xc77dff, 0x1d3557]);
+      bottom = top;
+    } else {
+      mask |= bit(Part.TorsoF) | bit(r.chance(0.6) ? Part.Shorts : Part.Skirt);
+    }
     if (r.chance(0.5)) mask |= bit(Part.Shades);
-    if (r.chance(0.12)) mask |= bit(Part.Cap);
+    if (r.chance(0.25)) mask |= bit(Part.Bag);
   } else {
+    mask |= bit(Part.TorsoM);
     const t = r.next();
-    if (t < 0.55) mask |= bit(Part.SleeveShort); else if (t < 0.7) mask |= bit(Part.SleeveLong);
-    const b = r.next();
-    if (female) mask |= bit(b < 0.35 ? Part.Skirt : b < 0.7 ? Part.Shorts : Part.Trousers);
-    else mask |= bit(b < 0.45 ? Part.Shorts : Part.Trousers);
-    if (!female && r.chance(0.16)) { mask |= bit(Part.OpenShirt); accent = r.pick([0xff5c8a, 0x2ec4b6, 0xffbe3d, 0x7ad3ff, 0xf1faee, 0xe9c46a]); }
-    if (r.chance(0.35)) mask |= bit(Part.Shades);
-    if (r.chance(0.14) && !(mask & bit(Part.HairBun))) mask |= bit(Part.Cap);
-    if (r.chance(0.2)) mask |= bit(Part.Bag);
+    if (t < 0.5) mask |= bit(Part.SleeveShort); else if (t < 0.6) mask |= bit(Part.SleeveLong);
+    mask |= bit(r.next() < 0.5 ? Part.Shorts : Part.Trousers);
+    // the Vice City look: a loud shirt open over a tee or a bare chest
+    if (r.chance(0.28)) {
+      mask |= bit(Part.OpenShirt);
+      accent = r.pick([0xff5c8a, 0x2ec4b6, 0xffbe3d, 0x7ad3ff, 0xf1faee, 0xe9c46a, 0xc77dff]);
+      if (r.chance(0.35)) top = skin;
+    }
+    if (r.chance(0.4)) mask |= bit(Part.Shades);
+    if (r.chance(0.12)) mask |= bit(Part.Cap);
+    if (r.chance(0.12)) mask |= bit(Part.Bag);
   }
   return {
     female, mask, skin, top, bottom, accent, hair: hairC,
     shoes: r.pick(SHOES),
-    build: r.range(0.92, 1.14) + (r.chance(0.15) ? 0.1 : 0),
-    height: female ? r.range(0.92, 1.0) : r.range(0.97, 1.07),
+    // mostly fit, some broader
+    build: female ? r.range(0.95, 1.03) + (r.chance(0.1) ? 0.08 : 0) : r.range(0.97, 1.08) + (r.chance(0.12) ? 0.1 : 0),
+    height: female ? r.range(0.94, 1.02) : r.range(0.99, 1.08),
   };
 }

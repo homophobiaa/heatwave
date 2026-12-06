@@ -36,6 +36,8 @@ export enum Part {
   TorsoM, TorsoF, SleeveShort, SleeveLong, Shorts, Trousers, Skirt,
   HairShort, HairLong, HairPony, HairBun, HairCurly, HairBuzz,
   Cap, Shades, Beard, Bag, Phone, OpenShirt, Brows,
+  /** women's torso variants: cropped top (bare midriff), bikini; a fitted mini dress; long wavy hair */
+  CropTop, Bikini, Dress, HairWavy,
 }
 export const bit = (p: Part) => (p === Part.Always ? 0 : 1 << (p - 1));
 
@@ -190,41 +192,69 @@ function legs(B: BodyBuilder) {
 
 function torso(B: BodyBuilder) {
   const L = B.lod;
-  // male: broader chest and shoulders, straight waist
+  // male: a V from the waist to broad shoulders, a chest
   const male: [number, number, number][] = L.smooth
-    ? [[0.88, 0.15, 0.1], [0.97, 0.168, 0.11], [1.06, 0.15, 0.1], [1.17, 0.158, 0.105], [1.3, 0.178, 0.112], [1.4, 0.19, 0.105], [1.47, 0.12, 0.08]]
-    : [[0.88, 0.15, 0.1], [1.06, 0.15, 0.1], [1.3, 0.178, 0.112], [1.42, 0.185, 0.1], [1.47, 0.12, 0.08]];
-  // female: wider hips, narrow waist, bust, narrower shoulders
+    ? [[0.872, 0.06, 0.045], [0.88, 0.146, 0.1], [0.97, 0.158, 0.106], [1.06, 0.144, 0.098], [1.17, 0.156, 0.104], [1.3, 0.184, 0.114], [1.4, 0.198, 0.104], [1.47, 0.12, 0.08]]
+    : [[0.872, 0.06, 0.045], [0.88, 0.146, 0.1], [1.06, 0.144, 0.098], [1.3, 0.184, 0.114], [1.42, 0.19, 0.1], [1.47, 0.12, 0.08]];
+  // female: an hourglass: full hips, a narrow waist, a bust, slimmer shoulders
   const female: [number, number, number][] = L.smooth
-    ? [[0.88, 0.16, 0.105], [0.97, 0.175, 0.115], [1.06, 0.135, 0.092], [1.15, 0.13, 0.09], [1.27, 0.15, 0.105], [1.38, 0.165, 0.095], [1.46, 0.11, 0.075]]
-    : [[0.88, 0.16, 0.105], [1.06, 0.135, 0.092], [1.27, 0.15, 0.105], [1.4, 0.16, 0.092], [1.46, 0.11, 0.075]];
-  const build = (rows: [number, number, number][], part: Part, bust: boolean) => {
-    // lower torso follows the pelvis, upper follows the chest
-    // last ring at or below the waist joint: the bottom stops there and the top starts there
-    let split = 0;
-    rows.forEach((r, i) => { if (r[0] <= 1.07) split = i; });
-    const shape = (i: number, a: number) => {
-      const y = rows[i][0];
+    ? [[0.872, 0.06, 0.045], [0.88, 0.168, 0.112], [0.95, 0.19, 0.124], [1.06, 0.13, 0.09], [1.13, 0.12, 0.085], [1.24, 0.148, 0.106], [1.36, 0.16, 0.094], [1.46, 0.108, 0.072]]
+    : [[0.872, 0.06, 0.045], [0.88, 0.168, 0.112], [1.06, 0.13, 0.09], [1.24, 0.148, 0.106], [1.4, 0.156, 0.09], [1.46, 0.108, 0.072]];
+  const SPLIT = 1.06;
+  const lerpRow = (rows: [number, number, number][], y: number): [number, number, number] => {
+    for (let i = 0; i < rows.length - 1; i++) {
+      const [y0, a0, b0] = rows[i], [y1, a1, b1] = rows[i + 1];
+      if (y >= y0 && y <= y1) { const t = (y - y0) / (y1 - y0 || 1); return [y, a0 + (a1 - a0) * t, b0 + (b1 - b0) * t]; }
+    }
+    return rows[y < rows[0][0] ? 0 : rows.length - 1];
+  };
+  /**
+   * The torso as bands stacked up from the hips: each band [top y, colour slot] runs from the band
+   * below it, on the pelvis below the waist joint and on the chest above, so a top can end at
+   * any height (crop tops, bikinis) with skin between.
+   */
+  const build = (rows: [number, number, number][], part: Part, bust: boolean, bands: [number, Slot][]) => {
+    const shape = (y: number, a: number) => {
       let m = 1;
       // flatter sides, rounder front and back
       m *= 1 - 0.06 * Math.abs(Math.sin(2 * a));
-      if (bust && y > 1.2 && y < 1.33) m *= 1 + 0.22 * Math.max(0, -Math.sin(a)) ** 3 * (1 - Math.abs(y - 1.27) / 0.08);
-      if (y < 1.0) m *= 1 + 0.12 * Math.max(0, Math.sin(a)) ** 2; // seat (the tube's +W axis points backwards)
+      const front = Math.max(0, -Math.sin(a));
+      if (bust && y > 1.15 && y < 1.36) m *= 1 + 0.62 * front ** 2.2 * Math.max(0, 1 - Math.abs(y - 1.255) / 0.105);
+      if (!bust && y > 1.2 && y < 1.38) m *= 1 + 0.07 * front ** 2 * Math.max(0, 1 - Math.abs(y - 1.3) / 0.08); // chest
+      if (y < 1.02) {
+        // seat (the tube's +W axis points backwards): rounder and fuller on women, peaking a little below the hip line
+        const back = Math.max(0, Math.sin(a)), k = bust ? 0.34 * Math.max(0, 1 - Math.abs(y - 0.93) / 0.09) : 0.1;
+        m *= 1 + k * back ** 1.6;
+      }
       return m;
     };
-    const lower = rows.slice(0, split + 1), upper = rows.slice(split);
-    B.use(Bone.Pelvis, Slot.Bottom, part);
-    B.tube(lower.map((r) => [0, r[0], 0] as V3), lower.map((r) => [r[1], r[2]] as [number, number]), { cap1: false, shape: (i, a) => shape(i, a), side: [1, 0, 0] });
-    B.use(Bone.Chest, Slot.Top, part);
-    B.tube(upper.map((r) => [0, r[0], 0] as V3), upper.map((r) => [r[1], r[2]] as [number, number]), { cap0: false, shape: (i, a) => shape(i + split, a), side: [1, 0, 0] });
+    let y0 = rows[0][0];
+    bands.forEach(([y1, slot], k) => {
+      const ys = [y0, ...rows.map((r) => r[0]).filter((y) => y > y0 + 1e-3 && y < y1 - 1e-3), y1];
+      const band = ys.map((y) => lerpRow(rows, y));
+      B.use(y1 <= SPLIT + 1e-3 ? Bone.Pelvis : Bone.Chest, slot, part);
+      B.tube(band.map((r) => [0, r[0], 0] as V3), band.map((r) => [r[1], r[2]] as [number, number]),
+        { cap0: k === 0, cap1: k === bands.length - 1, shape: (i, a) => shape(band[i][0], a), side: [1, 0, 0] });
+      y0 = y1;
+    });
   };
-  build(male, Part.TorsoM, false);
-  build(female, Part.TorsoF, true);
+  const top = (rows: [number, number, number][]) => rows[rows.length - 1][0];
+  build(male, Part.TorsoM, false, [[SPLIT, Slot.Bottom], [top(male), Slot.Top]]);
+  build(female, Part.TorsoF, true, [[SPLIT, Slot.Bottom], [top(female), Slot.Top]]);
+  {
+    // cropped top: low-rise bottoms, a bare midriff, the top from under the bust
+    build(female, Part.CropTop, true, [[0.99, Slot.Bottom], [SPLIT, Slot.Skin], [1.17, Slot.Skin], [top(female), Slot.Top]]);
+    // bikini: briefs, then skin to a band over the bust, then skin to the neck
+    build(female, Part.Bikini, true, [[0.985, Slot.Bottom], [SPLIT, Slot.Skin], [1.18, Slot.Skin], [1.33, Slot.Top], [top(female), Slot.Skin]]);
+  }
   // waistband: the top hangs a little over the bottom
   B.use(Bone.Pelvis, Slot.Top, Part.TorsoM);
   B.tube([[0, 1.0, 0], [0, 1.08, 0]], [[0.158, 0.108], [0.155, 0.106]], { cap0: false, cap1: false });
   B.use(Bone.Pelvis, Slot.Top, Part.TorsoF);
   B.tube([[0, 1.0, 0], [0, 1.08, 0]], [[0.15, 0.1], [0.138, 0.095]], { cap0: false, cap1: false });
+  // fitted mini dress: the skirt hugs the hips, in the top's colour
+  B.use(Bone.Pelvis, Slot.Top, Part.Dress);
+  B.tube([[0, 1.0, 0], [0, 0.88, 0.004], [0, 0.72, 0.008]], [[0.17, 0.12], [0.188, 0.135], [0.196, 0.142]], { cap0: false, cap1: false, shape: (_i, a) => 1 + 0.08 * Math.max(0, Math.sin(a)) ** 2 });
   // skirt: a flared cone from the hips
   B.use(Bone.Pelvis, Slot.Bottom, Part.Skirt);
   B.tube([[0, 1.0, 0], [0, 0.8, 0.005], [0, 0.6, 0.01]], [[0.168, 0.118], [0.205, 0.16], [0.235, 0.19]], { cap0: false, cap1: false });
@@ -234,7 +264,7 @@ function torso(B: BodyBuilder) {
     B.use(Bone.Chest, Slot.Accent, Part.OpenShirt);
     let split = 0;
     male.forEach((r, i) => { if (r[0] <= 1.07) split = i; });
-    const rows = male.slice(split).map((r) => [r[0], r[1] + 0.012, r[2] + 0.014] as [number, number, number]);
+    const rows = male.slice(split).map((r) => [r[0], r[1] * 1.06 + 0.014, r[2] * 1.1 + 0.016] as [number, number, number]);
     rows[0][0] = 1.0;
     B.tube(rows.map((r) => [0, r[0], 0] as V3), rows.map((r) => [r[1], r[2]] as [number, number]), {
       cap0: false, cap1: false, seg: L.radial + 4,
@@ -242,7 +272,8 @@ function torso(B: BodyBuilder) {
         const front = -Math.sin(a), side = Math.cos(a);
         // the opening widens towards the collar
         const w = 0.32 + 0.3 * (i / (rows.length - 1));
-        return front > 0 && Math.abs(side) < w ? 0.86 : 1 - 0.06 * Math.abs(Math.sin(2 * a));
+        const y = rows[i][0], chest = y > 1.2 && y < 1.38 ? 1 + 0.07 * Math.max(0, front) ** 2 * Math.max(0, 1 - Math.abs(y - 1.3) / 0.08) : 1;
+        return front > 0 && Math.abs(side) < w ? 0.8 : (1 - 0.06 * Math.abs(Math.sin(2 * a))) * chest;
       },
     });
   }
@@ -255,14 +286,22 @@ function arms(B: BodyBuilder) {
   const L = B.lod;
   for (const s of [1, -1]) {
     const up = s > 0 ? Bone.LUpper : Bone.RUpper, fore = s > 0 ? Bone.LFore : Bone.RFore, hand = s > 0 ? Bone.LHand : Bone.RHand;
-    const sh: V3 = mirror([0.19, 1.43, -0.005], s), el: V3 = mirror([0.215, 1.15, -0.02], s), wr: V3 = mirror([0.228, 0.895, -0.005], s);
+    const sh: V3 = mirror([0.19, 1.405, -0.005], s), el: V3 = mirror([0.215, 1.15, -0.02], s), wr: V3 = mirror([0.228, 0.895, -0.005], s);
     const mid = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
     // the upper arm starts inside the shoulder so the deltoid blends into the torso
-    const in0: V3 = mirror([0.15, 1.4, -0.005], s);
+    const in0: V3 = mirror([0.15, 1.385, -0.005], s);
     B.use(up, Slot.Skin);
     B.tube([in0, sh, mid(sh, el, 0.45), el], [[0.05, 0.056], [0.056, 0.058], [0.049, 0.053], [0.041, 0.044]], { cap0: false, cap1: false });
     B.use(fore, Slot.Skin);
     B.tube([el, mid(el, wr, 0.3), wr], [[0.041, 0.044], [0.04, 0.043], [0.028, 0.034]], { cap0: true });
+    // deltoid: a rounded shoulder over the joint instead of a corner
+    const dl: V3 = mirror([0.168, 1.39, -0.006], s);
+    B.use(up, Slot.Skin);
+    B.blob(dl, [0.058, 0.05, 0.056], { seg: Math.max(6, L.radial) });
+    B.use(up, Slot.Top, Part.SleeveShort);
+    B.blob(dl, [0.064, 0.056, 0.062], { seg: Math.max(6, L.radial) });
+    B.use(up, Slot.Top, Part.SleeveLong);
+    B.blob(dl, [0.064, 0.056, 0.062], { seg: Math.max(6, L.radial) });
     // sleeves hug the arm, open at the end
     B.use(up, Slot.Top, Part.SleeveShort);
     B.tube([in0, sh, mid(sh, el, 0.5)], [[0.056, 0.062], [0.06, 0.063], [0.057, 0.06]], { cap0: false, cap1: false });
@@ -276,7 +315,8 @@ function arms(B: BodyBuilder) {
     B.blob(el, [0.042, 0.044, 0.045], { seg: Math.max(6, L.radial) });
     if (L.allParts) {
       B.use(up, Slot.Accent, Part.OpenShirt);
-      B.tube([in0, sh, mid(sh, el, 0.55)], [[0.062, 0.068], [0.068, 0.07], [0.064, 0.067]], { cap0: false, cap1: false });
+      B.tube([in0, sh, mid(sh, el, 0.55)], [[0.068, 0.074], [0.074, 0.076], [0.068, 0.071]], { cap0: false, cap1: false });
+      B.blob(dl, [0.07, 0.062, 0.068], { seg: Math.max(6, L.radial) });
     }
     // hands: palm and fingers (near), a mitten (mid), a knob (far)
     B.use(hand, Slot.Skin);
@@ -322,8 +362,9 @@ function head(B: BodyBuilder) {
     // nose
     B.tube([[0, cy + 0.02, 0.095], [0, cy - 0.012, 0.112], [0, cy - 0.028, 0.108]], [[0.011, 0.008], [0.015, 0.012], [0.017, 0.012]], { seg: 6, side: [1, 0, 0] });
     // lips
-    B.use(Bone.Head, Slot.Skin, Part.Always, new THREE.Color(0.78, 0.52, 0.5));
-    B.blob([0, cy - 0.06, 0.092], [0.026, 0.008, 0.012], { seg: 8 });
+    B.use(Bone.Head, Slot.Skin, Part.Always, new THREE.Color(0.8, 0.5, 0.5));
+    B.blob([0, cy - 0.056, 0.092], [0.025, 0.0075, 0.012], { seg: 8 });
+    B.blob([0, cy - 0.068, 0.09], [0.022, 0.009, 0.012], { seg: 8 });
     // eyes: white, dark iris, a little set in under the brow
     for (const s of [1, -1]) {
       B.use(Bone.Head, Slot.Fixed, Part.Always, 0xe9e6df);
@@ -363,6 +404,13 @@ function hair(B: BodyBuilder, cy: number) {
   B.use(Bone.Head, Slot.Hair, Part.HairLong);
   // long hair falls to the shoulders behind the head
   B.tube([[0, cy + 0.06, -0.04], [0, cy - 0.06, -0.075], [0, cy - 0.17, -0.07]], [[0.09, 0.06], [0.1, 0.045], [0.095, 0.03]], { side: [1, 0, 0], cap0: false });
+  // long wavy hair: fuller over the crown, falling in waves past the shoulders
+  cap(Part.HairWavy, 1.1, Math.PI * 0.64, 0.7);
+  B.use(Bone.Head, Slot.Hair, Part.HairWavy);
+  B.tube([[0, cy + 0.07, -0.03], [0, cy - 0.04, -0.085], [0, cy - 0.16, -0.095], [0, cy - 0.3, -0.085]], [[0.105, 0.07], [0.122, 0.06], [0.13, 0.05], [0.11, 0.035]], {
+    side: [1, 0, 0], cap0: false, seg: L.radial + 2,
+    shape: (i, a) => 1 + (i > 0 ? 0.07 * Math.sin(a * 5 + i * 1.7) : 0),
+  });
   if (!L.allParts) return;
   cap(Part.HairPony, 1.06, Math.PI * 0.62, 0.7);
   B.use(Bone.Head, Slot.Hair, Part.HairPony);

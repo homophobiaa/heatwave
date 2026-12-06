@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Pedestrians: Miami looks
+- Women have hourglass figures with a fuller bust and seat; men have broader shoulders and a chest; shoulders are rounded instead of pointed.
+- Much less clothing on the strip: swimsuits straight from the beach, bikini tops over cut-offs or a wrap, crop tops with bare midriffs, fitted mini dresses, long wavy hair; bikinis on the beach. More men in loud open shirts.
+
 ### Vehicle collisions
 - Cars now have weight in a crash. Parked, left-behind and traffic cars get shoved, spun and slid according to both cars' masses, speeds and where they were hit, then settle; a pickup bullies a hatchback and a nudge stays a nudge. Pile-ups chain from car to car.
 - Traffic no longer flies 50 m when touched: it skids to a stop on its tyres and stays there.
