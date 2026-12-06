@@ -1,5 +1,5 @@
 import { RoadNetwork } from '../world/roads/RoadNetwork';
-import { BLIPS, drawBlip } from './Blips';
+import { POIS, CATEGORIES, categoryInfo, poisOf, drawPoiIcon, drawPin, type Poi, type PoiCategory } from './poi';
 import { WORLD_HALF, landSD, sandFactor, urbanFactor, MARINA } from '../world/geo';
 import type { StaticColliders } from '../physics/Colliders';
 
@@ -177,10 +177,21 @@ const LABELS: { name: string; x: number; z: number; big?: boolean }[] = [
   { name: 'Venetian Causeway', x: 110, z: 490 },
 ];
 
-/** Full-screen pause map: pan, zoom, hover info, waypoint & GPS route */
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** gamepad buttons (standard mapping) the map listens to */
+const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+
+/**
+ * Full-screen pause map: pan, zoom, hover info, GPS waypoints, and the points of interest from
+ * `poi.ts` — hover and click an icon for its panel, set a waypoint to its entrance, or cycle
+ * through places by category from the legend, the keyboard or a gamepad.
+ */
 export class BigMap {
   open = false;
   waypoint: Pt | null = null;
+  /** the place the waypoint leads to, if it was set from one */
+  waypointPoi: Poi | null = null;
   private el: HTMLDivElement;
   private cv: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -188,10 +199,26 @@ export class BigMap {
   private zoom = 0.5; // screen px per metre
   private drag: { x: number; y: number; cx: number; cz: number; moved: boolean } | null = null;
   private hover: Pt | null = null;
+  private hoverPoi: Poi | null = null;
+  private selected: Poi | null = null;
+  /** the selection's distance by road (m), measured when it was picked */
+  private selRoad: number | null = null;
+  private legendHover: PoiCategory | null = null;
+  /** eased camera move towards a picked place */
+  private fly: { x: number; z: number; zoom: number } | null = null;
+  /** true while the gamepad drives the map: the cursor is the reticle at the screen centre */
+  private padMode = false;
+  private padWas: boolean[] = [];
   private info: HTMLDivElement;
+  private panel: HTMLDivElement;
+  private legend: HTMLDivElement;
+  private help: HTMLDivElement;
   player: { x: number; z: number; heading: number } = { x: 0, z: 0, heading: 0 };
   route: Pt[] | null = null;
-  onWaypoint: (p: Pt | null) => void = () => {};
+  units: () => 'mph' | 'kmh' = () => 'mph';
+  /** road distance from the player to a point, or null when unreachable */
+  roadDistance: (to: Pt) => number | null = () => null;
+  onWaypoint: (p: Pt | null, poi: Poi | null) => void = () => {};
 
   constructor(private base: BaseMap, private net: RoadNetwork, private districtAt: (x: number, z: number) => { name: string; sub: string }) {
     this.el = document.createElement('div');
@@ -201,52 +228,94 @@ export class BigMap {
       <canvas></canvas>
       <div class="bm-header"><span class="bm-title">HEATWAVE</span><span class="bm-sub">MAP</span></div>
       <div class="bm-info"></div>
-      <div class="bm-legend">
-        <div><i style="background:#f0b43c"></i>Turnpike / ramps</div>
-        <div><i style="background:#5b5f69"></i>Streets</div>
-        <div><i style="background:#7b7f8c"></i>High-rise</div>
-        <div><i style="background:#e2d0a0"></i>Beach</div>
-        <div><i style="background:#c13bff"></i>GPS route</div>
-      </div>
-      <div class="bm-help"><b>Click</b> set waypoint &nbsp; <b>Right-click</b> clear &nbsp; <b>Drag</b> pan &nbsp; <b>Scroll / + -</b> zoom &nbsp; <b>Space</b> center on you &nbsp; <b>M / Esc</b> close</div>`;
+      <div class="bm-panel hidden"></div>
+      <div class="bm-legend"></div>
+      <div class="bm-help"></div>`;
     document.body.appendChild(this.el);
     this.cv = this.el.querySelector('canvas')!;
     this.ctx = this.cv.getContext('2d')!;
     this.info = this.el.querySelector('.bm-info')!;
-    const toWorld = (sx: number, sy: number): Pt => ({ x: this.cx + (sx - this.cv.width / 2) / this.zoom, z: this.cz + (sy - this.cv.height / 2) / this.zoom });
-    this.cv.addEventListener('mousedown', (e) => { if (e.button === 0) this.drag = { x: e.clientX, y: e.clientY, cx: this.cx, cz: this.cz, moved: false }; });
-    window.addEventListener('mousemove', (e) => {
-      if (!this.open) return;
+    this.panel = this.el.querySelector('.bm-panel')!;
+    this.legend = this.el.querySelector('.bm-legend')!;
+    this.help = this.el.querySelector('.bm-help')!;
+    const local = (e: MouseEvent) => {
       const r = this.cv.getBoundingClientRect();
       const dpr = this.cv.width / r.width;
-      this.hover = toWorld((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr);
+      return { sx: (e.clientX - r.left) * dpr, sy: (e.clientY - r.top) * dpr, dpr };
+    };
+    this.cv.addEventListener('mousedown', (e) => {
+      if (e.button === 0) this.drag = { x: e.clientX, y: e.clientY, cx: this.cx, cz: this.cz, moved: false };
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!this.open) return;
+      this.setPadMode(false);
+      const { sx, sy, dpr } = local(e);
+      this.hover = this.toWorld(sx, sy);
+      this.hoverPoi = e.target === this.cv && !this.drag?.moved ? this.poiAt(sx, sy) : null;
       if (this.drag) {
         const dx = (e.clientX - this.drag.x) * dpr, dy = (e.clientY - this.drag.y) * dpr;
-        if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
+        if (Math.abs(dx) + Math.abs(dy) > 4) { this.drag.moved = true; this.fly = null; }
         this.cx = this.drag.cx - dx / this.zoom;
         this.cz = this.drag.cz - dy / this.zoom;
       }
+      this.cv.style.cursor = this.drag?.moved ? 'grabbing' : this.hoverPoi ? 'pointer' : 'crosshair';
     });
     window.addEventListener('mouseup', (e) => {
       if (!this.open || !this.drag) return;
       if (!this.drag.moved && e.button === 0) {
-        const r = this.cv.getBoundingClientRect();
-        const dpr = this.cv.width / r.width;
-        this.setWaypoint(toWorld((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr));
+        const { sx, sy } = local(e);
+        const p = this.poiAt(sx, sy);
+        if (p) this.select(p, false);
+        else if (this.selected) this.select(null);
+        else this.setWaypoint(this.toWorld(sx, sy));
       }
       this.drag = null;
     });
     this.cv.addEventListener('contextmenu', (e) => { e.preventDefault(); this.setWaypoint(null); });
     this.cv.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const r = this.cv.getBoundingClientRect();
-      const dpr = this.cv.width / r.width;
-      const sx = (e.clientX - r.left) * dpr, sy = (e.clientY - r.top) * dpr;
-      const before = toWorld(sx, sy);
+      this.fly = null;
+      const { sx, sy } = local(e);
+      const before = this.toWorld(sx, sy);
       this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.0015));
-      const after = toWorld(sx, sy);
+      const after = this.toWorld(sx, sy);
       this.cx += before.x - after.x; this.cz += before.z - after.z;
     }, { passive: false });
+    // panel and legend buttons
+    this.el.addEventListener('click', (e) => {
+      const t = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
+      if (!t) return;
+      const act = t.dataset.act;
+      if (act === 'cat') this.cycleCategory(t.dataset.cat as PoiCategory, t.dataset.dir === '-1' ? -1 : 1);
+      else if (act === 'wp') this.toggleWaypoint();
+      else if (act === 'prev') this.step(-1);
+      else if (act === 'next') this.step(1);
+      else if (act === 'close') this.select(null);
+    });
+    this.legend.addEventListener('mouseover', (e) => {
+      const row = (e.target as HTMLElement).closest('[data-cat]') as HTMLElement | null;
+      this.legendHover = (row?.dataset.cat as PoiCategory) ?? null;
+    });
+    this.legend.addEventListener('mouseleave', () => (this.legendHover = null));
+  }
+
+  private toWorld(sx: number, sy: number): Pt {
+    return { x: this.cx + (sx - this.cv.width / 2) / this.zoom, z: this.cz + (sy - this.cv.height / 2) / this.zoom };
+  }
+  private toScreen(x: number, z: number): [number, number] {
+    return [this.cv.width / 2 + (x - this.cx) * this.zoom, this.cv.height / 2 + (z - this.cz) * this.zoom];
+  }
+  private get ui() { return Math.min(2, Math.max(1, this.cv.width / 1600)); }
+
+  /** the place whose icon is under a screen point */
+  private poiAt(sx: number, sy: number): Poi | null {
+    let best: Poi | null = null, bd = 17 * this.ui;
+    for (const p of POIS) {
+      const [x, y] = this.toScreen(p.x, p.z);
+      const d = Math.hypot(x - sx, y - sy);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
   }
 
   private setZoom(z: number) {
@@ -254,14 +323,66 @@ export class BigMap {
     this.zoom = Math.max(fit * 0.9, Math.min(6, z));
   }
 
-  setWaypoint(p: Pt | null) {
-    if (p) {
-      // snap to the nearest road
+  private fmt(m: number) {
+    if (this.units() === 'kmh') return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
+    return `${(m / 1609).toFixed(m < 1609 ? 2 : 1)} mi`;
+  }
+
+  /** set a waypoint; a free point snaps to the nearest road, a place's entrance is used as it is */
+  setWaypoint(p: Pt | null, poi: Poi | null = null) {
+    if (p && !poi) {
       const n = this.net.nearest(p.x, p.z, 600);
       if (n) p = { x: n.x, z: n.z };
     }
     this.waypoint = p;
-    this.onWaypoint(p);
+    this.waypointPoi = p ? poi : null;
+    this.onWaypoint(p, this.waypointPoi);
+    this.renderPanel();
+  }
+
+  /** set the waypoint to the selected place, or remove it if it already leads there */
+  private toggleWaypoint() {
+    const s = this.selected;
+    if (!s) return;
+    if (this.waypointPoi === s) this.setWaypoint(null);
+    else this.setWaypoint({ ...s.entrance }, s);
+  }
+
+  /** pick a place (or none); fly = centre the map on it */
+  select(p: Poi | null, fly = true) {
+    this.selected = p;
+    this.selRoad = p ? this.roadDistance(p.entrance) : null;
+    if (p && fly) this.fly = { x: p.x, z: p.z, zoom: Math.max(this.zoom, 0.9) };
+    this.renderPanel();
+    this.renderLegend();
+  }
+
+  /** places of a category ordered nearest first, so cycling starts close to you */
+  private ordered(c: PoiCategory) {
+    const P = this.player;
+    return poisOf(c).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z));
+  }
+
+  /** next (or previous) place of a category; starts at the nearest */
+  cycleCategory(c: PoiCategory, dir = 1) {
+    const list = this.ordered(c);
+    if (!list.length) return;
+    const i = this.selected?.category === c ? list.indexOf(this.selected) : -1;
+    this.select(list[i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length]);
+  }
+
+  /** previous or next place in the selection's category, or the nearest place of any kind */
+  step(dir: number) {
+    if (this.selected) { this.cycleCategory(this.selected.category, dir); return; }
+    const P = this.player;
+    const near = [...POIS].sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+    if (near) this.select(near);
+  }
+
+  /** Escape / B: close the panel first, then the map. Returns true if it closed something here */
+  private back() {
+    if (this.selected) { this.select(null); return true; }
+    return false;
   }
 
   toggle(force?: boolean) {
@@ -270,7 +391,12 @@ export class BigMap {
     if (this.open) {
       this.resize();
       this.cx = this.player.x; this.cz = this.player.z;
+      this.fly = null;
       this.setZoom(Math.min(this.cv.width, this.cv.height) / 1600);
+      if (this.selected) this.selRoad = this.roadDistance(this.selected.entrance);
+      this.renderLegend();
+      this.renderPanel();
+      this.renderHelp();
       document.exitPointerLock?.();
     }
   }
@@ -281,19 +407,127 @@ export class BigMap {
     this.cv.height = Math.round(innerHeight * dpr);
   }
 
-  /** keyboard handling while open (called each frame by the game) */
-  keys(down: (...c: string[]) => boolean, hit: (c: string) => boolean, dt: number) {
+  private setPadMode(on: boolean) {
+    if (on === this.padMode) return;
+    this.padMode = on;
+    this.el.classList.toggle('pad', on);
+    this.renderHelp();
+  }
+
+  private renderHelp() {
+    this.help.innerHTML = this.padMode
+      ? `<b>L-stick</b> pan &nbsp; <b>RT / LT</b> zoom &nbsp; <b>A</b> select / waypoint &nbsp; <b>LB / RB</b> previous / next &nbsp; <b>D-pad</b> category &nbsp; <b>X</b> clear waypoint &nbsp; <b>Y</b> center on you &nbsp; <b>B</b> back`
+      : `<b>Click icon</b> select &nbsp; <b>Click map</b> waypoint &nbsp; <b>Right-click</b> clear &nbsp; <b>Drag</b> pan &nbsp; <b>Scroll / Q E</b> zoom &nbsp; <b>1-3</b> category &nbsp; <b>Z / X</b> previous / next &nbsp; <b>Enter</b> waypoint &nbsp; <b>Space</b> you &nbsp; <b>M / Esc</b> close`;
+  }
+
+  private renderLegend() {
+    let h = '<div class="bm-lh">Places</div>';
+    for (const c of CATEGORIES) {
+      const n = poisOf(c.id).length;
+      const on = this.selected?.category === c.id;
+      h += `<div class="bm-cat${on ? ' on' : ''}" data-cat="${c.id}" style="--c:${c.color}">
+        <button data-act="cat" data-cat="${c.id}" data-dir="-1" title="Previous">‹</button>
+        <span class="bm-row" data-act="cat" data-cat="${c.id}" data-dir="1"><i></i>${c.label}<em>${n}</em></span>
+        <button data-act="cat" data-cat="${c.id}" data-dir="1" title="Next">›</button>
+        <kbd>${c.key}</kbd></div>`;
+    }
+    h += `<div class="bm-roads">
+        <div><i style="background:#f0b43c"></i>Turnpike / ramps</div>
+        <div><i style="background:#5b5f69"></i>Streets</div>
+        <div><i style="background:#c13bff"></i>GPS route</div></div>`;
+    this.legend.innerHTML = h;
+  }
+
+  private renderPanel() {
+    const p = this.selected;
+    this.panel.classList.toggle('hidden', !p);
+    if (!p) return;
+    const c = categoryInfo(p.category);
+    const P = this.player;
+    const straight = Math.hypot(p.entrance.x - P.x, p.entrance.z - P.z);
+    const isWp = this.waypointPoi === p;
+    const road = isWp && this.route ? routeLen(this.route) : this.selRoad;
+    const list = poisOf(p.category);
+    this.panel.style.setProperty('--c', c.color);
+    this.panel.innerHTML = `
+      <button class="bm-x" data-act="close" title="Close (Esc)">×</button>
+      <div class="bm-chip">${c.one}${list.length > 1 ? ` · ${this.ordered(p.category).indexOf(p) + 1} of ${list.length}` : ''}</div>
+      <div class="bm-name">${esc(p.name)}</div>
+      <div class="bm-where">${esc(p.district)} · ${esc(p.sub)}</div>
+      <div class="bm-dist"><b>${this.fmt(straight)}</b> away${road != null ? ` · <b>${this.fmt(road)}</b> by road` : ''}</div>
+      <p>${esc(p.blurb)}</p>
+      ${p.list?.length ? `<div class="bm-lt">${esc(p.listTitle ?? '')}</div><ul>${p.list.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+      <div class="bm-acts">
+        <button data-act="prev" title="Previous (Z)">‹</button>
+        <button class="bm-wp${isWp ? ' on' : ''}" data-act="wp">${isWp ? 'Remove waypoint' : 'Set waypoint'} <kbd>Enter</kbd></button>
+        <button data-act="next" title="Next (X)">›</button>
+      </div>`;
+  }
+
+  /** keyboard and gamepad while open (called each frame); returns true when the map should close */
+  keys(down: (...c: string[]) => boolean, hit: (c: string) => boolean, dt: number, gp: Gamepad | null = null): boolean {
+    let close = false;
+    // gamepad: edge-detected buttons, stick pan, trigger zoom
+    const pressed = (i: number) => !!gp?.buttons[i]?.pressed;
+    const tap = (i: number) => pressed(i) && !this.padWas[i];
+    let panX = 0, panZ = 0, zoomIn = 0;
+    if (gp) {
+      const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
+      if (Math.abs(ax) > 0.15) panX = ax;
+      if (Math.abs(ay) > 0.15) panZ = ay;
+      zoomIn = (gp.buttons[PAD.RT]?.value ?? 0) - (gp.buttons[PAD.LT]?.value ?? 0);
+      const ry = gp.axes[3] ?? 0;
+      if (Math.abs(ry) > 0.2) zoomIn -= ry;
+      if (panX || panZ || Math.abs(zoomIn) > 0.05 || gp.buttons.some((b) => b.pressed)) this.setPadMode(true);
+      if (this.padMode) {
+        const c = this.toWorld(this.cv.width / 2, this.cv.height / 2);
+        this.hover = c;
+        this.hoverPoi = this.poiAt(this.cv.width / 2, this.cv.height / 2);
+      }
+      if (tap(PAD.A)) {
+        if (this.hoverPoi && this.hoverPoi !== this.selected) this.select(this.hoverPoi);
+        else if (this.selected) this.toggleWaypoint();
+        else if (this.hover) this.setWaypoint(this.hover);
+      }
+      if (tap(PAD.B) && !this.back()) close = true;
+      if (tap(PAD.X)) this.setWaypoint(null);
+      if (tap(PAD.Y)) this.fly = { x: this.player.x, z: this.player.z, zoom: this.zoom };
+      if (tap(PAD.LB) || tap(PAD.LEFT)) this.step(-1);
+      if (tap(PAD.RB) || tap(PAD.RIGHT)) this.step(1);
+      if (tap(PAD.UP) || tap(PAD.DOWN)) {
+        const i = CATEGORIES.findIndex((c) => c.id === this.selected?.category);
+        const n = CATEGORIES.length;
+        this.cycleCategory(CATEGORIES[i < 0 ? 0 : (i + (tap(PAD.UP) ? -1 : 1) + n) % n].id);
+      }
+      this.padWas = gp.buttons.map((b) => b.pressed);
+    }
     const pan = (600 / this.zoom) * dt;
-    if (down('KeyW', 'ArrowUp')) this.cz -= pan;
-    if (down('KeyS', 'ArrowDown')) this.cz += pan;
-    if (down('KeyA', 'ArrowLeft')) this.cx -= pan;
-    if (down('KeyD', 'ArrowRight')) this.cx += pan;
-    if (down('Equal', 'NumpadAdd', 'KeyE')) this.setZoom(this.zoom * (1 + dt * 2));
-    if (down('Minus', 'NumpadSubtract', 'KeyQ')) this.setZoom(this.zoom / (1 + dt * 2));
-    if (hit('Space')) { this.cx = this.player.x; this.cz = this.player.z; }
-    if (hit('Enter') && this.hover) this.setWaypoint(this.hover);
+    const kx = (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0) + panX;
+    const kz = (down('KeyS', 'ArrowDown') ? 1 : 0) - (down('KeyW', 'ArrowUp') ? 1 : 0) + panZ;
+    if (kx || kz) { this.fly = null; this.cx += kx * pan; this.cz += kz * pan; }
+    const kzoom = (down('Equal', 'NumpadAdd', 'KeyE') ? 1 : 0) - (down('Minus', 'NumpadSubtract', 'KeyQ') ? 1 : 0) + zoomIn;
+    if (kzoom) { if (this.fly) this.fly.zoom = this.zoom; this.setZoom(this.zoom * (1 + dt * 2 * Math.abs(kzoom)) ** Math.sign(kzoom)); }
+    if (hit('Space')) this.fly = { x: this.player.x, z: this.player.z, zoom: this.zoom };
+    for (const c of CATEGORIES) if (hit('Digit' + c.key) || hit('Numpad' + c.key)) this.cycleCategory(c.id, down('ShiftLeft', 'ShiftRight') ? -1 : 1);
+    if (hit('KeyZ') || hit('BracketLeft') || hit('PageUp')) this.step(-1);
+    if (hit('KeyX') || hit('BracketRight') || hit('PageDown')) this.step(1);
+    if (hit('Enter') || hit('NumpadEnter')) {
+      if (this.selected) this.toggleWaypoint();
+      else if (this.hoverPoi) this.select(this.hoverPoi);
+      else if (this.hover) this.setWaypoint(this.hover);
+    }
+    if (hit('Backspace') || hit('Delete')) this.setWaypoint(null);
+    if (hit('Escape') && !this.back()) close = true;
+    if (this.fly) {
+      const k = Math.min(1, dt * 7);
+      this.cx += (this.fly.x - this.cx) * k;
+      this.cz += (this.fly.z - this.cz) * k;
+      this.setZoom(this.zoom + (this.fly.zoom - this.zoom) * k);
+      if (Math.hypot(this.fly.x - this.cx, this.fly.z - this.cz) * this.zoom < 0.5 && Math.abs(this.fly.zoom - this.zoom) < 0.005) this.fly = null;
+    }
     this.cx = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, this.cx));
     this.cz = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, this.cz));
+    return close;
   }
 
   draw(t: number) {
@@ -309,8 +543,8 @@ export class BigMap {
     c.imageSmoothingEnabled = true;
     c.drawImage(this.base.canvas, 0, 0);
     c.restore();
-    const S = (x: number, z: number): [number, number] => [W / 2 + (x - this.cx) * this.zoom, H / 2 + (z - this.cz) * this.zoom];
-    const ui = Math.min(2, Math.max(1, W / 1600));
+    const S = (x: number, z: number) => this.toScreen(x, z);
+    const ui = this.ui;
     // route
     if (this.route && this.route.length > 1) {
       c.lineCap = 'round'; c.lineJoin = 'round';
@@ -356,26 +590,45 @@ export class BigMap {
         c.restore();
       }
     }
-    // garages and other places
-    for (const b of BLIPS) {
-      const [x, y] = S(b.x, b.z);
-      if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
-      drawBlip(c, x, y, b.kind, 11 * ui);
-      if (this.zoom > 0.6) {
-        c.font = `600 ${Math.round(13 * ui)}px Oswald, sans-serif`;
-        c.lineWidth = 3 * ui; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.fillStyle = '#fff';
-        c.strokeText(b.name.toUpperCase(), x, y + 26 * ui); c.fillText(b.name.toUpperCase(), x, y + 26 * ui);
-      }
+    // the selected place's entrance: a dashed lead from the icon to where the GPS goes
+    const sel = this.selected;
+    if (sel && Math.hypot(sel.entrance.x - sel.x, sel.entrance.z - sel.z) * this.zoom > 18 * ui) {
+      const [x0, y0] = S(sel.x, sel.z), [x1, y1] = S(sel.entrance.x, sel.entrance.z);
+      c.strokeStyle = '#fff'; c.lineWidth = 2 * ui; c.setLineDash([5 * ui, 4 * ui]);
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]);
+      c.fillStyle = categoryInfo(sel.category).color; c.strokeStyle = '#fff';
+      c.beginPath(); c.arc(x1, y1, 4.5 * ui, 0, Math.PI * 2); c.fill(); c.stroke();
     }
     // waypoint
     if (this.waypoint) {
       const [x, y] = S(this.waypoint.x, this.waypoint.z);
-      const pulse = 1 + Math.sin(t * 5) * 0.15;
-      c.fillStyle = '#c13bff'; c.strokeStyle = '#fff'; c.lineWidth = 2.5 * ui;
-      c.beginPath();
-      c.moveTo(x, y); c.lineTo(x - 9 * ui * pulse, y - 20 * ui * pulse); c.arc(x, y - 22 * ui * pulse, 9 * ui * pulse, Math.PI * 0.85, Math.PI * 0.15); c.closePath();
-      c.fill(); c.stroke();
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y - 22 * ui * pulse, 3.5 * ui, 0, Math.PI * 2); c.fill();
+      drawPin(c, x, y, 9 * ui * (1 + Math.sin(t * 5) * 0.12));
+    }
+    // places: icons stay the same size on screen; names show when zoomed in, hovered or picked
+    const order = [...POIS].sort((a, b) => (a === sel || a === this.hoverPoi ? 1 : 0) - (b === sel || b === this.hoverPoi ? 1 : 0));
+    for (const p of order) {
+      const [x, y] = S(p.x, p.z);
+      if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
+      const hov = p === this.hoverPoi, picked = p === sel, lit = this.legendHover === p.category;
+      const glow = picked ? 0.6 + Math.sin(t * 4) * 0.4 : lit ? 0.5 : 0;
+      drawPoiIcon(c, x, y, p, 11 * ui, glow, hov || picked ? 1.25 : 1);
+      if (this.zoom > 0.6 || hov || picked || lit) {
+        const name = p.name.toUpperCase();
+        c.font = `600 ${Math.round(13 * ui)}px Oswald, sans-serif`;
+        const ty = y + 28 * ui;
+        if (hov || picked) {
+          const w = c.measureText(name).width + 14 * ui;
+          c.fillStyle = 'rgba(12,6,24,0.85)';
+          c.fillRect(x - w / 2, ty - 13 * ui, w, 18 * ui);
+          c.fillStyle = categoryInfo(p.category).color;
+          c.fillRect(x - w / 2, ty + 5 * ui - 2 * ui, w, 2 * ui);
+          c.fillStyle = '#fff';
+          c.fillText(name, x, ty);
+        } else {
+          c.lineWidth = 3 * ui; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.fillStyle = '#fff';
+          c.strokeText(name, x, ty); c.fillText(name, x, ty);
+        }
+      }
     }
     // player arrow
     {
@@ -390,17 +643,26 @@ export class BigMap {
       c.fill(); c.stroke();
       c.restore();
     }
-    // hover crosshair + info
+    // cursor: a crosshair under the mouse, or the gamepad reticle at the centre
     if (this.hover) {
       const [x, y] = S(this.hover.x, this.hover.z);
-      c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1;
-      c.beginPath(); c.moveTo(x - 12, y); c.lineTo(x + 12, y); c.moveTo(x, y - 12); c.lineTo(x, y + 12); c.stroke();
-      const d = this.districtAt(this.hover.x, this.hover.z);
-      const n = this.net.nearest(this.hover.x, this.hover.z, 60);
+      if (this.padMode) {
+        c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2 * ui;
+        c.beginPath(); c.arc(x, y, 16 * ui, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.moveTo(x - 24 * ui, y); c.lineTo(x - 10 * ui, y); c.moveTo(x + 10 * ui, y); c.lineTo(x + 24 * ui, y);
+        c.moveTo(x, y - 24 * ui); c.lineTo(x, y - 10 * ui); c.moveTo(x, y + 10 * ui); c.lineTo(x, y + 24 * ui); c.stroke();
+      } else if (!this.hoverPoi) {
+        c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(x - 12, y); c.lineTo(x + 12, y); c.moveTo(x, y - 12); c.lineTo(x, y + 12); c.stroke();
+      }
+      const hp = this.hoverPoi;
+      const at = hp ?? this.hover;
+      const d = hp ? { name: hp.name, sub: `${hp.district} · ${hp.sub}` } : this.districtAt(at.x, at.z);
+      const n = hp ? null : this.net.nearest(at.x, at.z, 60);
       const street = n && n.d < 25 ? n.e.name : '';
-      const distP = Math.hypot(this.hover.x - this.player.x, this.hover.z - this.player.z);
-      this.info.innerHTML = `<div class="bm-d">${d.name}</div><div class="bm-s">${d.sub.toUpperCase()}${street ? ' · ' + street : ''}</div><div class="bm-m">${(distP / 1609).toFixed(2)} mi from you</div>` +
-        (this.waypoint && this.route ? `<div class="bm-w">Waypoint · ${(routeLen(this.route) / 1609).toFixed(2)} mi by road</div>` : '');
+      const distP = Math.hypot(at.x - this.player.x, at.z - this.player.z);
+      this.info.innerHTML = `<div class="bm-d">${esc(d.name)}</div><div class="bm-s">${esc(d.sub.toUpperCase())}${street ? ' · ' + esc(street) : ''}</div><div class="bm-m">${this.fmt(distP)} from you</div>` +
+        (this.waypoint && this.route ? `<div class="bm-w">Waypoint${this.waypointPoi ? ' · ' + esc(this.waypointPoi.name) : ''} · ${this.fmt(routeLen(this.route))} by road</div>` : '');
     }
   }
 }

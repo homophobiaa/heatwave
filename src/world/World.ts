@@ -17,7 +17,7 @@ import type { Col } from '../physics/Colliders';
 import { Detail } from './Detail';
 import { Life } from './Life';
 import { Garages } from '../garage/Garages';
-import { BLIPS } from '../ui/Blips';
+import { registerPois } from './pois';
 import { Dealers } from '../dealer/Dealers';
 import { mergeGeos } from '../utils/mergeGeos';
 
@@ -91,10 +91,9 @@ export class World {
     // tuning garages claim their plots before the buildings fill the lots
     this.garages = new Garages(this.net, this.colliders).build();
     this.group.add(this.garages.group);
-    for (const g of this.garages.list) BLIPS.push({ x: g.front.x, z: g.front.z, kind: 'garage', name: g.name });
     this.dealers = new Dealers(this.net, this.colliders).build();
     this.group.add(this.dealers.group);
-    for (const d of this.dealers.list) BLIPS.push({ x: d.front.x, z: d.front.z, kind: 'dealer', name: d.name });
+    registerPois(this.net, this.garages.list, this.dealers.list);
     const bs = new BuildingSystem(this.net, this.colliders, spots);
     bs.generate();
     this.buildingCount = bs.count;

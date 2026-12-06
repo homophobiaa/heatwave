@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { perfStats } from '../vehicles/Performance';
 import { baseConfig } from '../vehicles/Vehicles';
-import { specLine, type VehicleDef, type VehicleClass } from '../vehicles/VehicleDef';
+import { specLine, CLASS_LABEL, type VehicleDef } from '../vehicles/VehicleDef';
 import { PAINTS } from '../vehicles/CarMods';
 import { DEALER_CONFIG } from '../config';
 import type { Dealer } from './Dealers';
@@ -17,11 +17,6 @@ export interface DealerHost {
   /** how far the camera can go from a point along a direction before meeting the room or a prop */
   reach(d: Dealer, from: THREE.Vector3, dir: THREE.Vector3, far: number): number;
 }
-
-const CLASS_LABEL: Record<VehicleClass, string> = {
-  economy: 'Everyday', utility: 'Work & Utility', suv: 'SUVs', executive: 'Executive', classic: 'Classics',
-  muscle: 'Muscle', sports: 'Sports', electric: 'Electric', luxury: 'Luxury', super: 'Supercars', hyper: 'Hypercars',
-};
 
 /** camera views round the turntable: yaw from the car's nose, distance, height, look height */
 const VIEWS: { name: string; v: [number, number, number, number] }[] = [

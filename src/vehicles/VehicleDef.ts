@@ -14,6 +14,12 @@ export type VehicleClass =
   | 'economy' | 'muscle' | 'classic' | 'executive' | 'luxury' | 'suv'
   | 'sports' | 'super' | 'hyper' | 'utility' | 'electric';
 
+/** a class's name as shown in showrooms and on the map */
+export const CLASS_LABEL: Record<VehicleClass, string> = {
+  economy: 'Everyday', utility: 'Work & Utility', suv: 'SUVs', executive: 'Executive', classic: 'Classics',
+  muscle: 'Muscle', sports: 'Sports', electric: 'Electric', luxury: 'Luxury', super: 'Supercars', hyper: 'Hypercars',
+};
+
 export type Drive = 'RWD' | 'FWD' | 'AWD';
 
 /** shape of the torque curve below the power limit */

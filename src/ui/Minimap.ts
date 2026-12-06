@@ -1,12 +1,14 @@
 import { WORLD_HALF } from '../world/geo';
 import type { BaseMap, Pt } from './WorldMap';
-import { BLIPS, drawBlip } from './Blips';
+import { POIS, drawPoiIcon, drawPin, type Poi } from './poi';
 
 /** Radar: the detailed base map drawn rotated around the player, with GPS route and waypoint blip */
 export class Minimap {
   private ctx: CanvasRenderingContext2D;
   route: Pt[] | null = null;
   waypoint: Pt | null = null;
+  /** the place the waypoint leads to: its icon stays on the radar's edge at any distance */
+  waypointPoi: Poi | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private base: BaseMap) {
     this.ctx = canvas.getContext('2d')!;
@@ -37,26 +39,28 @@ export class Minimap {
       }
     }
     c.restore();
-    // garages and other places: shown within 450 m, held at the radar's edge
-    {
-      const a = camYaw + Math.PI;
-      for (const b of BLIPS) {
-        const dx = (b.x - x) * zoom, dz = (b.z - z) * zoom;
-        if (Math.hypot(b.x - x, b.z - z) > 450) continue;
-        const sx = Math.max(10, Math.min(W - 10, ox + dx * Math.cos(a) - dz * Math.sin(a)));
-        const sy = Math.max(10, Math.min(H - 10, oy + dx * Math.sin(a) + dz * Math.cos(a)));
-        drawBlip(c, sx, sy, b.kind, 8);
-      }
+    // places, the same icons as the full map: shown within 450 m (the waypoint's at any distance), held at the radar's edge
+    const a = camYaw + Math.PI;
+    const onRadar = (px: number, pz: number, m: number) => {
+      const dx = (px - x) * zoom, dz = (pz - z) * zoom;
+      const sx = ox + dx * Math.cos(a) - dz * Math.sin(a), sy = oy + dx * Math.sin(a) + dz * Math.cos(a);
+      const cx = Math.max(m, Math.min(W - m, sx)), cy = Math.max(m, Math.min(H - m, sy));
+      return { sx: cx, sy: cy, edge: cx !== sx || cy !== sy };
+    };
+    for (const p of POIS) {
+      if (p !== this.waypointPoi && Math.hypot(p.x - x, p.z - z) > 450) continue;
+      const r = onRadar(p.x, p.z, 10);
+      drawPoiIcon(c, r.sx, r.sy, p, 8, p === this.waypointPoi ? 0.7 : 0);
     }
-    // waypoint blip (clamped to the radar edge)
+    // waypoint: the map's pin when on the radar, a dot on the edge pointing at it otherwise
     if (this.waypoint) {
-      const a = camYaw + Math.PI;
-      const dx = (this.waypoint.x - x) * zoom, dz = (this.waypoint.z - z) * zoom;
-      let sx = ox + dx * Math.cos(a) - dz * Math.sin(a);
-      let sy = oy + dx * Math.sin(a) + dz * Math.cos(a);
-      sx = Math.max(8, Math.min(W - 8, sx)); sy = Math.max(8, Math.min(H - 8, sy));
-      c.fillStyle = '#c13bff'; c.strokeStyle = '#fff'; c.lineWidth = 2;
-      c.beginPath(); c.arc(sx, sy, 6, 0, Math.PI * 2); c.fill(); c.stroke();
+      const r = onRadar(this.waypoint.x, this.waypoint.z, 8);
+      if (!r.edge) drawPin(c, r.sx, r.sy, 5.5);
+      else if (!this.waypointPoi) {
+        // off the radar: a dot on the edge (a place's own icon already marks the way)
+        c.fillStyle = '#c13bff'; c.strokeStyle = '#fff'; c.lineWidth = 2;
+        c.beginPath(); c.arc(r.sx, r.sy, 6, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
     }
     // player arrow
     c.save();

@@ -135,15 +135,21 @@ export class Game {
     this.minimap = new Minimap($('minimap') as HTMLCanvasElement, base);
     this.router = new Router(this.world.net);
     this.bigmap = new BigMap(base, this.world.net, districtAt);
-    this.bigmap.onWaypoint = (p) => {
+    this.bigmap.units = () => this.units;
+    this.bigmap.roadDistance = (to) => {
+      const P = this.focus();
+      return this.router.route({ x: P.x, z: P.z }, to)?.length ?? null;
+    };
+    this.bigmap.onWaypoint = (p, poi) => {
       this.waypoint = p;
       this.routeTimer = 0;
       this.route = null;
       if (p) this.updateRoute();
       this.minimap.waypoint = p;
+      this.minimap.waypointPoi = poi;
       this.minimap.route = this.route;
       this.bigmap.route = this.route;
-      this.toast(p ? 'WAYPOINT SET' : 'WAYPOINT CLEARED');
+      this.toast(p ? (poi ? `WAYPOINT · ${poi.name.toUpperCase()}` : 'WAYPOINT SET') : 'WAYPOINT CLEARED');
     };
     this.traffic = new Traffic(this.world.net, this.scene);
     this.foot = new OnFoot(this.world.net, this.world.colliders);
@@ -288,10 +294,11 @@ export class Game {
     const P = this.focus();
     const straight = Math.hypot(this.waypoint.x - P.x, this.waypoint.z - P.z);
     if (straight < 20) {
+      const arrived = this.bigmap.waypointPoi;
       this.waypoint = null; this.route = null;
-      this.minimap.waypoint = null; this.minimap.route = null;
-      this.bigmap.waypoint = null; this.bigmap.route = null;
-      this.toast('DESTINATION REACHED');
+      this.minimap.waypoint = null; this.minimap.waypointPoi = null; this.minimap.route = null;
+      this.bigmap.waypoint = null; this.bigmap.waypointPoi = null; this.bigmap.route = null;
+      this.toast(arrived ? `ARRIVED · ${arrived.name.toUpperCase()}` : 'DESTINATION REACHED');
       el.classList.remove('show');
       return;
     }
@@ -711,13 +718,14 @@ export class Game {
     this.input.poll();
     const inp = this.input;
     const back = !!inp.gamepad?.buttons[8]?.pressed;
+    if (this.bigmap) {
+      const P0 = this.focus();
+      this.bigmap.player = { x: P0.x, z: P0.z, heading: this.onFoot ? this.foot.heading : this.car.ih };
+    }
     if (this.started && !this.paused && (inp.hit('KeyM') || inp.hit('Tab') || (back && !this.backWas))) this.bigmap.toggle();
     this.backWas = back;
     if (this.bigmap?.open) {
-      const P0 = this.focus();
-      this.bigmap.player = { x: P0.x, z: P0.z, heading: this.onFoot ? this.foot.heading : this.car.ih };
-      if (inp.hit('Escape')) this.bigmap.toggle(false);
-      this.bigmap.keys((...c: string[]) => inp.down(...c), (c: string) => inp.hit(c), dt);
+      if (this.bigmap.keys((...c: string[]) => inp.down(...c), (c: string) => inp.hit(c), dt, inp.gamepad)) this.bigmap.toggle(false);
       this.bigmap.draw(performance.now() / 1000);
       this.last = performance.now();
       inp.endFrame();
