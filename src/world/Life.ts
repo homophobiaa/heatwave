@@ -1,37 +1,12 @@
 import * as THREE from 'three';
-import { GeoBuilder } from '../utils/GeoBuilder';
 import { RNG } from '../utils/math';
 import { RoadNetwork, SIDEWALK_Y, type SurfaceInfo } from './roads/RoadNetwork';
 import { KINDS, type RoadEdge } from './roads/roadTypes';
 import { shoreEast, terrainHeight, landSD } from './geo';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { COMBAT_CONFIG } from '../config';
-
-const SHIRTS = [0xffffff, 0xff5c8a, 0x2ec4b6, 0xffbe3d, 0x6a5cff, 0xff7f50, 0x1d3557, 0xe9c46a, 0xf4a261, 0x90be6d, 0x111111, 0xf1faee];
-const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0xa86b3c];
-
-function personGeo() {
-  // tinted part (shirt) and untinted part (skin, legs, hair) share one origin at the feet
-  const shirt = new GeoBuilder();
-  shirt.setColor(0xffffff);
-  shirt.box(0, 1.17, 0, 0.42, 0.56, 0.24);
-  shirt.box(-0.26, 1.18, 0, 0.1, 0.48, 0.12);
-  shirt.box(0.26, 1.18, 0, 0.1, 0.48, 0.12);
-  const rest = new GeoBuilder();
-  rest.setColor(0x2b2f3a);
-  rest.box(-0.1, 0.45, 0, 0.15, 0.9, 0.17);
-  rest.box(0.1, 0.45, 0, 0.15, 0.9, 0.17);
-  rest.setColor(0xffffff); // skin, tinted per-skin mesh
-  return { shirt: shirt.build(), rest: rest.build() };
-}
-function headGeo() {
-  const b = new GeoBuilder();
-  b.setColor(0xffffff);
-  b.geometry(new THREE.IcosahedronGeometry(0.13, 1), new THREE.Matrix4().makeTranslation(0, 1.62, 0));
-  b.box(-0.26, 0.9, 0, 0.08, 0.12, 0.09);
-  b.box(0.26, 0.9, 0, 0.08, 0.12, 0.09);
-  return b.build();
-}
+import { Crowd, Pose, packLook, randomLook, type CrowdLook } from '../characters/Crowd';
+import { Part, bit } from '../characters/Body';
 
 interface Ped {
   e: RoadEdge; s: number; off: number; dir: number; speed: number; phase: number;
@@ -42,15 +17,23 @@ interface Ped {
   down: number; fall: number; kx: number; kz: number; ky: number; kvx: number; kvz: number;
   /** running away from a threat */
   panic: number;
+  /** appearance, held pose, gait phase (rad) and smoothed gait speed (0 stand, 1 walk, 2 run) */
+  look: CrowdLook; pose: Pose; anim: number; gait: number;
 }
+
+interface BeachGoer { x: number; y: number; z: number; ang: number; lying: boolean; look: CrowdLook; pose: Pose }
+
+const TAU = Math.PI * 2;
+/** gait phase speed for a ground speed: one stride cycle per ~1.3 m walking, longer strides running */
+const strideRate = (v: number) => (TAU * v) / (1.3 + 0.25 * Math.max(0, v - 1.5));
+const gaitOf = (v: number) => Math.min(1, v / 1.0) + Math.min(1, Math.max(0, (v - 2.2) / 2.5));
 
 /** Pedestrians walking the sidewalks + people on the beach, and seagulls */
 export class Life {
   group = new THREE.Group();
   private peds: Ped[] = [];
-  private shirt!: THREE.InstancedMesh;
-  private legs!: THREE.InstancedMesh;
-  private heads!: THREE.InstancedMesh;
+  private beach: BeachGoer[] = [];
+  crowd!: Crowd;
   private birds!: THREE.InstancedMesh;
   private birdState: { cx: number; cz: number; r: number; h: number; sp: number; ph: number }[] = [];
   private rng = new RNG(808);
@@ -69,7 +52,11 @@ export class Life {
       const k = KINDS[e.kind];
       const side = r.pick([-1, 1]);
       const off = side * (e.halfW + 0.8 + r.next() * (k.sidewalk - 1.6));
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing: r.chance(0.12), down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0 });
+      const standing = r.chance(0.14);
+      const lk = randomLook(r);
+      const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
+      if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
     }
     // beach-goers (static, standing or lying)
     const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];
@@ -79,28 +66,13 @@ export class Life {
       if (landSD(x, z) < -0.5) continue;
       beach.push({ x, z, ang: r.range(0, 6.28), lying: r.chance(0.45) });
     }
-    const n = this.peds.length + beach.length;
-    const pg = personGeo();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-    this.shirt = new THREE.InstancedMesh(pg.shirt, mat, n);
-    this.legs = new THREE.InstancedMesh(pg.rest, mat, n);
-    this.heads = new THREE.InstancedMesh(headGeo(), mat, n);
-    for (let i = 0; i < n; i++) {
-      this.shirt.setColorAt(i, new THREE.Color(r.pick(SHIRTS)));
-      this.heads.setColorAt(i, new THREE.Color(r.pick(SKIN)));
-      this.legs.setColorAt(i, new THREE.Color(r.pick([0x2b2f3a, 0x3d5a80, 0xe8e2d0, 0x111111, 0x8d99ae, 0xffffff])).multiplyScalar(3.2));
-    }
-    // beach people at the end of the buffers, set once
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-    beach.forEach((b, j) => {
-      const i = this.peds.length + j;
+    for (const b of beach) {
       const y = Math.max(terrainHeight(b.x, b.z), -0.2);
-      if (b.lying) q.setFromEuler(new THREE.Euler(-Math.PI / 2, b.ang, 0, 'YXZ'));
-      else q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.ang);
-      m.compose(new THREE.Vector3(b.x, y + (b.lying ? 0.15 : 0), b.z), q, one);
-      for (const im of [this.shirt, this.legs, this.heads]) im.setMatrixAt(i, m);
-    });
-    for (const im of [this.shirt, this.legs, this.heads]) { im.castShadow = true; im.frustumCulled = false; this.group.add(im); }
+      const lk = randomLook(r, true);
+      this.beach.push({ x: b.x, y: y + (b.lying ? 0.1 : 0), z: b.z, ang: b.ang, lying: b.lying, look: packLook(lk), pose: b.lying ? Pose.Sunbathe : r.pick([Pose.None, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.None]) });
+    }
+    this.crowd = new Crowd(this.peds.length + this.beach.length);
+    this.group.add(this.crowd.group);
     this.buildTowels(beach);
     this.buildBirds();
     return this;
@@ -230,6 +202,8 @@ export class Life {
     this.nearCount = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     const pos = new THREE.Vector3();
+    const crowd = this.crowd;
+    crowd.begin();
     for (let i = 0; i < this.peds.length; i++) {
       const p = this.peds[i];
       const dxp = p.x - px, dzp = p.z - pz;
@@ -239,14 +213,12 @@ export class Life {
         p.down = 0; p.fall = 0; p.panic = 0;
         p.s += p.dir * p.speed * dt;
         if (p.s < 0 || p.s > p.e.length) { p.dir *= -1; p.s = Math.max(0, Math.min(p.e.length, p.s)); }
-        m.makeScale(0, 0, 0);
-        this.shirt.setMatrixAt(i, m); this.legs.setMatrixAt(i, m); this.heads.setMatrixAt(i, m);
         const pt = this.net.pointAt(p.e, p.s);
         p.x = pt.x - pt.tz * p.off; p.z = pt.z + pt.tx * p.off;
         continue;
       }
       this.nearCount++;
-      let bob = 0, tilt = 0;
+      let tilt = 0, v = 0;
       if (p.down > 0 || p.fall > 0) {
         // knocked down: topple backwards, slide, lie still, then get up and run
         if (p.down > 0) {
@@ -275,7 +247,7 @@ export class Life {
         p.x += p.fvx * dt; p.z += p.fvz * dt;
         p.fvx *= 1 - dt * 2; p.fvz *= 1 - dt * 2;
         p.ang = Math.atan2(p.fvx, p.fvz);
-        bob = Math.abs(Math.sin(t * 16 + p.phase)) * 0.12;
+        v = Math.max(4.5, Math.hypot(p.fvx, p.fvz));
         if (p.flee <= 0) { // return to path
           const pt = this.net.pointAt(p.e, p.s);
           p.x = pt.x - pt.tz * p.off; p.z = pt.z + pt.tx * p.off;
@@ -291,7 +263,7 @@ export class Life {
         p.x = pt.x - pt.tz * p.off; p.z = pt.z + pt.tx * p.off;
         p.y = pt.h + SIDEWALK_Y;
         p.ang = Math.atan2(pt.tx * p.dir, pt.tz * p.dir) + (p.standing && !running ? 1.2 : 0);
-        bob = running ? Math.abs(Math.sin(t * 15 + p.phase)) * 0.1 : p.standing ? 0 : Math.abs(Math.sin(t * 6 * p.speed + p.phase)) * 0.05;
+        v = running ? 5.2 : p.standing ? 0 : p.speed;
         // react to the player car
         if (d2 < 49 && speed > 2.5) {
           const d = Math.sqrt(d2) || 1;
@@ -299,12 +271,20 @@ export class Life {
           else { p.flee = 1.1; p.fvx = (dxp / d) * 5.5; p.fvz = (dzp / d) * 5.5; }
         }
       }
-      q.setFromEuler(new THREE.Euler(tilt ? -tilt : 0, p.ang, 0, 'YXZ'));
-      pos.set(p.x, p.y + bob + (tilt ? 0.15 : 0), p.z);
-      m.compose(pos, q, one);
-      this.shirt.setMatrixAt(i, m); this.legs.setMatrixAt(i, m); this.heads.setMatrixAt(i, m);
+      // gait: phase advances with the distance covered; speed eases between stand, walk and run
+      p.anim = (p.anim + strideRate(v) * dt) % (TAU * 64);
+      p.gait += (gaitOf(v) - p.gait) * Math.min(1, dt * 6);
+      const down = p.fall > 0.25;
+      const pose = down ? Pose.Limp : p.panic > 0 || p.flee > 0 ? Pose.None : p.pose;
+      const lookYaw = p.standing && !down ? Math.sin(t * 0.25 + p.phase) * 0.45 : 0;
+      crowd.add(p.look, Math.sqrt(d2), p.x, p.y + (tilt ? 0.11 * Math.sin(tilt) : 0), p.z, p.ang, tilt, p.anim, down ? 0 : p.gait, pose, lookYaw);
     }
-    for (const im of [this.shirt, this.legs, this.heads]) im.instanceMatrix.needsUpdate = true;
+    for (const b of this.beach) {
+      const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
+      if (d2 > 260 * 260) continue;
+      crowd.add(b.look, Math.sqrt(d2), b.x, b.y, b.z, b.ang, b.lying ? Math.PI / 2 : 0, 0, 0, b.pose, 0);
+    }
+    crowd.end();
     // birds
     this.birdState.forEach((b, i) => {
       const a = t * b.sp + b.ph;

@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import { clamp } from '../utils/math';
+import { buildBodyParts, LODS, PIVOTS, PARENT, BONE_COUNT, Bone, Part, bit, type Look } from './Body';
+import { buildGun, MUZZLE } from '../weapons/GunModel';
+import { FOOT_CONFIG, type WeaponId } from '../config';
+
+/** the player's look: pink shirt, cream trousers, shades (the game's established outfit) */
+export const PLAYER_LOOK: Look = {
+  mask: bit(Part.TorsoM) | bit(Part.SleeveShort) | bit(Part.Trousers) | bit(Part.HairShort) | bit(Part.Shades) | bit(Part.Brows),
+  skin: 0xd9a066, top: 0xff4f8b, bottom: 0xf2efe6, shoes: 0x1a1a1a, hair: 0x1b120c, accent: 0xffffff,
+  build: 1.04, height: 1.0,
+};
+
+const TAU = Math.PI * 2;
+const strideRate = (v: number) => (TAU * v) / (1.3 + 0.25 * Math.max(0, v - 1.5));
+
+/**
+ * Posable character: the detailed body split per bone into a joint hierarchy. Its walk and run
+ * cycle matches the crowd's shader animation; on top of it come aiming, holding a gun, recoil,
+ * jumping and landing.
+ */
+export class CharacterVisual {
+  root = new THREE.Group();
+  private bones: THREE.Group[] = [];
+  /** target joint angles (x pitch, y yaw, z roll) for this frame */
+  private E = Array.from({ length: BONE_COUNT }, () => new THREE.Vector3());
+  private cycle = 0;
+  private walkW = 0; private runW = 0;
+  private t = 0;
+  /** gun held in the right hand; one mesh per weapon, only the current one visible */
+  private hand = new THREE.Group();
+  private guns = new Map<WeaponId, THREE.Mesh>();
+  private weapon: WeaponId | null = null;
+  /** 0 = relaxed, 1 = arms up aiming */
+  aim = 0;
+  /** aim pitch in radians (+ = up) */
+  aimPitch = 0;
+  private kick = 0;
+
+  constructor(look: Look = PLAYER_LOOK) {
+    const parts = buildBodyParts(LODS[0], look);
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
+    for (let b = 0; b < BONE_COUNT; b++) {
+      const g = new THREE.Group();
+      g.rotation.order = 'YXZ';
+      const p = PIVOTS[b], par = PARENT[b];
+      if (par < 0) g.position.set(p[0], p[1], p[2]);
+      else { const q = PIVOTS[par]; g.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
+      const mesh = new THREE.Mesh(parts[b], mat);
+      mesh.castShadow = true;
+      g.add(mesh);
+      this.bones.push(g);
+      (par < 0 ? this.root : this.bones[par]).add(g);
+    }
+    this.root.scale.setScalar(look.height);
+    this.root.children[0].scale.set(look.build, 1, 1 + (look.build - 1) * 0.8);
+    // the hand holder maps gun space (+Z barrel, +Y up) onto the hand: barrel along the fingers (-Y)
+    this.hand.position.set(0, -0.075, 0.012);
+    this.hand.rotation.x = Math.PI / 2;
+    this.bones[Bone.RHand].add(this.hand);
+  }
+
+  setWeapon(id: WeaponId | null) {
+    this.weapon = id;
+    if (id && !this.guns.has(id)) { const g = buildGun(id); this.guns.set(id, g); this.hand.add(g); }
+    this.guns.forEach((g, k) => (g.visible = k === id));
+  }
+
+  /** recoil kick of the arms */
+  recoil(amount: number) { this.kick = Math.min(0.5, this.kick + amount); }
+
+  /** world position of the current muzzle */
+  muzzle(out: THREE.Vector3) {
+    const g = this.weapon ? this.guns.get(this.weapon) : null;
+    if (!g) return out.copy(this.root.position).setY(this.root.position.y + 1.4);
+    this.root.updateMatrixWorld(true);
+    return out.copy(MUZZLE[this.weapon!]).applyMatrix4(g.matrixWorld);
+  }
+
+  /** the crowd's gait (kept in step with CrowdMaterial's shader) */
+  private gait() {
+    const E = this.E, s = Math.sin(this.cycle), c = Math.cos(this.cycle);
+    const W = this.walkW, Rn = this.runW, idle = 1 - W;
+    const br = Math.sin(this.t * 1.7);
+    const legA = 0.4 * W + 0.42 * Rn;
+    E[Bone.Pelvis].set(0.05 * Rn, -s * 0.07 * W, idle * 0.025 * Math.sin(this.t * 0.3));
+    E[Bone.Chest].set(0.025 * W + 0.17 * Rn + 0.01 * br * idle, s * 0.1 * W, -idle * 0.02 * Math.sin(this.t * 0.3));
+    E[Bone.Head].set(-0.04 * Rn, -s * 0.07 * W, 0);
+    for (const L of [true, false]) {
+      const k = L ? -1 : 1, cc = L ? c : -c;
+      const th = k * s * legA - 0.06 * W - 0.22 * Rn;
+      const kn = 0.04 + (0.6 * W + 0.8 * Rn) * Math.pow(Math.max(cc, 0), 1.4) + 0.03 * W + 0.2 * Rn;
+      E[L ? Bone.LThigh : Bone.RThigh].set(th, 0, (L ? 1 : -1) * (0.02 + idle * 0.02));
+      E[L ? Bone.LShin : Bone.RShin].set(kn, 0, 0);
+      E[L ? Bone.LFoot : Bone.RFoot].set(-(th + kn) * 0.75 + 0.2 * Math.max(0, k * s) * W, 0, 0);
+      const ka = L ? 1 : -1;
+      E[L ? Bone.LUpper : Bone.RUpper].set(ka * s * (0.32 * W + 0.5 * Rn) + 0.03 * br * idle, 0, ka * (0.07 + 0.12 * Rn));
+      E[L ? Bone.LFore : Bone.RFore].set(-(0.16 + 0.1 * W + 1.05 * Rn) - 0.2 * Math.max(0, -ka * s) * W, 0, 0);
+      E[L ? Bone.LHand : Bone.RHand].set(-0.1 * W, 0, 0);
+    }
+  }
+
+  /** jump state for the animation: vertical speed while airborne, and a 0..1 landing squash */
+  animate(dt: number, speed: number, airborne: boolean, vy = 0, land = 0) {
+    this.t += dt;
+    const E = this.E;
+    if (!airborne) this.cycle = (this.cycle + strideRate(speed) * dt) % (TAU * 64);
+    const wT = clamp(speed / 1.0, 0, 1), rT = clamp((speed - 2.2) / 2.5, 0, 1);
+    const kg = 1 - Math.exp(-dt * 8);
+    this.walkW += (wT - this.walkW) * kg; this.runW += (rT - this.runW) * kg;
+    this.gait();
+
+    // jumping: push-off tuck on the way up, legs reaching for the ground on the way down
+    if (airborne) {
+      const up = clamp(vy / FOOT_CONFIG.jumpSpeed, 0, 1), down = clamp(-vy / 6, 0, 1);
+      E[Bone.LThigh].set(-0.95 * up - 0.4 * down - 0.15, 0, 0.04);
+      E[Bone.LShin].set(1.3 * up + 0.35 * down + 0.2, 0, 0);
+      E[Bone.RThigh].set(0.3 * up - 0.15 * down, 0, -0.04);
+      E[Bone.RShin].set(0.7 * up + 0.3 * down + 0.15, 0, 0);
+      for (const [th, kn, ft] of [[Bone.LThigh, Bone.LShin, Bone.LFoot], [Bone.RThigh, Bone.RShin, Bone.RFoot]]) E[ft].set(-(E[th].x + E[kn].x) * 0.6, 0, 0);
+      E[Bone.LUpper].set(-0.7 * up - 0.3 * down, 0, 0.25 + 0.3 * down);
+      E[Bone.RUpper].set(0.3 * up - 0.3 * down, 0, -0.25 - 0.3 * down);
+      E[Bone.LFore].set(-0.7, 0, 0); E[Bone.RFore].set(-0.6, 0, 0);
+      E[Bone.Chest].x = 0.12;
+    } else if (land > 0) {
+      // landing: knees absorb the impact, hips drop, chest leans forward
+      for (const [th, kn, ft] of [[Bone.LThigh, Bone.LShin, Bone.LFoot], [Bone.RThigh, Bone.RShin, Bone.RFoot]]) {
+        E[th].x = E[th].x * (1 - land) - 0.75 * land;
+        E[kn].x = E[kn].x * (1 - land) + 1.25 * land;
+        E[ft].x = -(E[th].x + E[kn].x) * 0.95;
+      }
+      E[Bone.Chest].x += 0.3 * land;
+      E[Bone.LUpper].x -= 0.4 * land; E[Bone.RUpper].x -= 0.4 * land;
+    }
+
+    // guns: relaxed hold low and forward, or raised along the aim with the support hand on the grip
+    this.kick *= Math.exp(-dt * 14);
+    const a = this.weapon ? this.aim : 0;
+    if (this.weapon) {
+      const R = E[Bone.RUpper];
+      R.x = R.x * 0.3 - 0.32; E[Bone.RFore].x = -0.55;
+    }
+    const raise = -Math.PI / 2 - this.aimPitch - this.kick;
+    const two = this.weapon === 'pistol' ? 0.85 : 1;
+    const lerpE = (b: Bone, x: number, y: number, z: number, w: number) => { const e = E[b]; e.set(e.x + (x - e.x) * w, e.y + (y - e.y) * w, e.z + (z - e.z) * w); };
+    lerpE(Bone.RUpper, raise, 0.1, 0, a);
+    lerpE(Bone.RFore, 0, 0, 0, a);
+    lerpE(Bone.RHand, 0, 0, 0, a);
+    lerpE(Bone.LUpper, raise + 0.32, -0.62, 0, a * two);
+    lerpE(Bone.LFore, -0.62, -0.25, 0, a * two);
+    lerpE(Bone.Chest, E[Bone.Chest].x, 0.0, 0, a);
+
+    // ease the joints towards the targets (aim follows tightly)
+    const k = 1 - Math.exp(-dt * (airborne ? 18 : 14));
+    for (let b = 0; b < BONE_COUNT; b++) {
+      const r = this.bones[b].rotation, e = E[b];
+      const kk = a > 0.05 && (b === Bone.RUpper || b === Bone.RFore || b === Bone.LUpper || b === Bone.LFore) ? 1 : k;
+      r.x += (e.x - r.x) * kk; r.y += (e.y - r.y) * kk; r.z += (e.z - r.z) * kk;
+    }
+    // pelvis height: stride bob and the landing dip
+    const pel = this.bones[Bone.Pelvis];
+    const bob = airborne ? 0 : (Math.abs(Math.sin(this.cycle)) - 0.6) * (0.035 * this.walkW + 0.05 * this.runW);
+    pel.position.y = PIVOTS[Bone.Pelvis][1] + bob - land * 0.16;
+  }
+}

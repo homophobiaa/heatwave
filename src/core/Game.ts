@@ -202,6 +202,7 @@ export class Game {
     this.env.setQuality(this.quality);
     CULL_SCALE.v = q.propsDistance / 650;
     this.traffic.setDensity(q.traffic);
+    this.world.life.crowd.setDetail(q.crowd.near, q.crowd.nearMax, q.crowd.mid);
     if (live) this.world.palms.traverse((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).count = Math.floor(m.userData.full * q.vegetation); });
     if (this.visual.headlight) configureHeadlight(this.visual.headlight, this.visual.shape, q.headlightShadows);
   }
@@ -599,7 +600,7 @@ export class Game {
         ['Loose / parked cars', `${this.abandoned.length} / ${this.world.parked.length}`],
         ['Tyre smoke puffs', String(this.smoke.live)],
         ['Instanced chunks', `${inRange} in range <i>/ ${CULL_LIST.length}</i> · ${inView} in view`],
-        ['LOD', fmt.na('no LOD levels yet')],
+        ['Pedestrian LOD', `${life.crowd.stats[0]} full · ${life.crowd.stats[1]} medium · ${life.crowd.stats[2]} far <i>(${life.crowd.trianglesPerLod.map((t) => fmt.n(t)).join(' / ')} tris)</i>`],
         ['Streaming', fmt.na('world fully resident')],
       ];
     } });
