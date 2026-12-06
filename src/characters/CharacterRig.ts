@@ -142,10 +142,11 @@ export class CharacterVisual {
       fist.castShadow = true;
       fist.visible = false;
       this.bones[b].add(fist);
-      this.fists.push({ fist, open: this.bones[b].children[0] });
+      this.fists.push({ fist, open: this.bones[b].children[0], c: 0, wait: 1 + Math.random() * 4, flex: 0, hold: 0 });
     }
   }
-  private fists: { fist: THREE.Object3D; open: THREE.Object3D }[] = [];
+  /** c: 0 open .. 1 clenched, eased; the open hand's fingers draw in, then the fist takes over */
+  private fists: { fist: THREE.Object3D; open: THREE.Object3D; c: number; wait: number; flex: number; hold: number }[] = [];
 
   setWeapon(id: WeaponId | null) {
     this.weapon = id;
@@ -303,9 +304,26 @@ export class CharacterVisual {
       }
     }
 
-    // fists closed while fighting; the right hand also closes round a gun's grip
+    // fists clench while fighting and the right hand round a gun's grip: over ~0.1 s the open
+    // hand's fingers draw in towards the wrist, then the fist swells into its full shape
     const closed = [!this.weapon && this.guard > 0.25, !!this.weapon || this.guard > 0.25];
-    this.fists.forEach((f, i) => { f.fist.visible = closed[i]; f.open.visible = !closed[i]; });
+    this.fists.forEach((f, i) => {
+      // at rest the fingers flex a little now and then; reloading, the free hand grips what it carries
+      // and half-curls while working the gun
+      f.wait -= dt;
+      if (f.hold > 0) f.hold -= dt;
+      else if (f.flex > 0) { f.flex = 0; f.wait = 1.5 + Math.random() * 5; }
+      if (f.wait <= 0 && f.hold <= 0) { f.flex = 0.2 + Math.random() * 0.25; f.hold = 0.25 + Math.random() * 0.7; f.wait = 99; }
+      let want = closed[i] ? 1 : f.flex;
+      if (i === 0 && rp && rw > 0.3) want = rp.carry ? 1 : 0.3 + 0.15 * rp.lw;
+      const rate = want > 0 && want < 1 ? 5 : 10;
+      f.c += clamp(want - f.c, -dt * rate, dt * rate);
+      const shut = f.c >= 0.5;
+      f.open.visible = !shut; f.fist.visible = shut;
+      f.open.scale.set(1, 1 - 0.55 * (f.c / 0.5), 1);
+      const k = 0.8 + 0.2 * clamp((f.c - 0.5) / 0.5, 0, 1);
+      f.fist.scale.set(1, k, 1);
+    });
 
     // ease the joints towards the targets (aim follows tightly)
     const k = 1 - Math.exp(-dt * (airborne || climb >= 0 ? 18 : 14));
