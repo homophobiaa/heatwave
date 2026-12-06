@@ -18,6 +18,8 @@ Significant technical and creative decisions, with reasons, so they are not undo
 
 **Everything is procedural; no downloaded models, textures, HDRIs or audio.** (Agent.) The brief allowed procedural fallbacks. Procedural content keeps the repo small, licence-clean and independent of external hosts, and it let facades, palms and cars be tuned in code. External CC0 assets remain an option for specific upgrades (record any in [ASSET_CREDITS](ASSET_CREDITS.md)).
 
+**Ground surfaces use CC0 photo scans, with the procedural ground as fallback.** (Agent, owner asked for a major ground overhaul and allowed external textures.) Procedural noise could not give asphalt aggregate, sand grain or lawn detail that reads as real up close. Eight ambientCG CC0 scans (grass, worn grass, two sands, two asphalts, concrete, paving) are processed by `scripts/build_ground_textures.py` into small colour and normal/height JPEGs in `public/textures/ground/` (about 6 MB) and loaded into two texture arrays. Cracks, repair patches, ripples, wet shoreline, transitions and tints stay procedural on top. If the files fail to load, every shader keeps its old procedural colours. CC0 means the files can live in Git.
+
 **Hero cars are authored procedural bodies with modelled parts; no downloaded car models.** (Owner allowed procedural, real 3D models or a hybrid and left the choice to the agent.) Each recognisable car gets its own model file: a lofted surface drawn from the real car's published dimensions, design cues projected onto it, and separately modelled 3D parts (wheels, mirrors, wings, tips). Downloaded models were rejected: licences for recognisable cars are rarely clean, their trademarks would undo the fictional makes, and they would not share the game's materials, LODs and damage. Fewer cars done this way beat many generic ones, so the rest of the roster keeps the older analytic profile until each is authored.
 
 **Custom arcade physics instead of Rapier.** (Agent.) The brief said "Rapier or another suitable engine if beneficial". A bicycle-model tyre solver with 2.5D box/circle colliders gives direct control over handling and costs far less than a rigid-body engine for a single car on flat-ish ground. Revisit only if real 3D collision or many dynamic bodies become important.
@@ -79,7 +81,7 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 
 - Flat plane with scattered boxes, generic grid city, palms as spheres on sticks, rectangular-block cars, flat lighting (original brief).
 - A rigid camera, instantaneous steering, arcade movement with no inertia (original brief).
-- Downloading external asset packs or an HDRI for now (not needed; see above).
+- Downloading external model packs or an HDRI for now (not needed; ground scans are the one exception, see above).
 - A full rigid-body physics engine (see above).
 - Deployment workflows, sync tooling and elaborate infrastructure (owner, repository setup brief).
 - Enlarging the map with empty land (owner: better small than empty).

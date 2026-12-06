@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### New ground
+- Roads, pavements, sand and lawns are now built from photo-scanned CC0 surfaces with normal mapping: asphalt shows its aggregate, with darker resurfaced stretches, sealed repair patches, crack networks in tired areas and oil drips between the wheel tracks; pavements and curbs get real concrete grain; the beach has rippled sand that turns fine and wet towards the water; lawns mix grass with worn dirt. Tiling is broken up by a second rotated sample, and a coarser scale takes over in the distance.
+- Lawns grow real grass blades round the camera (up to about 230,000 on Ultra) that sway in the wind, bend away from you and your car, and never grow through roads, pavements or buildings. Medium has a short, sparse ring; Low has none.
+
 ### Interiors that fit
 - Every car's cabin is now fitted to its own body: the dashboard follows the underside of the windscreen, seat backs and headrests stop under the roof and rear glass, rear seats only appear where there is room, the cabin keeps inboard of the wheel wells, and two-seaters get a trimmed bulkhead. New detail: instrument binnacle and screens, vents, trim strip, steering column, centre console with armrest, gear selector and cupholders, pedals, door cards with armrests and handles, headrest posts, a load floor or parcel shelf.
 

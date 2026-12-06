@@ -2,9 +2,24 @@
 
 ## Summary
 
-Heatwave contains **no externally sourced models, textures, HDRIs, sounds or music**. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and all audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
+Heatwave contains **no externally sourced models, HDRIs, sounds or music**, and the only external textures are the CC0 ground scans listed below. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and all audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
 
 No assets from Grand Theft Auto or any other commercial game are used. "Vice City" and "Leonida" are used only as fictional setting names.
+
+## Textures
+
+| Files | Source | License |
+| --- | --- | --- |
+| `public/textures/ground/grass_*` | [ambientCG Grass004](https://ambientcg.com/view?id=Grass004) | CC0 1.0 |
+| `public/textures/ground/grassdirt_*` | [ambientCG Ground037](https://ambientcg.com/view?id=Ground037) | CC0 1.0 |
+| `public/textures/ground/sand_*` | [ambientCG Ground080](https://ambientcg.com/view?id=Ground080) | CC0 1.0 |
+| `public/textures/ground/sandfine_*` | [ambientCG Ground054](https://ambientcg.com/view?id=Ground054) | CC0 1.0 |
+| `public/textures/ground/asphalt_*` | [ambientCG Asphalt031](https://ambientcg.com/view?id=Asphalt031) | CC0 1.0 |
+| `public/textures/ground/asphaltdark_*` | [ambientCG Asphalt025C](https://ambientcg.com/view?id=Asphalt025C) | CC0 1.0 |
+| `public/textures/ground/concrete_*` | [ambientCG Concrete034](https://ambientcg.com/view?id=Concrete034) | CC0 1.0 |
+| `public/textures/ground/paving_*` | [ambientCG PavingStones070](https://ambientcg.com/view?id=PavingStones070) | CC0 1.0 |
+
+The files are reprocessed (colour multiplied by ambient occlusion; normal and height packed into one image) by `scripts/build_ground_textures.py`. The game runs without them, using its procedural ground.
 
 ## Third-party software included in the build
 

@@ -39,6 +39,7 @@ src/physics/Colliders.ts   static 2.5D collision grid (OBB + circle) and raycast
 src/world/
   geo.ts                   coastline, terrain height, sand/urban factors, districts
   Terrain.ts               terrain mesh/material, water shader, sea-floor depth texture
+  Grass.ts                 instanced grass blades round the camera, placement map
   World.ts                 world assembly, parked-car registry (take over a parked car)
   Buildings.ts             lot placement + procedural building generators
   Props.ts                 lamps, signals, furniture, beach items, marina, billboards
@@ -47,7 +48,7 @@ src/world/
   Life.ts                  pedestrians, beach-goers, seagulls
   roads/                   roadTypes, roadData (hand-authored graph), RoadNetwork, RoadMesh
 src/traffic/Traffic.ts     instanced lane-following traffic; damage, fire, explosions, panic
-src/rendering/             Environment (lighting, time of day, post), Sky, FacadeMaterial, Atlases, shaderChunks
+src/rendering/             Environment (lighting, time of day, post), Sky, FacadeMaterial, Atlases, shaderChunks, GroundTextures (scanned ground layers)
 src/audio/AudioSystem.ts   Web Audio synthesis
 src/ui/                    Minimap, WorldMap (base map, Router, BigMap), poi (points-of-interest registry and icons)
 src/utils/                 math/RNG/noise, GeoBuilder (geometry merging), chunked (instancing + culling)
@@ -105,7 +106,7 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 
 - `THREE.WebGLRenderer` with ACES tone mapping and sRGB output. Rendering goes through `EffectComposer`: `RenderPass` into a half-float render target (MSAA samples by quality) → `UnrealBloomPass` → a custom grade pass (saturation, split-tone, vignette, grain, chromatic aberration at high speed) → `OutputPass`.
 - `Environment`: one directional sun with a texel-snapped shadow camera following the player, a hemisphere light, `FogExp2`, and an environment map regenerated (PMREM) from the sky when the look changes. Four "looks" (afternoon, golden, sunset, night) blend smoothly; they drive sky, lights, fog, water colour and the `uNight` uniform that switches on window/neon/lamp emissives.
-- `Sky`: a shader dome (gradient, sun, clouds, stars, moon). `Terrain`: a 400×400 plane displaced by `terrainHeight`, shaded for grass/sand/paved/underwater. Water is a large `ShaderMaterial` that samples a 512² float depth texture of the sea floor for colour, foam and wave damping.
+- `Sky`: a shader dome (gradient, sun, clouds, stars, moon). `Terrain`: a 400×400 plane displaced by `terrainHeight`, shaded for grass/sand/paved/underwater. Ground surfaces (terrain, roads, pavements) share the scanned layers in `GroundTextures` (texture arrays, `GROUND_GLSL`, shared uniforms swapped in when loaded; procedural colours as fallback). `Grass` draws instanced blades round the camera, placed by a top-down map that the terrain and every occluding mesh render into. Water is a large `ShaderMaterial` that samples a 512² float depth texture of the sea floor for colour, foam and wave damping.
 - Roads: one shared material with per-vertex attributes (`aRoad`, `aEnds`); lane markings, wear, crosswalks and stop lines are drawn in the fragment shader. Intersections are convex-hull fans.
 - Buildings: one merged mesh per 450 m chunk using `FacadeMaterial`, which draws window grids, frames, storefronts and curtain walls procedurally from vertex attributes (`aWin`, `aWin2`, `aGlass`). Neon bars and sign atlases are separate merged meshes.
 - Repeated objects: `chunkedInstances` buckets instances into 260 m chunks (so frustum culling and shadow culling work per chunk) and `distanceCull` hides chunks beyond a quality-scaled distance. Palms use four variants with a vertex-shader sway.
