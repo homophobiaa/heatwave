@@ -1,5 +1,5 @@
 import { SHAPES } from './CarModel';
-import { applyPerformance, STOCK_PERF, type PerfMods } from './Performance';
+import { applyPerformance, STOCK_PERF, type PerfMods, type FitMods } from './Performance';
 import { configFor, type VehicleDef } from './VehicleDef';
 import { ROSTER } from './roster';
 
@@ -35,6 +35,6 @@ export function baseConfig(id: string) {
 }
 
 /** physics for a car with its garage upgrades */
-export function carConfig(id: string, perf: PerfMods = STOCK_PERF, drop = 0) {
-  return applyPerformance(baseConfig(id), perf, drop);
+export function carConfig(id: string, perf: PerfMods = STOCK_PERF, fit: FitMods = {}) {
+  return applyPerformance(baseConfig(id), perf, fit);
 }

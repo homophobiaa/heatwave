@@ -404,7 +404,7 @@ export class Game {
         v.perf = { ...STOCK_PERF, ...(s.perf ?? {}) };
         v.custom = true;
         this.savedVisual = v;
-        this.car.C = this.withAssists(carConfig(id, v.perf, v.mods.drop));
+        this.car.C = this.withAssists(carConfig(id, v.perf, v.mods));
         return v;
       }
     } catch { /* a broken save just means a stock car */ }
@@ -424,7 +424,7 @@ export class Game {
 
   /** physics for the car the player is in: its upgrades applied to its base configuration */
   private applyCarPhysics() {
-    this.car.C = this.withAssists(carConfig(this.visual.shapeName, this.visual.perf, this.visual.mods.drop));
+    this.car.C = this.withAssists(carConfig(this.visual.shapeName, this.visual.perf, this.visual.mods));
   }
 
   /** the player's driving-assist levels applied to a car's tuned values (1 = as tuned) */
@@ -467,6 +467,8 @@ export class Game {
           v.setFinish(host.mods.finish);
           v.setCaliper(host.mods.caliper);
           v.setLivery(host.mods);
+          v.setUnderglow(host.mods.underglow);
+          v.setSmoked(!!host.mods.smoked);
           v.mods = { ...host.mods };
         }
         game.visual.perf = { ...host.perf };
@@ -1185,6 +1187,7 @@ export class Game {
       return;
     }
     const night = GLOBAL_UNIFORMS.uNight.value;
+    v.glowLevel(night);
     const lightsOn = this.headlights || night > 0.5;
     v.lightMat.uniforms.uHead.value = lightsOn ? 1 : 0;
     v.lightMat.uniforms.uBrake.value = c.braking || (c.gear === 0 && c.brake > 0) ? 1 : 0;

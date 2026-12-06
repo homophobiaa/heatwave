@@ -30,7 +30,10 @@ export const PERF_LEVELS: Record<keyof PerfMods, string[]> = {
 };
 
 /** a car's physics configuration with its upgrades applied to its own base values */
-export function applyPerformance(base: CarConfig, p: PerfMods, drop = 0): CarConfig {
+export interface FitMods { drop?: number; wheelWidth?: number; wheelOffset?: number; camber?: number }
+
+export function applyPerformance(base: CarConfig, p: PerfMods, fit: FitMods = {}): CarConfig {
+  const drop = fit.drop ?? 0, cam = fit.camber ?? 0;
   const c: CarConfig = { ...base, gears: base.gears.slice() };
   const power = (1 + 0.08 * p.engine) * (p.turbo ? 1.14 : 1);
   c.maxTorque = base.maxTorque * power;
@@ -40,11 +43,13 @@ export function applyPerformance(base: CarConfig, p: PerfMods, drop = 0): CarCon
   c.shiftTime = base.shiftTime * (1 - 0.22 * p.transmission);
   c.finalDrive = base.finalDrive * (1 + 0.035 * p.transmission);
   c.brakeForce = base.brakeForce * (1 + 0.12 * p.brakes);
-  c.mu = base.mu * (1 + 0.045 * p.tyres);
+  // wider tyres grip more; some camber helps a loaded tyre, stance camber leaves only its edge on the road
+  c.mu = base.mu * (1 + 0.045 * p.tyres) * (1 + 0.02 * (fit.wheelWidth ?? 0)) * [1, 1.015, 1.025, 0.95][cam];
   // stiffer, lower suspension: less weight transfer and roll, a little more turn-in
-  c.cgHeight = Math.max(0.3, base.cgHeight - 0.03 * p.suspension - drop * 0.6);
+  // a wider track (wheel offset) resists weight transfer like a lower centre of gravity
+  c.cgHeight = Math.max(0.3, base.cgHeight - 0.03 * p.suspension - drop * 0.6 - 0.012 * (fit.wheelOffset ?? 0));
   c.yawDamping = base.yawDamping * (1 + 0.05 * p.suspension);
-  c.maxSteerLow = base.maxSteerLow * (1 + 0.02 * p.suspension);
+  c.maxSteerLow = base.maxSteerLow * (1 + 0.02 * p.suspension + 0.015 * Math.min(cam, 2));
   return c;
 }
 

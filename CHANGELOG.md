@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Garage: wheels, lights and cabin
+- Wheels: rim size (+1 to +3 inches), tyre width, wheel offset and camber, each changing grip or stability; white-letter and whitewall tyres.
+- Neon underglow in six colours, smoked tail lights, and seven interior colour schemes.
+
 ### Garage: liveries and carbon
 - Paint menu: eight liveries (twin and offset stripes, side stripe, two-tone roof or lower body, sunset fade, race roundel, hockey stick), a second colour for them, and carbon fibre hood, roof and boot with a woven finish. Works on every car, including the detailed ones with opening panels.
 

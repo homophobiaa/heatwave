@@ -3,9 +3,9 @@ import { GeoBuilder } from '../utils/GeoBuilder';
 import { NIGHT_LIGHT } from '../config';
 import { carProfile } from './CarProfile';
 import { addExterior, buildInterior, type CarStyle } from './CarDetails';
-import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, type CarMods } from './CarMods';
+import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, CAMBER, UNDERGLOW, INTERIORS, type CarMods } from './CarMods';
 import { STOCK_PERF, type PerfMods } from './Performance';
-import { buildWheelGeometry, buildCaliperGeometry, type WheelSpec } from './Wheel';
+import { buildWheelGeometry, buildCaliperGeometry, rimRadius, type WheelSpec } from './Wheel';
 import { MODELS } from './body/models';
 import { Kit } from './body/Kit';
 import type { BodyShape } from './body/Body';
@@ -240,8 +240,9 @@ export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions 
 export function wheelSpec(S: CarShape, m: CarMods, hi = true): WheelSpec {
   const w = S.wheel ?? {};
   const stockCol = w.color ?? 0xc4c9cf;
+  const rimR = Math.min(S.wheelR - 0.045, (w.rimR ?? rimRadius(S.wheelR)) + 0.0127 * (m.rimSize ?? 0));
   return {
-    R: S.wheelR, width: w.width ?? Math.min(0.33, 0.2 + S.width * 0.04), rimR: w.rimR, hi,
+    R: S.wheelR, width: (w.width ?? Math.min(0.33, 0.2 + S.width * 0.04)) + 0.02 * (m.wheelWidth ?? 0), rimR, hi, sidewall: m.sidewall ?? 0,
     style: m.rim > 0 ? m.rim - 1 : (w.style ?? 0),
     color: m.rimColor > 0 || m.rim > 0 ? (RIM_COLORS[m.rimColor]?.c ?? stockCol) : stockCol,
   };
@@ -306,14 +307,14 @@ export class CarVisual {
     const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, vertexColors: true, roughness: 0.16, metalness: 1, envMapIntensity: 1.4 });
     this.lightMat = new THREE.ShaderMaterial({
-      uniforms: { uHead: { value: 1 }, uBrake: { value: 0 }, uRev: { value: 0 }, uHeadCol: { value: new THREE.Color(1.0, 0.97, 0.9) } },
+      uniforms: { uHead: { value: 1 }, uBrake: { value: 0 }, uRev: { value: 0 }, uSmoke: { value: this.mods.smoked ? 1 : 0 }, uHeadCol: { value: new THREE.Color(1.0, 0.97, 0.9) } },
       vertexShader: `varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform float uHead; uniform float uBrake; uniform float uRev; uniform vec3 uHeadCol; varying vec3 vC;
+      fragmentShader: `uniform float uHead; uniform float uBrake; uniform float uRev; uniform float uSmoke; uniform vec3 uHeadCol; varying vec3 vC;
         void main(){
           vec3 c;
           if (vC.r > 0.9 && vC.g > 0.9) c = uHeadCol * (0.9 + uHead * 4.0);
           else if (vC.r > 0.9 && vC.g > 0.3) c = vec3(1.0, 0.45, 0.05) * (0.7 + uHead * 0.6);
-          else if (vC.r > 0.5) c = vec3(1.0, 0.04, 0.03) * (0.9 + uHead * 0.8 + uBrake * 5.0);
+          else if (vC.r > 0.5) c = vec3(1.0, 0.04, 0.03) * ((0.9 + uHead * 0.8) * (1.0 - 0.72 * uSmoke) + uBrake * (5.0 - 1.5 * uSmoke));
           else c = vec3(1.0) * (0.25 + uRev * 5.0);
           gl_FragColor = vec4(c, 1.0);
         }`,
@@ -369,7 +370,9 @@ export class CarVisual {
     if (detail >= 1) {
       // with opening doors the cabin gets a floor at sill height, seen through the open door
       const ab = split && spec?.door ? authoredBodies.get(S.model!) : undefined;
-      const it = buildInterior(carProfile(S), ab && spec?.door ? { floorY: ab.keys((spec.door.z0 + spec.door.z1) / 2)[2][1] + 0.08, dashZ: spec.door.z0 + 0.25 } : undefined);
+      const ic = INTERIORS[this.mods.interior];
+      const cols = ic && ic.seat >= 0 ? { seat: ic.seat, dash: ic.dash } : undefined;
+      const it = buildInterior(carProfile(S), ab && spec?.door ? { floorY: ab.keys((spec.door.z0 + spec.door.z1) / 2)[2][1] + 0.08, dashZ: spec.door.z0 + 0.25 } : undefined, cols);
       const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
       this.interior = new THREE.Mesh(it.geo, im);
       this.interior.receiveShadow = true;
@@ -388,7 +391,9 @@ export class CarVisual {
     for (const [z, front] of [[S.frontAxle, true], [S.rearAxle, false]] as [number, boolean][]) {
       for (const side of [-1, 1]) {
         const pivot = new THREE.Group();
-        pivot.position.set(side * (S.track / 2), S.wheelR, z);
+        pivot.position.set(side * (S.track / 2 + 0.015 * this.mods.wheelOffset), S.wheelR, z);
+        // negative camber: the top of the wheel leans in (steering yaw is applied outside it)
+        pivot.rotation.z = side * (CAMBER[this.mods.camber] ?? 0);
         const spin = new THREE.Group();
         const wm = new THREE.Mesh(g.wheel, wheelMat);
         wm.castShadow = true;
@@ -417,7 +422,42 @@ export class CarVisual {
     blob.position.y = 0.02;
     blob.renderOrder = 2;
     this.root.add(blob);
+    this.setUnderglow(this.mods.underglow);
   }
+
+  private glow?: THREE.Mesh;
+  /** neon underglow: an additive pool of light on the ground under the car (no real light, so it costs nothing) */
+  setUnderglow(i: number) {
+    const col = UNDERGLOW[i]?.c ?? 0;
+    if (!col) { if (this.glow) this.glow.visible = false; return; }
+    if (!this.glow) {
+      const S = this.shape, c = document.createElement('canvas');
+      c.width = 64; c.height = 128;
+      const g = c.getContext('2d')!;
+      // brightest in a ring just inside the sills, fading out past the body
+      for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+        const u = Math.abs(x - 31.5) / 32, v = Math.abs(y - 63.5) / 64;
+        const d = Math.max(u, v * 1.05);
+        const a = Math.max(0, 1 - Math.abs(d - 0.62) / 0.38) ** 1.6 * 0.95;
+        g.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+        g.fillRect(x, y, 1, 1);
+      }
+      const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 });
+      this.glow = new THREE.Mesh(new THREE.PlaneGeometry(S.width * 1.45, S.length * 1.18).rotateX(-Math.PI / 2), m);
+      this.glow.position.y = 0.025;
+      this.glow.renderOrder = 3;
+      this.root.add(this.glow);
+    }
+    (this.glow.material as THREE.MeshBasicMaterial).color.setHex(col);
+    this.glow.visible = true;
+  }
+
+  /** brighter at night, a faint tint by day */
+  glowLevel(night: number) {
+    if (this.glow?.visible) (this.glow.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.65 * night;
+  }
+
+  setSmoked(on: boolean) { this.lightMat.uniforms.uSmoke.value = on ? 1 : 0; }
 
   /** open or close a panel ('doors' = both front doors); the hinges swing over the next half second */
   setPanel(name: PanelName | 'doors', open: boolean) {

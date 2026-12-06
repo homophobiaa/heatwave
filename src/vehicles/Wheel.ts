@@ -24,6 +24,8 @@ export interface WheelSpec {
   color?: number;
   /** full detail (near LOD) */
   hi?: boolean;
+  /** sidewall: 0 plain, 1 raised white letters, 2 whitewall */
+  sidewall?: number;
 }
 
 export interface RimStyle {
@@ -193,6 +195,23 @@ export function buildWheelGeometry(spec: WheelSpec) {
     // sidewall lettering band: a slightly darker ring
     b.setColor(0x0d0d0e);
     b.geometry(new THREE.RingGeometry(sideR - 0.012, sideR + 0.012, seg).rotateY(Math.PI / 2), new THREE.Matrix4().makeTranslation(h + 0.0115, 0, 0));
+    const at = new THREE.Matrix4().makeTranslation(h + 0.0125, 0, 0);
+    if (spec.sidewall === 2) {
+      // whitewall: a broad white band with a thin black pinline
+      b.setColor(0xf2efe6);
+      b.geometry(new THREE.RingGeometry(rimR + 0.03, Math.min(R - 0.035, sideR + 0.012), seg).rotateY(Math.PI / 2), at);
+    } else if (spec.sidewall === 1) {
+      // raised white letters: two words of block glyphs set into the band
+      b.setColor(0xeeeae0);
+      const glyphs = 9, dt = 0.026, gap = 0.008;
+      for (const start of [0.35, 0.35 + Math.PI]) {
+        for (let k = 0; k < glyphs; k++) {
+          const t0 = start + k * (dt + gap) / sideR * 0.62;
+          const tall = k % 3 === 1 ? 0.6 : 1;
+          b.geometry(new THREE.RingGeometry(sideR - 0.009 * tall, sideR + 0.009, 3, 1, t0, dt / sideR * 0.62).rotateY(Math.PI / 2), at);
+        }
+      }
+    }
   }
 
   // ---- rim: outer lip flange, the lip face, the barrel inside (seen through the spokes) ----

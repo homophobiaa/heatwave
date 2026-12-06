@@ -536,12 +536,12 @@ export interface Interior { geo: THREE.BufferGeometry; wheel: THREE.BufferGeomet
 
 /** dashboard, seats, console, door tops, floor and headliner seen through the windows */
 /** fit = an authored body with opening doors: a floor at sill height and the dash placed from the door hinge */
-export function buildInterior(P: CarProfile, fit?: { floorY: number; dashZ: number }): Interior {
+export function buildInterior(P: CarProfile, fit?: { floorY: number; dashZ: number }, cols?: { seat: number; dash: number }): Interior {
   const floorY = fit?.floorY;
   const S = P.S, st = styleOf(P);
   const B = new GeoBuilder();
   const cz0 = S.cabinRear, cz1 = S.cabinFront, belt = S.belt;
-  const dark = 0x1b1c1f, seatC = st.brightTrim ? 0x6b5643 : 0x222226, liner = 0x8c887f, floor = 0x141416;
+  const dark = cols?.dash ?? 0x1b1c1f, seatC = cols?.seat ?? (st.brightTrim ? 0x6b5643 : 0x222226), liner = 0x8c887f, floor = 0x141416;
   const inW = (z: number) => P.halfW(z) * 0.86;
   // floor over the body top inside the cabin (hides the painted belt surface); a car whose doors
   // open gets a real floor at sill height instead, seen through the open door

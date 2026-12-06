@@ -35,9 +35,25 @@ export interface CarMods {
   livery: number;
   /** carbon fibre panels (index into CARBON) */
   carbon: number;
+  /** larger rims in the same tyre diameter: 0 stock, +1, +2, +3 inches */
+  rimSize: number;
+  /** tyre width: 0 stock, 1 +20 mm, 2 +40 mm */
+  wheelWidth: number;
+  /** wheel offset: 0 stock, 1 flush (+15 mm), 2 poke (+30 mm) */
+  wheelOffset: number;
+  /** negative camber: 0 none, 1 mild, 2 track, 3 stance */
+  camber: number;
+  /** tyre sidewall: 0 plain, 1 raised white letters, 2 whitewall */
+  sidewall: number;
+  /** underglow colour (index into UNDERGLOW; 0 off) */
+  underglow: number;
+  /** smoked tail lights */
+  smoked: number;
+  /** cabin colours (index into INTERIORS; 0 the car's own) */
+  interior: number;
 }
 
-export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, skirts: 0, exhaust: 0, rim: 0, rimColor: 0, tint: 0.35, headlights: 0, finish: 0, caliper: 0, drop: 0, second: 10, livery: 0, carbon: 0 };
+export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, skirts: 0, exhaust: 0, rim: 0, rimColor: 0, tint: 0.35, headlights: 0, finish: 0, caliper: 0, drop: 0, second: 10, livery: 0, carbon: 0, rimSize: 0, wheelWidth: 0, wheelOffset: 0, camber: 0, sidewall: 0, underglow: 0, smoked: 0, interior: 0 };
 
 export const withStock = (m?: Partial<CarMods>): CarMods => ({ ...STOCK_MODS, ...(m ?? {}) });
 
@@ -66,4 +82,17 @@ export const PAINTS: { name: string; c: number }[] = [
   { name: 'Ultraviolet', c: 0x7a3cff }, { name: 'Flamingo', c: 0xff8fb8 }, { name: 'Mint', c: 0x9be8c8 },
   { name: 'Cream', c: 0xf2e6c8 }, { name: 'Pure white', c: 0xf4f4f2 }, { name: 'Silver', c: 0xb9bec4 },
   { name: 'Gunmetal', c: 0x4a4e55 }, { name: 'Midnight', c: 0x14161c }, { name: 'Race red', c: 0xd11a2a }, { name: 'Royal purple', c: 0x5b2a86 },
+];
+
+/** camber angle (rad) per level: none, mild, track, stance */
+export const CAMBER = [0, 0.026, 0.052, 0.105];
+export const UNDERGLOW: { name: string; c: number }[] = [
+  { name: 'Off', c: 0 }, { name: 'Hot pink', c: 0xff2d9a }, { name: 'Teal', c: 0x22f0e0 }, { name: 'Ultraviolet', c: 0x8a4dff },
+  { name: 'Sunset', c: 0xff7a22 }, { name: 'Ice white', c: 0xd8ecff }, { name: 'Lime', c: 0x8cff3a },
+];
+/** cabin colours: seats and the dash and door trim */
+export const INTERIORS: { name: string; seat: number; dash: number }[] = [
+  { name: 'Stock', seat: -1, dash: -1 }, { name: 'Black leather', seat: 0x1c1c1f, dash: 0x151517 }, { name: 'Tan leather', seat: 0x8a5a34, dash: 0x2a221c },
+  { name: 'Oxblood', seat: 0x5e1418, dash: 0x1a1517 }, { name: 'Cream', seat: 0xcfc3a6, dash: 0x3a342c }, { name: 'Blue alcantara', seat: 0x22345c, dash: 0x16181f },
+  { name: 'Heatwave', seat: 0xc81f63, dash: 0x141216 },
 ];

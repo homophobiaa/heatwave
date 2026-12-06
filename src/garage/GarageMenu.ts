@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LIVERIES, CARBON } from '../vehicles/paintShader';
-import { PAINTS, FINISHES, RIM_STYLES, RIM_COLORS, CALIPER_COLORS, type CarMods } from '../vehicles/CarMods';
+import { PAINTS, FINISHES, RIM_STYLES, RIM_COLORS, CALIPER_COLORS, UNDERGLOW, INTERIORS, type CarMods } from '../vehicles/CarMods';
 import { PERF_LEVELS, perfStats, applyPerformance, type PerfMods, type CarConfig } from '../vehicles/Performance';
 import type { Garage } from './Garages';
 import { worldToPlot } from '../world/plots';
@@ -117,6 +117,11 @@ export class GarageMenu {
         modItem('Rim design', 'rim', RIM_STYLES, 'wheel'),
         modItem('Rim colour', 'rimColor', RIM_COLORS.map((c) => c.name), 'wheel', true, (i) => RIM_COLORS[i].c),
         modItem('Brake calipers', 'caliper', CALIPER_COLORS.map((c) => c.name), 'wheel', false, (i) => CALIPER_COLORS[i].c),
+        modItem('Rim size', 'rimSize', ['Stock', '+1 inch', '+2 inches', '+3 inches'], 'wheel'),
+        modItem('Tyre width', 'wheelWidth', ['Stock', 'Wide (+20 mm)', 'Extra wide (+40 mm)'], 'wheel'),
+        modItem('Tyre sidewall', 'sidewall', ['Plain', 'White letters', 'Whitewall'], 'wheel'),
+        modItem('Wheel offset', 'wheelOffset', ['Stock', 'Flush', 'Poke'], 'stance'),
+        modItem('Camber', 'camber', ['None', 'Mild', 'Track', 'Stance'], 'stance'),
       ] },
       { title: 'Body', cam: 'overview', items: [
         modItem('Spoiler', 'spoiler', SPOILERS, 'rear'),
@@ -126,6 +131,9 @@ export class GarageMenu {
         modItem('Exhaust', 'exhaust', EXHAUSTS, 'rear'),
         valueItem('Window tint', 'tint', TINTS, 'side'),
         modItem('Headlights', 'headlights', HEADS, 'front'),
+        modItem('Tail lights', 'smoked', ['Clear', 'Smoked'], 'rear', false),
+        modItem('Underglow', 'underglow', UNDERGLOW.map((u) => u.name), 'stance', false, (i) => UNDERGLOW[i].c || 0x222222),
+        modItem('Interior', 'interior', INTERIORS.map((c) => c.name), 'interior', true, (i) => (INTERIORS[i].seat >= 0 ? INTERIORS[i].seat : 0x444444)),
         valueItem('Ride height', 'drop', DROPS, 'side'),
       ] },
       { title: 'Performance', cam: 'engine', items: [
@@ -347,7 +355,7 @@ export class GarageMenu {
     }
     html += '</div>';
     if (m?.title === 'Performance' || (!m && this.sel === 3)) {
-      const now = perfStats(applyPerformance(this.host.base, this.host.perf, this.host.mods.drop));
+      const now = perfStats(applyPerformance(this.host.base, this.host.perf, this.host.mods));
       const stock = perfStats(this.host.base);
       const bar = (n: string, a: number, b: number) => `<div class="g-stat"><span>${n}</span><div class="g-bar"><i style="width:${Math.round(b * 100)}%"></i><em style="width:${Math.round(Math.max(0, a - b) * 100)}%;left:${Math.round(b * 100)}%"></em></div></div>`;
       html += `<div class="g-stats">${bar('Acceleration', now.acceleration, stock.acceleration)}${bar('Top speed', now.topSpeed, stock.topSpeed)}${bar('Braking', now.braking, stock.braking)}${bar('Grip', now.grip, stock.grip)}</div>`;
