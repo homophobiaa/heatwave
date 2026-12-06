@@ -40,6 +40,7 @@ src/world/
   geo.ts                   coastline, terrain height, sand/urban factors, districts
   Terrain.ts               terrain mesh/material, water shader, sea-floor depth texture
   Grass.ts                 instanced grass blades round the camera, placement map
+  venues/                  enterable buildings: Venues (plots, shells, doors, lights, staff), furnish (furniture kit, layouts per kind)
   World.ts                 world assembly, parked-car registry (take over a parked car)
   Buildings.ts             lot placement + procedural building generators
   Props.ts                 lamps, signals, furniture, beach items, marina, billboards
@@ -109,6 +110,7 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - `Sky`: a shader dome (gradient, sun, clouds, stars, moon). `Terrain`: a 400×400 plane displaced by `terrainHeight`, shaded for grass/sand/paved/underwater. Ground surfaces (terrain, roads, pavements) share the scanned layers in `GroundTextures` (texture arrays, `GROUND_GLSL`, shared uniforms swapped in when loaded; procedural colours as fallback). `Grass` draws instanced blades round the camera, placed by a top-down map that the terrain and every occluding mesh render into. Water is a large `ShaderMaterial` that samples a 512² float depth texture of the sea floor for colour, foam and wave damping.
 - Roads: one shared material with per-vertex attributes (`aRoad`, `aEnds`); lane markings, wear, crosswalks and stop lines are drawn in the fragment shader. Intersections are convex-hull fans.
 - Buildings: one merged mesh per 450 m chunk using `FacadeMaterial`, which draws window grids, frames, storefronts and curtain walls procedurally from vertex attributes (`aWin`, `aWin2`, `aGlass`). Neon bars and sign atlases are separate merged meshes.
+- Enterable buildings (`Venues`): claim plots like the dealerships, are merged into a few world meshes (shell, ceiling/wall skins, lit windows, glass, neon, signs), and keep per-venue furniture meshes that are shown only near the camera. `Venues.update` opens doors, places one shared point light and builds staff lazily; `Venues.inside()` drives `Game.indoor` and `OnFoot.floorAt`.
 - Repeated objects: `chunkedInstances` buckets instances into 260 m chunks (so frustum culling and shadow culling work per chunk) and `distanceCull` hides chunks beyond a quality-scaled distance. Palms use four variants with a vertex-shader sway.
 - Typical load in one test machine: about 2.3 M triangles and 450 draw calls per frame (see [DEVELOPMENT_STATUS](DEVELOPMENT_STATUS.md)).
 

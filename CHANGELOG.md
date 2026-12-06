@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Walk into buildings
+- Thirteen buildings around the city can be entered on foot: two corner shops, two petrol stations with pump forecourts, two cafés, the Coral Palms Hotel lobby, two bungalows, a ground-floor flat, the Neon Tide club with a light-up dance floor and a DJ, a dockside warehouse and a covered car park you can drive into. Each has a doorway that opens as you walk up, furniture you bump into, its own lighting and staff behind the counter. They are on the map under "Places to walk into".
+- Grass no longer sparkles in the sun.
+
 ### New ground
 - Roads, pavements, sand and lawns are now built from photo-scanned CC0 surfaces with normal mapping: asphalt shows its aggregate, with darker resurfaced stretches, sealed repair patches, crack networks in tired areas and oil drips between the wheel tracks; pavements and curbs get real concrete grain; the beach has rippled sand that turns fine and wet towards the water; lawns mix grass with worn dirt. Tiling is broken up by a second rotated sample, and a coarser scale takes over in the distance.
 - Lawns grow real grass blades round the camera (up to about 230,000 on Ultra) that sway in the wind, bend away from you and your car, and never grow through roads, pavements or buildings. Medium has a short, sparse ring; Low has none.
