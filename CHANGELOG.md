@@ -23,6 +23,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Every car's cabin is now fitted to its own body: the dashboard follows the underside of the windscreen, seat backs and headrests stop under the roof and rear glass, rear seats only appear where there is room, the cabin keeps inboard of the wheel wells, and two-seaters get a trimmed bulkhead. New detail: instrument binnacle and screens, vents, trim strip, steering column, centre console with armrest, gear selector and cupholders, pedals, door cards with armrests and handles, headrest posts, a load floor or parcel shelf.
 
 ### Suspension
+- Fixed after the first version: hard braking no longer stands the car on its nose, flooring it no longer lifts the front wheels, and hitting a curb fast no longer bounces the car into the air. Body lean is limited to what the springs can carry, the bump stops soak up energy instead of springing back, dampers give on sharp edges, and tyres squash over a curb instead of flinging the wheel up.
 - Cars now ride on a spring and damper at each wheel. Mounting a curb lifts one corner and the body rolls over onto it instead of the whole car snapping up; tyres roll up edges, wheels drop into dips and hang in the air, landings compress onto the bump stops and settle without bouncing back up. Soft SUVs ride lower-frequency, floatier springs with more travel than stiff sports cars, and garage suspension upgrades and lowering change how the car leans and how much travel it has.
 
 ### Every car gets a real body
