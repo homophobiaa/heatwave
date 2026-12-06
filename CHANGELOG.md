@@ -4,6 +4,11 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Crumpled bodywork, free repairs
+- Crashes now bend your car where they hit: bonnets buckle, bumpers and lights fold in, doors cave in, and the harder the hit the deeper and wider the damage. Cars you leave in the street dent when they are hit too.
+- Any tuning garage straightens the body and restores the car's health for free: choose Repair in the garage menu, which shows how damaged the car is.
+- New gameplay setting: Body deformation (on by default).
+
 ### Tracks in the sand
 - Every wheel presses a track into sand and grass: a compacted groove with a tread pattern, walls the sun shades and a raised edge, wider when you slide and deeper when you spin or brake. Drive the same line again and it becomes a rut. Tracks fill back in over a couple of minutes.
 

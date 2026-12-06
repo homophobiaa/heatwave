@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COMBAT_CONFIG } from '../config';
 import type { CarVisual } from './CarModel';
 import type { WeaponFX } from '../weapons/WeaponFX';
+import type { Dent } from './Deform';
 
 /**
  * Health, fire and wreck state for full-detail cars (the player's car and cars left in the world).
@@ -14,9 +15,13 @@ export interface CarState {
   burnT: number; // seconds the wreck keeps burning
   lift: number; vy: number; // visual vertical offset of the flip
   roll: number; rollV: number;
+  /** full health, for a repair */
+  maxHp: number;
+  /** bodywork dents, in body space (Deform.ts) */
+  dents: Dent[];
 }
 
-export const newCarState = (hp = COMBAT_CONFIG.carHealth): CarState => ({ hp, fuse: 0, burnt: false, burnT: 0, lift: 0, vy: 0, roll: 0, rollV: 0 });
+export const newCarState = (hp = COMBAT_CONFIG.carHealth): CarState => ({ hp, maxHp: hp, fuse: 0, burnt: false, burnT: 0, lift: 0, vy: 0, roll: 0, rollV: 0, dents: [] });
 
 /** apply damage; returns true if this hit set the car on fire */
 export function damageCar(st: CarState, amount: number) {

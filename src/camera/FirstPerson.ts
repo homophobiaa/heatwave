@@ -134,6 +134,7 @@ export class Cockpit {
     this.mirror.rotation.y = Math.PI - 0.12 * Math.sign(seat.x || 1);
     this.group.add(housing, this.mirror);
     void S;
+    this.group.name = 'cockpit';
     v.body.add(this.group);
     this.group.visible = false;
   }

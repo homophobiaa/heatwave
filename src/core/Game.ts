@@ -22,6 +22,7 @@ import { Minimap } from '../ui/Minimap';
 import { createBaseMap, Router, BigMap, routeLen, type Pt } from '../ui/WorldMap';
 import { Smoke, SkidMarks } from '../vehicles/Effects';
 import { TyreTracks } from '../vehicles/TyreTracks';
+import { dentFromHit, applyDents, repairDents, dentAmount } from '../vehicles/Deform';
 import type { SurfaceType } from '../world/roads/RoadNetwork';
 import { districtAt, shoreEast, urbanFactor } from '../world/geo';
 import { PHYSICS_HZ, QUALITY_PRESETS, CAMERA_CONFIG, type Quality, type QualitySpec } from '../config';
@@ -41,7 +42,7 @@ import { WeaponFX } from '../weapons/WeaponFX';
 import { Melee } from '../weapons/Melee';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
 import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
-import { AUDIO_CONFIG, FOOT_CONFIG, TRACKS_CONFIG } from '../config';
+import { AUDIO_CONFIG, FOOT_CONFIG, TRACKS_CONFIG, DEFORM_CONFIG } from '../config';
 import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
@@ -514,6 +515,8 @@ export class Game {
     });
     this.scene.add(v.root);
     this.visual = v;
+    // a rebuilt body (garage parts, quality change) keeps its dents
+    applyDents(v, this.ownSt.dents);
   }
 
   private setupGarage() {
@@ -541,6 +544,8 @@ export class Game {
       },
       exit() { game.leaveGarage(); },
       electric() { return !!vehicle(game.visual.shapeName).audio.electric; },
+      damage() { const st = game.ownSt; return Math.max(dentAmount(st.dents), 1 - st.hp / st.maxHp); },
+      repair() { game.repairOwn(); },
     };
     this.garageMenu = new GarageMenu(host);
     (this as any).garageHost = host;
@@ -835,6 +840,10 @@ export class Game {
     for (const h of W.hits) {
       const over = h.speed - CRASH_CONFIG.damageSpeed;
       const mA = h.a === 'player' ? this.car.C.mass : h.a.m, mB = h.b.m;
+      if (h.b.kind !== 'traffic' && settings.bool('gp.deform')) {
+        const a = h.b.ref as LooseCar, dx = a.x - h.x, dz = a.z - h.z, l = Math.hypot(dx, dz) || 1;
+        this.dent(a.visual, a.st, h.x, h.z, dx / l, dz / l, h.speed, a.ang);
+      }
       if (over > 0) {
         const dmg = over * CRASH_CONFIG.damagePerMs;
         this.crashDamage(h.a, dmg * (2 * mB) / (mA + mB), h.x, h.z);
@@ -847,6 +856,22 @@ export class Game {
       }
     }
     W.hits.length = 0;
+  }
+
+  /** bend a full-detail car's bodywork where it was hit (n: the way the hit pushed it) */
+  private dent(v: CarVisual, st: CarState, x: number, z: number, nx: number, nz: number, speed: number, heading: number) {
+    if (st.burnt || st.dents.length >= DEFORM_CONFIG.maxDents) return;
+    const d = dentFromHit(v, x, z, nx, nz, speed, heading);
+    if (!d) return;
+    st.dents.push(d);
+    applyDents(v, st.dents);
+  }
+
+  /** the garage straightens the body and fixes everything, free */
+  repairOwn() {
+    repairDents(this.visual);
+    const st = this.ownSt;
+    st.dents = []; st.hp = st.maxHp; st.fuse = 0;
   }
 
   private crashDamage(who: CarBody | 'player', amount: number, x: number, z: number) {
@@ -1145,6 +1170,10 @@ export class Game {
       this.audio.impact(this.car.impact, this.car.impactTag);
       if (!this.onFoot) inp.rumble(this.car.impact / 14, this.car.impact / 9, 120 + this.car.impact * 12);
       this.chase.trauma = Math.min(1, this.chase.trauma + this.car.impact / 18);
+    }
+    if (this.car.impact > DEFORM_CONFIG.minSpeed && !this.onFoot && settings.bool('gp.deform')) {
+      const c = this.car;
+      this.dent(this.visual, this.ownSt, c.impactPx, c.impactPz, c.impactNx, c.impactNz, c.impact, c.heading);
     }
     this.car.impact = 0;
 

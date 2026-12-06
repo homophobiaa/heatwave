@@ -41,7 +41,7 @@ export interface Candidate {
 export interface PlayerBody {
   x: number; y: number; z: number; heading: number; vx: number; vz: number; yawRate: number;
   C: { mass: number; inertia: number; halfWidth: number; halfLength: number };
-  impact: number; impactTag: string;
+  impact: number; impactTag: string; impactPx: number; impactPz: number; impactNx: number; impactNz: number;
 }
 
 interface Box { x: number; z: number; h: number; hx: number; hz: number }
@@ -160,7 +160,7 @@ export class CarWorld {
         if (v > 0) {
           this.store(b, B);
           if (v > CRASH_CONFIG.minEvent) this.hits.push({ a: 'player', b, speed: v, x: c.px, z: c.pz });
-          if (v > player.impact) { player.impact = v; player.impactTag = 'car'; }
+          if (v > player.impact) { player.impact = v; player.impactTag = 'car'; player.impactPx = c.px; player.impactPz = c.pz; player.impactNx = c.nx; player.impactNz = c.nz; }
           b.asleep = false; b.still = 0;
         }
       }

@@ -52,6 +52,8 @@ export class VehiclePhysics {
   surface: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
   impact = 0; // last impact strength (consumed by effects)
   impactTag = '';
+  /** where the strongest impact of the step touched (world) and which way it pushed the car */
+  impactPx = 0; impactPz = 0; impactNx = 0; impactNz = 0;
   /** speed (m/s) the body slid along whatever it touched this step: scraping (consumed by audio) */
   scrape = 0;
   inWater = 0;
@@ -596,7 +598,7 @@ export class VehiclePhysics {
       this.vx += (jt * tx) / m;
       this.vz += (jt * tz) / m;
       const strength = -vn;
-      if (strength > this.impact) { this.impact = strength; this.impactTag = c.tag; }
+      if (strength > this.impact) { this.impact = strength; this.impactTag = c.tag; this.impactPx = c.px; this.impactPz = c.pz; this.impactNx = c.nx; this.impactNz = c.nz; }
     }
   }
 }

@@ -20,6 +20,10 @@ export interface GarageHost {
   exit(): void;
   /** the car is electric: no exhaust to tune */
   electric(): boolean;
+  /** how damaged the car is, 0..1 */
+  damage(): number;
+  /** straighten the body and restore its health */
+  repair(): void;
 }
 
 type Cam = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'engine' | 'top' | 'interior' | 'stance' | 'exhaust' | 'pipes' | 'rearHigh';
@@ -271,11 +275,12 @@ export class GarageMenu {
     return !!this.garage;
   }
 
-  private rowCount() { return this.current ? this.current.items.length : this.menus.length + 1; }
+  private rowCount() { return this.current ? this.current.items.length : this.menus.length + 2; }
 
   private enter() {
     if (this.current) return;
-    if (this.sel === this.menus.length) { this.host.exit(); return; }
+    if (this.sel === this.menus.length) { if (this.host.damage() > 0) { this.host.repair(); this.render(); } return; }
+    if (this.sel === this.menus.length + 1) { this.host.exit(); return; }
     this.stack.push(this.sel);
     this.sel = 0;
     this.render();
@@ -366,7 +371,9 @@ export class GarageMenu {
     let html = `<div class="g-head"><div class="g-shop">${g.name}</div><div class="g-crumb">${m ? 'Garage › ' + m.title : 'Free of charge · changes apply instantly'}</div></div><div class="g-list">`;
     if (!m) {
       this.menus.forEach((mm, i) => (html += `<div class="g-row${i === this.sel ? ' sel' : ''}" data-row="${i}"><span>${mm.title}</span><span class="g-val">${mm.items.length} options ›</span></div>`));
-      html += `<div class="g-row g-exit${this.sel === this.menus.length ? ' sel' : ''}" data-row="${this.menus.length}"><span>Leave garage</span></div>`;
+      const dmg = this.host.damage();
+      html += `<div class="g-row${this.sel === this.menus.length ? ' sel' : ''}" data-row="${this.menus.length}"><span>Repair</span><span class="g-val">${dmg > 0.005 ? Math.max(1, Math.round(dmg * 100)) + '% damaged · Enter to fix' : 'No damage'}</span></div>`;
+      html += `<div class="g-row g-exit${this.sel === this.menus.length + 1 ? ' sel' : ''}" data-row="${this.menus.length + 1}"><span>Leave garage</span></div>`;
     } else {
       m.items.forEach((it, i) => {
         const v = it.get();

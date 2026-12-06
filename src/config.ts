@@ -363,6 +363,26 @@ export const GARAGE_CONFIG = {
   startTime: 1.2,
 };
 
+/** bodywork bent by crashes (Deform.ts) */
+export const DEFORM_CONFIG = {
+  /** closing speed below which nothing bends (m/s) */
+  minSpeed: 3.5,
+  /** dent depth per m/s over that, and the most one hit can push in (m) */
+  depthPerMs: 0.011, maxDepth: 0.17,
+  /** dent radius at the threshold, growth per m/s, largest (m) */
+  radius: 0.36, radiusPerMs: 0.03, maxRadius: 0.95,
+  /** the falloff reaches this much further up and down than along the panel */
+  tall: 1.35,
+  /** how high on the body hits land (bumper and wing line, m) */
+  height: 0.55,
+  /** no point of the body moves further than this from where it was built (m) */
+  cap: 0.3,
+  /** dents kept per car; harder hits past this still bend what is there */
+  maxDents: 90,
+  /** sum of depth x radius that counts as fully crumpled (for the garage's damage readout) */
+  wrecked: 1.6,
+};
+
 /** tyre tracks pressed into sand and grass */
 export const TRACKS_CONFIG = {
   /** segments kept (ring buffer, one draw call) */

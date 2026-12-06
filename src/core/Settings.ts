@@ -128,6 +128,7 @@ export const SETTINGS: SettingDef[] = [
   { id: 'gp.peds', tab: 'gameplay', group: 'World', label: 'Pedestrian density', kind: 'slider', def: 1, min: 0, max: 1, step: 0.1, fmt: pct,
     desc: 'How many people walk the sidewalks and lie on the beach.' },
   { id: 'gp.damage', tab: 'gameplay', group: 'World', label: 'Vehicle damage', kind: 'toggle', def: true, desc: 'Cars take damage, burn and explode. Off makes your own car indestructible.' },
+  { id: 'gp.deform', tab: 'gameplay', group: 'World', label: 'Body deformation', kind: 'toggle', def: true, desc: 'Crashes dent and crumple the bodywork of your car and of cars left in the street. A tuning garage straightens it for free.' },
   { id: 'gp.time', tab: 'gameplay', group: 'Time', label: 'Time of day', kind: 'choice', def: 'golden',
     options: opts(['afternoon', 'Afternoon'], ['golden', 'Golden hour'], ['sunset', 'Sunset'], ['night', 'Night']),
     desc: 'The light and sky. T cycles it while playing.' },
