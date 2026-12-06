@@ -4,10 +4,14 @@ A living handoff. Keep it current and short; history belongs in [CHANGELOG](../C
 
 ## Current state
 
-Playable, public, and documented. Launching shows a Heatwave title over the Ocean Drive scene; clicking starts a drive in a pink supercar on Ocean Drive at golden hour. On foot the player now has three guns. The full feature set is listed in [GAME_DESIGN](GAME_DESIGN.md) section 6. The code is ~8,200 lines of TypeScript ([ARCHITECTURE](ARCHITECTURE.md)). `main` is pushed to https://github.com/homophobiaa/heatwave; CI runs `npm ci`, `npm run typecheck` and `npm run build`.
+Playable, public, and documented. Launching shows a Heatwave title over the Ocean Drive scene; clicking starts a drive in a pink supercar on Ocean Drive at golden hour. On foot the player now has three guns. The full feature set is listed in [GAME_DESIGN](GAME_DESIGN.md) section 6. The code is ~16,000 lines of TypeScript ([ARCHITECTURE](ARCHITECTURE.md)). `main` is pushed to https://github.com/homophobiaa/heatwave; CI runs `npm ci`, `npm run typecheck` and `npm run build`.
 
 ## Most recently completed
 
+1. **Dealership browsing rework** (`DealerMenu`): free orbit (drag yaw and pitch, wheel zoom, Q/E/R/F, +/-) that stops the drift and turntable until a view is picked again; camera limited by `Dealers.cameraReach` (analytic room box and prop boxes in the showroom frame; mesh raycasts cost ~89 ms against merged world meshes and were dropped); clickable category tabs, view chips (1-5), named swatches, key-hint bar, list scroll kept; canvas clicks in the showroom no longer request pointer lock; narrow-window layout.
+1. **Authored car bodies** (`src/vehicles/body/`): a lofted body surface from side- and plan-view curves (`Body.ts`), projected features (decals, rings, walls, bosses) and shared 3D parts (`Kit.ts`, `parts.ts`), and one file per model in `models/`. Done: `g80` (r3comp), `e46` (r3csl), `ioniq5n` (pulse), `jesko` (jarl). Built once per LOD and cached.
+1. **Wheels** (`src/vehicles/Wheel.ts`): swept spokes with real openings, brake disc, caliper and barrel; 11 designs (`RIM_STYLES`), per-car stock design, rim size and colour (`CarShape.wheel`).
+1. **Garage and title fixes**: the car is held (`VehiclePhysics.held`) and glided into place in tuning bays and showrooms instead of being braked, so it no longer creeps or revs; R revs it in the garage. The title orbit camera only runs before the game starts.
 1. **Loose-car cleanup** (`Game.cleanupLoose`, `CLEANUP_CONFIG`): every 2 s, burnt wrecks older than 75 s, ordinary loose cars beyond 650 m and the farthest beyond a cap of 10 are removed (colliders disabled, geometry disposed); nothing within 120 m, never a garage-customised car or the currently saved car. Dealer-delivered cars are protected while they are the saved car.
 1. **Car dealerships** (`src/dealer/`): four showrooms placed by the shared `findPlot` (`src/world/plots.ts`, extracted from `Garages`), themed stock lists (`DEALER_CONFIG.sites`), lazy merged display cars, a turntable `CarVisual`, a salesperson, `DealerMenu` (categories, paints, five camera views, comparison, measured 0–100 and quarter mile), delivery to a free bay, radar and map blips. `mergeGeos` moved to `src/utils/mergeGeos.ts`.
 1. **Roster traffic** (`src/vehicles/Spawner.ts`): traffic and parked cars pick roster models by rarity weight and district (`trafficDistrict` maps `districtAt` names to beach/marina/downtown/residential/industrial/highway). Traffic instanced meshes are built per model on first use, sized by weight, and hidden (no draw call) when empty; only the body casts a shadow. Each 90 m parked-car block draws from at most four models to bound draw calls. Occasional custom cars (lowered, tinted, bright paint) keep those mods when carjacked.
@@ -31,7 +35,8 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 
 ## Unfinished implementation work
 
-- Nothing is partially implemented in code.
+- From the owner's quality brief, still to do: deeper customisation (more part categories, opening hood, doors and trunk with an engine bay and interior previews, part-focused cameras), and an interactive points-of-interest layer on the map (hoverable icons, info panels, waypoints, legend, minimap parity).
+- Only four cars have authored bodies; the other 27 still use the older analytic profile (`CarProfile`).
 
 ## Known bugs and limitations
 
@@ -39,11 +44,12 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 - Pedestrians react to the car and to gunfire, but not to the walker bumping into them. Traffic stops for the walker but does not steer around them.
 - Guns: no shooting from cars; beach-goers cannot be hit; no bullet decals.
 - Character open-shirt sleeves in a contrasting accent colour can read as slightly puffy at a distance; crowd shadows are cast only by the near and medium LODs.
-- Carjacking has no visible driver; the traffic car simply becomes yours. Every car still drives with the supercar's physics.
-- Loose cars (left behind, promoted parked cars, wrecks) accumulate without a cap. A burning car's fire and smoke share pooled particles, so many simultaneous wrecks thin each other out.
+- Carjacking has no visible driver; the traffic car simply becomes yours.
+- A burning car's fire and smoke share pooled particles, so many simultaneous wrecks thin each other out.
+- Authored bodies: the E46-class side view reads a little plain (its shoulder crease is subtle), and the Pulse 5 N's angular arch cladding was left out because decals cannot cross the arch cut-out.
 - Explosions very close to the camera at night still bloom out most of the frame for a moment (by design it is a flash, but it may be too much).
 - Traffic cars knocked off their lane (crashes, explosion shoves) stay where they stop until they despawn out of sight.
-- Every car handles like the supercar, and uses its collision box.
+- Every car uses a collision box.
 - Time of day changes only on request (T or pause menu).
 - Taking a parked car leaves your previous car parked in place; the list of abandoned cars is unbounded in memory (tiny, but not capped).
 - Edgewater North streets (added in the compact-world pass) were verified as connected in the road graph and visible on the map but have not been driven end to end.
@@ -57,6 +63,10 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 - Source of truth for "what is on the map" is split between `roadData.ts` and generators; there is no editor.
 
 ## Testing results (what was actually run)
+
+- **Dealership rework (in-app pane; real clicks through the pane plus scripted keys)**: clicked a category tab, a car row and a swatch; dragged to orbit and scrolled to zoom (orbit, pitch and zoom changed, the turntable stopped, the "Free orbit · reset" chip appeared). With the orbit pushed behind a planter the camera stopped 3.6 m from the car, in front of it; a whole frame cost 3.6 ms in the pane with the analytic limit against ~96 ms with mesh raycasts. Keyboard: ↓, →, X, 3, Q and Enter changed car, category, paint and view, took over the camera and delivered the car, which then drove off (47 km/h after 2 s). Checked at 1280x720 and 760x700. Not tested with a real mouse and keyboard by hand.
+- **Authored bodies (in-app pane; scripted close-ups from front, rear, side and three-quarters at golden hour)**: all four render without holes or inverted faces. Build times near/far LOD (first build, cached after): E46 229/89 ms, Pulse 346/77 ms, Jarl 197/55 ms, G80 ~530 ms near. Triangles near LOD: G80 ~56k, E46 ~50k, Pulse ~64k, Jarl ~60k (Pulse trim fell from 55k to 40k after coarsening flat decals). Compared by eye against the real cars' published proportions and design cues; night frames of the new bodies were not checked.
+- **Garage hold (scripted)**: zero drift over 15-20 s for five cars, engine off when idle, revs to ~5,450 rpm with R, drives normally after leaving.
 
 - **Loose-car cleanup (scripted)**: promoted 14 parked cars into loose cars at the spawn and marked one customised. All 14 stayed while the player was nearby; 321 m away the count dropped to 10; 1,156 m away only the customised car remained. A wreck 150-400 m away stayed until it had been burnt for 75 s, then went; a car set as the saved car beside it stayed. No console errors.
 - **Dealerships (scripted in the in-app pane)**: all four sites found plots; the garages' positions are identical before and after the plot-finder extraction, and a car stopped in a garage bay still opens the tuning menu. Walked in through the Vice Motors entrance on foot (the prompt appeared inside), opened the menu with E, changed category, car and paint with key events, and took delivery: the Sternhaus Imperator S appeared in the first bay facing the road with its own mass, the old car stayed parked, the save updated, and the car drove straight out onto Ocean Drive. Stopping a car on the forecourt also offers browsing. Frames checked by day, at golden hour and at night (the showroom glows; light spill onto the forecourt is moderate). Draw calls: +1 at the spawn and +83 looking straight at Vice Motors (was +148 before merging the display cars). No console errors. Menu feel with a real mouse and keyboard was not tested by hand; the pane is only 1024 px wide, where the two panels crowd the car.
@@ -84,7 +94,8 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 
 ## Recommended next steps
 
-1. Play it by hand for ten minutes (driving and shooting) and write down what feels wrong; retune from that.
+1. Finish the owner's quality brief: customisation with opening panels and engine-bay and interior previews, then the map points-of-interest layer.
+1. Play it by hand for ten minutes (driving, shooting, browsing a dealer) and write down what feels wrong; retune from that.
 2. Weapon follow-ups if wanted: drive-by shooting, destroyable parked cars, a wanted level with police.
 3. Quick wins: double-sided billboards, pedestrians reacting to the walker, automatic day/night; split `Game.ts`.
 4. Consider optional static hosting so the demo can be shared by link.

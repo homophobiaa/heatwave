@@ -4,6 +4,18 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Hero cars with authored bodies
+- Four cars are now modelled individually from real published dimensions and design cues, so they read as their real-world inspirations without badges: the AMW R3 Competition (G80-class: tall twin grilles, L-shaped lamps, gill, carbon roof, quad tips), the AMW R3 Coupé ’03 (E46-class: power-dome hood, flared arches, twin ring lamps, ducktail, L tail lamps), the Hanseo Pulse 5 N (Ioniq 5 N-class: clamshell hood, pixel lamps front and rear, diagonal door crease, red pinstripes, roof wing) and the Kvist Jarl (Jesko-class: narrow canopy, side intakes, fender louvres, swan-neck wing, mesh tail and central exhaust).
+- New wheels on every car: open spokes you can see through, brake discs and calipers behind them, and rim barrels. Eleven designs, each car with its own stock design and size.
+
+### Showroom browsing reworked
+- Free camera: drag to orbit and tilt, scroll to zoom, or Q/E/R/F and +/- on the keyboard. The camera stays inside the showroom and stops in front of props. Pick a view with the 1-5 keys or the chips along the bottom; a chip or a double-click resets the orbit.
+- Every category is a clickable tab, paints are named, a pinned car is marked in the list, and a key-hint bar shows every control. Compact layout for narrow windows.
+
+### Fixes
+- Cars no longer creep backwards or rev on their own in a tuning bay or showroom; hold R in the garage to rev the engine.
+- The title screen's orbiting camera no longer takes over the chase camera after you start driving.
+
 ### Left-behind cars are towed away
 - Cars you leave behind no longer pile up: burnt-out wrecks are cleared after a while, ordinary cars disappear once you are far away, and at most ten stay around. Nothing goes while you are close, and your saved car and any car you customised in a garage are never removed.
 

@@ -56,6 +56,7 @@ npm run dev        # http://localhost:5173
 | T | Cycle time of day (golden hour, sunset, night, afternoon) |
 | R | Reset onto the nearest road |
 | F | Get out of / into a car: your own, any parked car, or carjack a traffic car |
+| E | Browse a car dealership (on foot inside, or stopped on its forecourt) |
 | Shift | Sprint on foot |
 | 1–4 / mouse wheel | On foot: unarmed, pistol, micro SMG, pump shotgun |
 | Right mouse | Aim (over-the-shoulder) |
@@ -76,6 +77,9 @@ Gamepad: RT/LT throttle and brake, left stick steer, A/RB handbrake, right stick
 - **On-foot play**: step out of any car, walk, sprint, jump, and take a different car.
 - **Arcade guns**: a pistol, a micro SMG and a pump shotgun with muzzle flashes, tracers and impacts. Shot pedestrians are knocked down and the crowd scatters; every car (traffic, parked and your own) smokes, catches fire and explodes, flipping into the air and setting off its neighbours.
 - **A GTA-style map**: building footprints, street names, hover info and GPS routing over the real road graph, mirrored on the minimap.
+- **31 fictional cars** with their own handling, gearing and engine sound. Four hero cars have hand-authored bodies built from real published dimensions and design cues: a G80-class sports saloon, an E46-class coupé, an Ioniq 5 N-class electric hatch and a Jesko-class hypercar. Wheels have open spokes, brake discs, calipers and rim barrels.
+- **Tuning garages**: drive into one of three workshops for paint, rims, aero, ride height, tint and real performance upgrades, saved between sessions.
+- **Car dealerships**: four showrooms with their own stock. Browse on a turntable with a free orbit camera, compare figures measured from each car's physics, and drive away in it (free for now).
 - **Synthesized audio**: V8 engine, tyres, wind, ocean and city ambience, all generated with Web Audio.
 
 Not implemented yet: police, missions. See the [roadmap](docs/ROADMAP.md).

@@ -17,23 +17,26 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 - Every car is drivable (carjack traffic) and destroyable (traffic, parked, left-behind and your own).
 - Tuning garages with visual and performance upgrades.
 - 31-car roster with distinctive bodies and per-car physics; traffic and parked cars weighted by rarity and district.
-- Four car dealerships with a browsing menu, turntable preview, comparison and delivery bays.
+- Four car dealerships with a browsing menu, turntable preview, free orbit camera, comparison and delivery bays.
+- Authored bodies for four hero cars (G80-, E46-, Ioniq 5 N- and Jesko-class) and new wheels with open spokes, discs and calipers.
 - Full-screen map with GPS routing and waypoint.
 - Compact world pass (removed the empty west, rounded coast, new north streets).
 - Public repository, CI (typecheck + build), screenshots, agent instructions and project docs.
 
 ## In progress
 
-- Nothing is mid-flight in code. The vehicle roster, dealerships and cleanup rules were completed most recently.
+- The owner's quality brief: hero cars and the dealership are done; customisation with opening panels and engine-bay/interior previews, and a points-of-interest layer for the map, are next. No half-finished code is committed.
 
 ## Near-term priorities
 
-1. **Hand-test the feel.** Play with a real keyboard, mouse and gamepad; retune `CAR_CONFIG`, `CAMERA_CONFIG` and `WEAPON_CONFIG` from real feedback. Nothing so far was tuned by hand.
-2. Weapons follow-ups worth considering: shooting from the car, bullet decals, a wanted level with police, a visible driver thrown out when carjacking.
-3. Pedestrians bumping into or reacting to the walker (traffic already stops for you).
-4. Fix single-sided billboards and highway signs (blank from behind).
-5. Hand-test the roster: each car's feel, and the dealership menu with a real mouse and keyboard.
-6. Automatic day/night cycle (time of day is currently manual).
+1. **Finish the quality brief**: deeper customisation (part categories, opening hood, doors and trunk, engine bay, interior, stance previews) and map points of interest (hover, info panel, waypoint, legend, minimap parity).
+2. Author more of the roster the same way, one recognisable car at a time.
+3. **Hand-test the feel.** Play with a real keyboard, mouse and gamepad; retune `CAR_CONFIG`, `CAMERA_CONFIG` and `WEAPON_CONFIG` from real feedback. Nothing so far was tuned by hand.
+4. Weapons follow-ups worth considering: shooting from the car, bullet decals, a wanted level with police, a visible driver thrown out when carjacking.
+5. Pedestrians bumping into or reacting to the walker (traffic already stops for you).
+6. Fix single-sided billboards and highway signs (blank from behind).
+7. Hand-test the roster: each car's feel, and the dealership menu with a real mouse and keyboard.
+8. Automatic day/night cycle (time of day is currently manual).
 
 ## Planned features
 
