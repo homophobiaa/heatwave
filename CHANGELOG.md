@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Left-behind cars are towed away
+- Cars you leave behind no longer pile up: burnt-out wrecks are cleared after a while, ordinary cars disappear once you are far away, and at most ten stay around. Nothing goes while you are close, and your saved car and any car you customised in a garage are never removed.
+
 ### Car dealerships
 - Four dealerships, each with its own stock: Vice Motors on Ocean Drive, a short drive north of the start, sells every car; Bayside Prestige at the marina sells luxury cars, supercars and hypercars; Downtown Auto Plaza sells everyday cars, SUVs and electric cars; Havana Muscle & Classics sells muscle cars, classics and sports cars. All four show on the radar and the map.
 - Pastel Art Deco showrooms with a full glass front, neon signs, a turntable, display cars, a reception desk and lounge, and a salesperson. Walk in through the doors, or stop on the forecourt, and press E to browse.

@@ -83,6 +83,7 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 
 - `Dealers` (`src/dealer/Dealers.ts`) claims plots the same way for the sites in `DEALER_CONFIG`: a double-height glass showroom behind a forecourt with two delivery bays. Shell, floor, glow and glass are merged meshes; the display cars are built the first time the player comes within `displayDistance` and merged into three meshes (paint, glass, trim and wheels). Only the car on the turntable is a full `CarVisual`. One shared point light follows the nearest showroom and brightens after dark.
 - `Dealers.update` turns the turntables, idles the salesperson and reports the dealer whose showroom (on foot) or forecourt (stopped car) the player is in; `E` opens `DealerMenu` (`src/dealer/DealerMenu.ts`), which browses the dealer's stock by class, previews paints on the turntable, frames it with eased camera views and compares two cars. Figures are measured by running the car's own physics (`src/dealer/measure.ts`), not quoted.
+- `Game.cleanupLoose` tows away loose cars (`CLEANUP_CONFIG`): wrecks after `wreckTime`, ordinary cars beyond `farDistance`, and the farthest beyond `maxLoose`; never within `minDistance`, never a garage-customised car or the saved car (`Game.savedVisual`).
 - `Game.deliver` parks the old car where it stands as a loose car, puts the new one in a free bay facing the road, seats the player and saves it as the player's car. Prices live in `VehicleDef.price`; `DEALER_CONFIG.free` makes everything free for now.
 
 ## Characters

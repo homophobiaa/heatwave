@@ -24,7 +24,7 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 
 ## In progress
 
-- Abandoned-car cleanup rules (cap loose cars; never the player's current or customised car).
+- Nothing is mid-flight in code. The vehicle roster, dealerships and cleanup rules were completed most recently.
 
 ## Near-term priorities
 

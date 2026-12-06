@@ -30,11 +30,11 @@ import type { ParkedCar } from '../world/World';
 import type { Col } from '../physics/Colliders';
 import { WeaponFX } from '../weapons/WeaponFX';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
-import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
-interface LooseCar { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col; st: CarState }
+interface LooseCar { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col; st: CarState; /** seconds burnt out */ wreck?: number }
 type CarTarget = { kind: 'own' } | { kind: 'parked'; p: ParkedCar } | { kind: 'abandoned'; i: number } | { kind: 'traffic'; c: NonNullable<ReturnType<Traffic['nearest']>>['car'] };
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -338,6 +338,7 @@ export class Game {
         const v = new CarVisual(id, s.color, 1.4, s.mods);
         v.perf = { ...STOCK_PERF, ...(s.perf ?? {}) };
         v.custom = true;
+        this.savedVisual = v;
         this.car.C = carConfig(id, v.perf, v.mods.drop);
         return v;
       }
@@ -347,8 +348,12 @@ export class Game {
     return v;
   }
 
+  /** the car stored as the player's car (never cleaned up while it is the saved one) */
+  private savedVisual: CarVisual | null = null;
+
   private saveCar() {
     const v = this.visual;
+    this.savedVisual = v;
     try { localStorage.setItem(GARAGE_CONFIG.storageKey, JSON.stringify({ shape: v.shapeName, color: v.color, mods: v.mods, perf: v.perf })); } catch { /* storage full or blocked */ }
   }
 
@@ -467,7 +472,6 @@ export class Game {
     const prev = this.visual;
     this.leaveCurrentCar();
     const v = new CarVisual(id, color, 1.4);
-    v.custom = true; // the player's own car: saved, never cleaned up
     v.setSeeThrough(QUALITY_PRESETS[this.quality].carInterior);
     this.scene.add(v.root);
     v.takeLightsFrom(prev);
@@ -493,6 +497,44 @@ export class Game {
     this.visual.lightMat.uniforms.uBrake.value = 0;
     this.visual.lightMat.uniforms.uRev.value = 0;
     this.abandoned.push({ visual: this.visual, x: c.x, z: c.z, h: c.y, ang: c.heading, col, st: this.ownSt });
+  }
+
+  private cleanupTimer = 0;
+  /**
+   * Tow away left-behind cars so they never pile up: burnt-out wrecks after a while, ordinary cars
+   * far away, and the farthest ordinary cars once there are more than `maxLoose`. Never the car the
+   * player is using (it is not a loose car), a garage-customised car, the saved car, or anything near
+   * the player.
+   */
+  private cleanupLoose(dt: number) {
+    const C = CLEANUP_CONFIG;
+    for (const a of this.abandoned) if (a.st.burnt) a.wreck = (a.wreck ?? 0) + dt;
+    this.cleanupTimer += dt;
+    if (this.cleanupTimer < C.interval) return;
+    this.cleanupTimer = 0;
+    const P = this.focus();
+    const dist = (a: LooseCar) => Math.hypot(a.x - P.x, a.z - P.z);
+    const removable = (a: LooseCar) => !a.visual.custom && a.visual !== this.savedVisual && dist(a) > C.minDistance && a.st.fuse <= 0;
+    const gone = new Set<LooseCar>();
+    for (const a of this.abandoned) {
+      if (!removable(a)) continue;
+      if ((a.st.burnt && (a.wreck ?? 0) > C.wreckTime) || dist(a) > C.farDistance) gone.add(a);
+    }
+    const left = this.abandoned.filter((a) => !gone.has(a));
+    if (left.length > C.maxLoose) {
+      const extra = left.filter(removable).sort((a, b) => dist(b) - dist(a));
+      for (const a of extra.slice(0, left.length - C.maxLoose)) gone.add(a);
+    }
+    if (!gone.size) return;
+    for (const a of gone) {
+      this.world.colliders.disable(a.col);
+      this.scene.remove(a.visual.root);
+      a.visual.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }
+      });
+    }
+    this.abandoned = this.abandoned.filter((a) => !gone.has(a));
   }
 
   /** turn a parked (instanced) car into a full loose car so it can burn and explode */
@@ -713,6 +755,7 @@ export class Game {
     this.traffic.update(dt, this.car, this.signalPhase, this.onFoot ? this.foot : undefined);
     this.updateCarDamage(dt);
     this.explosions();
+    this.cleanupLoose(dt);
     {
       const F = this.focus();
       const g = this.world.garages.update(dt, F, this.started && !this.onFoot && !this.ownSt.burnt ? this.car : null, this.garageAt);

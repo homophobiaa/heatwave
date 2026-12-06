@@ -239,6 +239,20 @@ export const GARAGE_CONFIG = {
   storageKey: 'heatwave.garage.v1',
 };
 
+/** left-behind (loose) cars: how many stay around and when they are towed away */
+export const CLEANUP_CONFIG = {
+  /** seconds between cleanup passes */
+  interval: 2,
+  /** loose cars kept at most (the farthest ordinary ones go first) */
+  maxLoose: 10,
+  /** nothing is removed closer to the player than this (m) */
+  minDistance: 120,
+  /** ordinary loose cars farther than this are removed regardless of the cap (m) */
+  farDistance: 650,
+  /** burnt-out wrecks are cleared after this many seconds out of the player's way */
+  wreckTime: 75,
+};
+
 /** car dealerships: showrooms with a browsing menu and a delivery bay out front */
 export const DEALER_CONFIG = {
   /** requested spots (the nearest free roadside plot is used) and what each sells */
