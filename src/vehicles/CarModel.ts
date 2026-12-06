@@ -3,7 +3,8 @@ import { GeoBuilder } from '../utils/GeoBuilder';
 import { NIGHT_LIGHT } from '../config';
 import { carProfile } from './CarProfile';
 import { addExterior, buildInterior, type CarStyle } from './CarDetails';
-import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, CAMBER, UNDERGLOW, INTERIORS, type CarMods } from './CarMods';
+import { buildAero, TIP_TINTS, FLARE_TRACK, type AeroFrame } from './aero';
+import { STOCK_MODS, withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, CAMBER, UNDERGLOW, INTERIORS, type CarMods } from './CarMods';
 import { STOCK_PERF, type PerfMods } from './Performance';
 import { buildWheelGeometry, buildCaliperGeometry, rimRadius, type WheelSpec } from './Wheel';
 import { MODELS } from './body/models';
@@ -66,16 +67,42 @@ export interface CarBuildOptions {
 const authoredCache = new Map<string, Omit<CarGeometry, 'wheel' | 'shape'>>();
 const authoredBodies = new Map<string, BodyShape>();
 
-function buildAuthored(S: CarShape, lod: number): Omit<CarGeometry, 'wheel' | 'shape'> {
-  const key = `${S.model}:${lod}`;
+/** the garage parts an authored car is built with, as a cache key ('' for a stock car) */
+function aeroKey(m: CarMods) {
+  const v = [m.spoiler, m.frontBumper, m.rearBumper, m.skirts, m.exhaust, m.canards, m.flares, m.aeroMat, m.tips];
+  return v.every((x) => !x) ? '' : v.join(',');
+}
+
+/** the aero frame of an authored body */
+function bodyFrame(b: BodyShape, S: CarShape): AeroFrame {
+  const hl = b.hl;
+  return {
+    W: 2 * Math.max(b.keys(S.frontAxle)[3][0], b.keys(0)[3][0], b.keys(S.rearAxle)[3][0]), hl,
+    yF0: b.keys(hl - 0.12)[0][1], yR0: b.keys(-hl + 0.12)[0][1],
+    frontAxle: S.frontAxle, rearAxle: S.rearAxle, wheelR: S.wheelR, track: S.track, sill: b.keys(0)[2][1],
+    endZ: (x, y, dir) => b.endZ(x, y, dir), topY: (z) => b.topY(0, z), rockerX: (z) => b.keys(z)[2][0], twin: true,
+  };
+}
+
+function buildAuthored(S: CarShape, lod: number, mods: CarMods = STOCK_MODS): Omit<CarGeometry, 'wheel' | 'shape'> {
+  const ak = aeroKey(mods);
+  const key = `${S.model}:${lod}:${ak}`;
   let g = authoredCache.get(key);
   if (!g) {
     const M = MODELS[S.model!];
     const L = { body: new GeoBuilder(), glass: new GeoBuilder(), trim: new GeoBuilder(), chrome: new GeoBuilder(), lights: new GeoBuilder() };
     const k = new Kit(M.body, L, lod === 0 ? 1 : 0.5);
+    // garage parts replace the model's own: it leaves those out
+    const rep: [keyof CarMods, string][] = [['frontBumper', 'front'], ['rearBumper', 'rear'], ['skirts', 'skirts'], ['exhaust', 'exhaust'], ['spoiler', 'spoiler']];
+    for (const [m, part] of rep) if (mods[m]) k.skip.add(part);
+    if (mods.tips) k.tipTint = TIP_TINTS[mods.tips];
     M.setup?.(k);
     k.shell();
     M.build(k, lod === 0);
+    if (ak) buildAero(L, bodyFrame(k.b, S), {
+      front: mods.frontBumper, rear: mods.rearBumper, skirts: mods.skirts === 1 ? 1 : 0, exhaust: mods.exhaust,
+      spoiler: mods.spoiler, canards: mods.canards, flares: mods.flares, mat: mods.aeroMat - 1, tips: mods.tips,
+    }, lod === 0);
     g = { body: L.body.build(), glass: L.glass.build(), trim: L.trim.build(), chrome: L.chrome.build(), lights: L.lights.build() };
     authoredCache.set(key, g);
     authoredBodies.set(S.model!, k.b);
@@ -86,16 +113,17 @@ function buildAuthored(S: CarShape, lod: number): Omit<CarGeometry, 'wheel' | 's
 
 /** an authored car split into its fixed body and opening panels, with the bays behind them (near detail only) */
 const panelCache = new Map<string, { rest: Layered; panels: Panel[]; bays: EngineBays }>();
-function authoredPanels(S: CarShape) {
-  let r = panelCache.get(S.model!);
+function authoredPanels(S: CarShape, mods: CarMods) {
+  const key = `${S.model}:${aeroKey(mods)}`;
+  let r = panelCache.get(key);
   if (!r) {
     const M = MODELS[S.model!];
-    const L = buildAuthored(S, 0) as Layered;
+    const L = buildAuthored(S, 0, mods) as Layered;
     const b = authoredBodies.get(S.model!)!;
     const sp = splitPanels(L, b, M.panels!);
     Object.values(L).forEach((g) => g.dispose());
     r = { ...sp, bays: buildEngineBays(b, M.panels!, S.frontAxle) };
-    panelCache.set(S.model!, r);
+    panelCache.set(key, r);
   }
   const cl = (l: Partial<Layered>) => Object.fromEntries(Object.entries(l).map(([k, g]) => [k, g!.clone()])) as Partial<Layered>;
   return {
@@ -109,7 +137,7 @@ export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions 
   const lod = opts.lod ?? (detail >= 0.8 ? 0 : 1);
   if (S.model && MODELS[S.model]) {
     const ws = wheelSpec(S, withStock(opts.mods), detail >= 1);
-    return { ...buildAuthored(S, lod), wheel: buildWheelGeometry(ws), shape: S };
+    return { ...buildAuthored(S, lod, withStock(opts.mods)), wheel: buildWheelGeometry(ws), shape: S };
   }
   const L = S.length, hl = L / 2, hw = S.width / 2;
   const body = new GeoBuilder();
@@ -329,7 +357,7 @@ export class CarVisual {
       return mesh;
     };
     const spec = S.model ? MODELS[S.model]?.panels : undefined;
-    const split = spec && detail >= 1 ? authoredPanels(S) : null;
+    const split = spec && detail >= 1 ? authoredPanels(S, this.mods) : null;
     const lay = split ? split.rest : g;
     if (split) for (const k of ['body', 'glass', 'trim', 'chrome', 'lights'] as const) g[k].dispose();
     addPivot(lay.body, new THREE.Vector3());
@@ -391,7 +419,7 @@ export class CarVisual {
     for (const [z, front] of [[S.frontAxle, true], [S.rearAxle, false]] as [number, boolean][]) {
       for (const side of [-1, 1]) {
         const pivot = new THREE.Group();
-        pivot.position.set(side * (S.track / 2 + 0.015 * this.mods.wheelOffset), S.wheelR, z);
+        pivot.position.set(side * (S.track / 2 + 0.015 * this.mods.wheelOffset + (FLARE_TRACK[this.mods.flares] ?? 0)), S.wheelR, z);
         // negative camber: the top of the wheel leans in (steering yaw is applied outside it)
         pivot.rotation.z = side * (CAMBER[this.mods.camber] ?? 0);
         const spin = new THREE.Group();

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import type { CarProfile, P3 } from './CarProfile';
 import type { CarMods } from './CarMods';
+import { buildAero, type AeroFrame } from './aero';
 
 /**
  * Exterior and interior detail for the procedural cars: panel seams, grilles, head and tail
@@ -303,15 +304,6 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
     // fog lamps in chrome bezels
     for (const sx of [1, -1]) { cyl(chrome, sx * (lowW / 2 + 0.13), ly, zF - 0.012, 0.09, 0.03); trim.setColor(0xd8dade); cyl(trim, sx * (lowW / 2 + 0.13), ly, zF + 0.005, 0.07, 0.012); }
   }
-  // splitter / lip
-  const fb = mods.frontBumper || (st.splitter ? 1 : 0);
-  if (fb > 0) {
-    trim.setColor(fb === 2 ? C.carbon : C.black);
-    const d = fb === 2 ? 0.16 : 0.09;
-    bx(trim, 0, yF0 + 0.005, zF - 0.05 + d / 2, W * (fb === 2 ? 0.86 : 0.74), 0.022, d + 0.1);
-    if (fb === 2) for (const sx of [1, -1]) bx(trim, sx * W * 0.42, yF0 + 0.04, zF + 0.02, 0.015, 0.07, 0.16);
-  }
-
   // ---- mirrors ----
   const zm = S.cabinFront - 0.2;
   for (const side of [1, -1]) {
@@ -396,16 +388,6 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
     }
   }
 
-  // ---- side skirts ----
-  if (mods.skirts === 1 || (mods.skirts === 0 && st.skirts)) {
-    const z0 = S.rearAxle + S.wheelR + 0.16, z1 = S.frontAxle - S.wheelR - 0.16;
-    trim.setColor(C.black);
-    for (const side of [1, -1]) {
-      const p = P.surf((z0 + z1) / 2, side > 0 ? -0.55 : Math.PI + 0.55);
-      bx(trim, p[0] + side * 0.015, S.sill + 0.035, (z0 + z1) / 2, 0.06, 0.07, z1 - z0);
-    }
-  }
-
   // ---- rear: tail lights, plate, bumper, diffuser, exhausts ----
   const ty = yR1 - 0.085;
   trim.setColor(C.gloss);
@@ -469,25 +451,6 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
   if (full) { trim.setColor(C.plateText); bx(trim, 0, py, zR - 0.019, 0.36, 0.035, 0.004); }
   // reverse lights in the bumper for styles without them in the clusters
   if (st.rear === 'bar' || st.rear === 'round') { lights.setColor(C.rev); for (const sx of [1, -1]) bx(lights, sx * 0.5, yR0 + 0.1, zR - 0.01, 0.14, 0.04, 0.03); }
-  // lower valance / diffuser
-  const rb = mods.rearBumper || (st.diffuser ? 2 : 0);
-  trim.setColor(rb === 2 ? C.carbon : C.black);
-  bx(trim, 0, yR0 + 0.035, zR + 0.04, W * 0.78, 0.08, 0.18);
-  if (rb === 2) for (let i = -3; i <= 3; i++) bx(trim, i * W * 0.1, yR0 - 0.01, zR + 0.06, 0.016, 0.09, 0.3);
-  if (rb === 1) bx(trim, 0, yR0 - 0.005, zR + 0.03, W * 0.6, 0.02, 0.2);
-  // exhausts
-  const ex = mods.exhaust || st.exhaust;
-  const ey = yR0 + 0.015;
-  const tip = (x: number, d: number) => {
-    cyl(chrome, x, ey, zR + 0.02, d, 0.18, 0, 0, !full);
-    trim.setColor(0x050505);
-    cyl(trim, x, ey, zR - 0.071, d * 0.78, 0.004, 0, 0, !full);
-  };
-  if (ex === 1) { tip(-W * 0.3, 0.085); if (st.doors === 2 || st.rails) tip(W * 0.3, 0.085); }
-  else if (ex === 2) for (const x of [-0.27, -0.13, 0.13, 0.27]) tip(x * W / 1.9, 0.075);
-  else if (ex === 3) tip(0, 0.13);
-  // 0: no exhaust (electric)
-
   // ---- mid-engine cover louvres ----
   if (st.louvres && full) {
     trim.setColor(C.mesh);
@@ -514,21 +477,22 @@ export function addExterior(P: CarProfile, B: DetailBuilders, mods: CarMods, ful
     }
   }
 
-  // ---- spoiler ----
-  const sp = mods.spoiler || st.spoiler;
-  const zs = -hl + 0.2, ys = P.yTop(zs);
-  if (sp === 2) bx(body, 0, ys + 0.015, -hl + 0.08, W * 0.72, 0.03, 0.12, 0, -0.18);
-  else if (sp === 3) bx(body, 0, ys + 0.03, -hl + 0.12, W * 0.8, 0.06, 0.24, 0, -0.32);
-  else if (sp === 4 || sp === 5) {
-    const gt = sp === 5;
-    const wy = ys + (gt ? 0.34 : 0.22), wz = -hl + (gt ? 0.18 : 0.25);
-    const wing = gt ? trim : body;
-    if (gt) trim.setColor(C.carbon);
-    bx(wing, 0, wy, wz, W * (gt ? 0.94 : 0.86), gt ? 0.03 : 0.04, gt ? 0.36 : 0.32, 0, gt ? -0.12 : -0.06);
-    trim.setColor(gt ? C.carbon : 0x111214);
-    for (const sx of [-1, 1]) bx(trim, sx * W * (gt ? 0.3 : 0.29), (ys + wy) / 2, wz + 0.03, 0.04, wy - ys, 0.12, 0, gt ? 0.25 : 0);
-    if (gt || full) for (const sx of [-1, 1]) bx(trim, sx * W * (gt ? 0.47 : 0.43), wy + 0.02, wz, 0.015, gt ? 0.16 : 0.08, gt ? 0.4 : 0.3);
-  }
+  // ---- bolt-on parts: the style's own, or the garage's ----
+  const skirts = mods.skirts === 1 || (mods.skirts === 0 && st.skirts) ? 1 : 0;
+  buildAero(B, profileFrame(P, st.doors === 2 || !!st.rails), {
+    front: mods.frontBumper || (st.splitter ? 1 : 0), rear: mods.rearBumper || (st.diffuser ? 2 : 0), skirts,
+    exhaust: mods.exhaust || st.exhaust, spoiler: mods.spoiler || st.spoiler, canards: mods.canards, flares: mods.flares,
+    mat: mods.aeroMat - 1, tips: mods.tips,
+  }, full);
+}
+
+/** the aero frame of an analytic body */
+export function profileFrame(P: CarProfile, twin: boolean): AeroFrame {
+  const S = P.S, hl = P.hl;
+  return {
+    W: S.width, hl, yF0: P.yBot(hl), yR0: P.yBot(-hl), frontAxle: S.frontAxle, rearAxle: S.rearAxle, wheelR: S.wheelR, track: S.track, sill: S.sill,
+    endZ: (_x, _y, dir) => dir * hl, topY: (z) => P.yTop(z), rockerX: (z) => Math.abs(P.surf(z, -0.55)[0]), twin,
+  };
 }
 
 // ---------- interior ----------

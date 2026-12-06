@@ -5,7 +5,7 @@ import { RIM_STYLES as WHEEL_STYLES } from './Wheel';
  * empty object is a stock car; the tuning garage writes these and rebuilds the car.
  */
 export interface CarMods {
-  /** 0 stock, 1 none, 2 lip, 3 ducktail, 4 wing, 5 GT wing */
+  /** 0 stock, 1 none, 2 lip, 3 ducktail, 4 wing, 5 GT wing, 6 swan-neck wing */
   spoiler: number;
   /** 0 stock, 1 sport lip, 2 race splitter */
   frontBumper: number;
@@ -13,7 +13,7 @@ export interface CarMods {
   rearBumper: number;
   /** 0 stock, 1 side skirts, 2 none */
   skirts: number;
-  /** 0 stock, 1 twin round, 2 quad, 3 large centre */
+  /** 0 stock, 1 twin round, 2 quad, 3 large centre, 4 side exit */
   exhaust: number;
   /** rim design (index into RIM_STYLES) */
   rim: number;
@@ -51,9 +51,17 @@ export interface CarMods {
   smoked: number;
   /** cabin colours (index into INTERIORS; 0 the car's own) */
   interior: number;
+  /** dive planes on the front corners */
+  canards: number;
+  /** 0 none, 1 bolt-on arch flares, 2 widebody */
+  flares: number;
+  /** add-on parts material (index into AERO_MATS: stock, carbon, gloss black, body colour) */
+  aeroMat: number;
+  /** exhaust tip finish (index into TIP_FINISHES) */
+  tips: number;
 }
 
-export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, skirts: 0, exhaust: 0, rim: 0, rimColor: 0, tint: 0.35, headlights: 0, finish: 0, caliper: 0, drop: 0, second: 10, livery: 0, carbon: 0, rimSize: 0, wheelWidth: 0, wheelOffset: 0, camber: 0, sidewall: 0, underglow: 0, smoked: 0, interior: 0 };
+export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, skirts: 0, exhaust: 0, rim: 0, rimColor: 0, tint: 0.35, headlights: 0, finish: 0, caliper: 0, drop: 0, second: 10, livery: 0, carbon: 0, rimSize: 0, wheelWidth: 0, wheelOffset: 0, camber: 0, sidewall: 0, underglow: 0, smoked: 0, interior: 0, canards: 0, flares: 0, aeroMat: 0, tips: 0 };
 
 export const withStock = (m?: Partial<CarMods>): CarMods => ({ ...STOCK_MODS, ...(m ?? {}) });
 

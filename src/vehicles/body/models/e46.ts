@@ -95,7 +95,7 @@ export const E46: AuthoredModel = {
       T.setColor(0x050506);
       k.decal(T, proj, mir(mouth), { off: 0.003 });
       if (hi) { T.setColor(0x16171a); slats(k, T, proj, 0.0, 0.38, 0.25, 0.43, 6, 0.009, 0.005, mir(mouth)); }
-      k.boss(T, proj, mir([[0.0, 0.17], [0.72, 0.17], [0.76, 0.2], [0.0, 0.21]] as V2[]), 0.025, carbon);
+      if (!k.skip.has('front')) k.boss(T, proj, mir([[0.0, 0.17], [0.72, 0.17], [0.76, 0.2], [0.0, 0.21]] as V2[]), 0.025, carbon);
       // outer brake ducts
       k.decal(T, proj, mir(spline([[0.56, 0.27], [0.7, 0.26], [0.74, 0.3], [0.72, 0.36], [0.58, 0.37], [0.54, 0.32]], 3, true)), { off: 0.003, color: 0x050506 });
     }, 'front');
@@ -131,7 +131,7 @@ export const E46: AuthoredModel = {
       k.decal(T, proj, [[-0.715, 0.915], [-0.795, 0.92], [-0.795, k.b.keys(-0.795)[6][1] - 0.004], [-0.715, k.b.keys(-0.715)[6][1] - 0.004]], { off: 0.0045 });
       // side skirt with a black lower edge
       T.setColor(black);
-      k.boss(T, proj, [[1.03, 0.19], [-0.84, 0.19], [-0.86, 0.225], [1.05, 0.225]], 0.01);
+      if (!k.skip.has('skirts')) k.boss(T, proj, [[1.03, 0.19], [-0.84, 0.19], [-0.86, 0.225], [1.05, 0.225]], 0.01);
     }, 'side');
     mirrors(k, 0.97, 0.98, 0.33, { len: 0.19, h: 0.095, w: 0.08, painted: true, twin: true });
 
@@ -157,7 +157,7 @@ export const E46: AuthoredModel = {
       k.decal(Lt, proj, mir(rrect(0.36, 0.875, 0.55, 0.905, 0.008)), { off: 0.0095 });
       // lower valance in black, reflectors at the corners
       T.setColor(black);
-      k.boss(T, proj, mir([[0.0, 0.2], [0.7, 0.2], [0.76, 0.25], [0.74, 0.37], [0.0, 0.37]] as V2[]), 0.01);
+      if (!k.skip.has('rear')) k.boss(T, proj, mir([[0.0, 0.2], [0.7, 0.2], [0.76, 0.25], [0.74, 0.37], [0.0, 0.37]] as V2[]), 0.01);
       Lt.setColor(LIGHT.tail);
       k.decal(Lt, proj, mir(rrect(0.68, 0.43, 0.8, 0.45, 0.006)), { off: 0.004 });
       // bumper crease
@@ -175,6 +175,6 @@ export const E46: AuthoredModel = {
     for (const [x0, x1] of [[-0.13, -0.04], [0.04, 0.13]]) k.decal(T, 'rear', rrect(x0, 0.758, x1, 0.802, 0.004), { off: 0.0048 });
     C.setColor(0xffffff);
     k.decal(C, 'rear', rrect(-0.2, 0.875, 0.2, 0.89, 0.006), { off: 0.006 });
-    for (const sx of [1, -1]) for (const dx of [0.5, 0.6]) exhaustTip(k, sx * dx, 0.29, 0.043, 0.07);
+    if (!k.skip.has('exhaust')) for (const sx of [1, -1]) for (const dx of [0.5, 0.6]) exhaustTip(k, sx * dx, 0.29, 0.043, 0.07);
   },
 };

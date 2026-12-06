@@ -104,6 +104,10 @@ export function spline(pts: V2[], per = 6, closed = false): V2[] {
 export class Kit {
   readonly b: BodyShape;
   hi: boolean;
+  /** stock parts the garage replaced, which the model leaves out: front, rear, skirts, exhaust, spoiler */
+  skip = new Set<string>();
+  /** exhaust tip tint override (garage tip finish) */
+  tipTint?: number;
   constructor(def: BodyDef, public L: Layers, public detail: number) {
     this.b = new BodyShape(def);
     this.hi = detail >= 0.8;

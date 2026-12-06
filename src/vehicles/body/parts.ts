@@ -17,7 +17,7 @@ export function exhaustTip(k: Kit, x: number, y: number, r: number, len = 0.06, 
   const C = k.L.chrome, T = k.L.trim;
   const tube = new THREE.CylinderGeometry(r, r, len, seg, 1, true).rotateX(Math.PI / 2);
   const m = M().makeTranslation(x, y, z - len / 2 + 0.01).multiply(M().makeScale(1, sc, 1));
-  C.setColor(tint);
+  C.setColor(k.tipTint ?? tint);
   C.geometry(tube, m);
   C.geometry(new THREE.TorusGeometry(r - 0.004, 0.006, 5, seg), M().makeTranslation(x, y, z - len + 0.012).multiply(M().makeScale(1, sc, 1)));
   T.setColor(0x050505);

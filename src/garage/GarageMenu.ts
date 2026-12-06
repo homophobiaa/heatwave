@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LIVERIES, CARBON } from '../vehicles/paintShader';
+import { AERO_MATS, TIP_FINISHES } from '../vehicles/aero';
 import { PAINTS, FINISHES, RIM_STYLES, RIM_COLORS, CALIPER_COLORS, UNDERGLOW, INTERIORS, type CarMods } from '../vehicles/CarMods';
 import { PERF_LEVELS, perfStats, applyPerformance, type PerfMods, type CarConfig } from '../vehicles/Performance';
 import type { Garage } from './Garages';
@@ -55,11 +56,11 @@ const VIEWS: { name: string; cam: Cam }[] = [
 /** the workshop's inside (plot-local metres) the camera stays in */
 const ROOM = { x: 6.0, z0: -8.0, z1: 8.0, y0: 0.18, y1: 5.3 };
 
-const SPOILERS = ['Stock', 'Removed', 'Lip', 'Ducktail', 'Wing', 'GT wing'];
+const SPOILERS = ['Stock', 'Removed', 'Lip', 'Ducktail', 'Wing', 'GT wing', 'Swan-neck wing'];
 const FRONTS = ['Stock', 'Sport lip', 'Race splitter'];
 const REARS = ['Stock', 'Sport valance', 'Race diffuser'];
 const SKIRTS = ['Stock', 'Side skirts', 'Removed'];
-const EXHAUSTS = ['Stock', 'Twin round', 'Quad', 'Large centre'];
+const EXHAUSTS = ['Stock', 'Twin round', 'Quad', 'Large centre', 'Side exit'];
 const TINTS = [{ n: 'Light', v: 0 }, { n: 'Medium', v: 0.35 }, { n: 'Dark', v: 0.7 }, { n: 'Limo', v: 1 }];
 const HEADS = ['Warm white', 'Xenon blue', 'Golden yellow'];
 const DROPS = [{ n: 'Stock', v: 0 }, { n: 'Lowered 2 cm', v: 0.02 }, { n: 'Lowered 4 cm', v: 0.04 }, { n: 'Slammed 6 cm', v: 0.06 }];
@@ -128,7 +129,11 @@ export class GarageMenu {
         modItem('Front bumper', 'frontBumper', FRONTS, 'front'),
         modItem('Rear bumper', 'rearBumper', REARS, 'rear'),
         modItem('Side skirts', 'skirts', SKIRTS, 'side'),
-        modItem('Exhaust', 'exhaust', EXHAUSTS, 'rear'),
+        modItem('Canards', 'canards', ['None', 'Dive planes'], 'front'),
+        modItem('Arches', 'flares', ['Stock', 'Bolt-on flares', 'Widebody'], 'stance'),
+        modItem('Aero material', 'aeroMat', AERO_MATS, 'rear'),
+        modItem('Exhaust', 'exhaust', EXHAUSTS, 'exhaust'),
+        modItem('Exhaust tips', 'tips', TIP_FINISHES, 'exhaust'),
         valueItem('Window tint', 'tint', TINTS, 'side'),
         modItem('Headlights', 'headlights', HEADS, 'front'),
         modItem('Tail lights', 'smoked', ['Clear', 'Smoked'], 'rear', false),

@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Garage: aero and widebody
+- Body parts now fit every car, the detailed hero cars included, replacing their own parts: race splitters, dive planes, bolt-on arch flares or a full widebody, side skirts, diffusers, a swan-neck wing, side-exit exhausts and tip finishes, in carbon, gloss black or body colour.
+- Wings, splitters, diffusers and canards add real downforce (and a little drag); wider arches push the wheels out and steady the car.
+
 ### Garage: wheels, lights and cabin
 - Wheels: rim size (+1 to +3 inches), tyre width, wheel offset and camber, each changing grip or stability; white-letter and whitewall tyres.
 - Neon underglow in six colours, smoked tail lights, and seven interior colour schemes.

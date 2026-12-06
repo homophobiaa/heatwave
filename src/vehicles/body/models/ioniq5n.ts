@@ -90,9 +90,11 @@ export const IONIQ5N: AuthoredModel = {
       Lt.setColor(LIGHT.head);
       if (hi) pixels(k, Lt, proj, mir, 0.66, 0.53, 0.78, 0.585, 4, 1, 0.006);
       // carbon splitter with the red pinstripe
-      k.boss(T, proj, mir([[0.0, 0.17], [0.8, 0.17], [0.84, 0.21], [0.0, 0.215]] as V2[]), 0.03, 0x1c1e22);
-      T.setColor(red);
-      k.decal(T, proj, mir(stroke([[0.0, 0.222], [0.82, 0.222]], 0.008)), { off: 0.031 });
+      if (!k.skip.has('front')) {
+        k.boss(T, proj, mir([[0.0, 0.17], [0.8, 0.17], [0.84, 0.21], [0.0, 0.215]] as V2[]), 0.03, 0x1c1e22);
+        T.setColor(red);
+        k.decal(T, proj, mir(stroke([[0.0, 0.222], [0.82, 0.222]], 0.008)), { off: 0.031 });
+      }
     }, 'front');
 
     // ---------- sides ----------
@@ -109,9 +111,11 @@ export const IONIQ5N: AuthoredModel = {
       // flush pop-out handles
       for (const z of [0.15, -0.85]) k.boss(T, proj, rrect(z - 0.11, 0.955, z + 0.09, 0.975, 0.008), 0.004, 0x2a2c30);
       // black skirt with a red stripe
-      k.boss(T, proj, [[1.0, 0.17], [-1.05, 0.17], [-1.07, 0.27], [1.02, 0.27]], 0.014, black, { maxEdge: 0.12 });
-      T.setColor(red);
-      k.decal(T, proj, stroke([[0.95, 0.2], [-1.0, 0.2]], 0.008), { off: 0.015 });
+      if (!k.skip.has('skirts')) {
+        k.boss(T, proj, [[1.0, 0.17], [-1.05, 0.17], [-1.07, 0.27], [1.02, 0.27]], 0.014, black, { maxEdge: 0.12 });
+        T.setColor(red);
+        k.decal(T, proj, stroke([[0.95, 0.2], [-1.0, 0.2]], 0.008), { off: 0.015 });
+      }
     }, 'side');
     mirrors(k, 1.04, 1.09, 0.63, { len: 0.2, h: 0.11, w: 0.085 });
 
@@ -125,7 +129,7 @@ export const IONIQ5N: AuthoredModel = {
     T.setColor(0x050506);
     k.decal(T, 'top', stroke([[0.78, 0.8], [-0.78, 0.8]], 0.007), { off: 0.002 });
     // roof wing: a flat blade with end plates, overhanging the tailgate
-    {
+    if (!k.skip.has('spoiler')) {
       const z0 = -1.92, len = 0.27, y = k.b.topY(0, -1.95) + 0.015;
       T.setColor(gloss);
       T.geometry(new THREE.BoxGeometry(1.42, 0.022, len), M().makeTranslation(0, y, z0 - len / 2).multiply(M().makeRotationX(-0.12)));
@@ -145,10 +149,12 @@ export const IONIQ5N: AuthoredModel = {
       else k.decal(Lt, proj, mir(rrect(0.54, 0.9, 0.81, 1.0, 0.004)), { off: 0.0105 });
       // lower bumper: black diffuser with strakes and a red stripe, reflectors at the corners
       T.setColor(black);
-      k.boss(T, proj, mir([[0.0, 0.19], [0.78, 0.19], [0.84, 0.24], [0.82, 0.4], [0.0, 0.4]] as V2[]), 0.012);
-      if (hi) for (const x of [0.18, 0.36, 0.54]) k.boss(T, proj, mir(rrect(x - 0.007, 0.2, x + 0.007, 0.34, 0.003, 1)), 0.05, 0x16171a);
-      T.setColor(red);
-      k.decal(T, proj, mir(stroke([[0.0, 0.405], [0.8, 0.405]], 0.008)), { off: 0.013 });
+      if (!k.skip.has('rear')) {
+        k.boss(T, proj, mir([[0.0, 0.19], [0.78, 0.19], [0.84, 0.24], [0.82, 0.4], [0.0, 0.4]] as V2[]), 0.012);
+        if (hi) for (const x of [0.18, 0.36, 0.54]) k.boss(T, proj, mir(rrect(x - 0.007, 0.2, x + 0.007, 0.34, 0.003, 1)), 0.05, 0x16171a);
+        T.setColor(red);
+        k.decal(T, proj, mir(stroke([[0.0, 0.405], [0.8, 0.405]], 0.008)), { off: 0.013 });
+      }
       Lt.setColor(LIGHT.tail);
       k.decal(Lt, proj, mir(rrect(0.66, 0.45, 0.8, 0.475, 0.006)), { off: 0.004 });
       // tailgate: the V crease from the lamp band down to the plate
@@ -157,7 +163,7 @@ export const IONIQ5N: AuthoredModel = {
     }, 'rear');
     // triangular brake lamp in the diffuser
     Lt.setColor(LIGHT.tail);
-    k.decal(Lt, 'rear', [[-0.06, 0.33], [0.06, 0.33], [0, 0.25]], { off: 0.014 });
+    if (!k.skip.has('rear')) k.decal(Lt, 'rear', [[-0.06, 0.33], [0.06, 0.33], [0, 0.25]], { off: 0.014 });
     // number plate on the tailgate
     T.setColor(0x0a0a0b);
     k.boss(T, 'rear', rrect(-0.18, 0.47, 0.18, 0.61, 0.012), -0.004);

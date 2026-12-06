@@ -119,7 +119,7 @@ export const G80: AuthoredModel = {
       k.boss(T, proj, mir([[0.5, 0.22], [0.52, 0.22], [0.55, 0.5], [0.53, 0.5]] as V2[]), 0.012, gloss);
       // a central lower opening under the grilles and the splitter lip
       k.decal(T, proj, mir([[0.0, 0.19], [0.28, 0.19], [0.3, 0.25], [0.0, 0.25]] as V2[]), { off: 0.003, color: 0x060607 });
-      k.boss(T, proj, mir([[0.0, 0.155], [0.8, 0.155], [0.82, 0.19], [0.0, 0.19]] as V2[]), 0.022, black);
+      if (!k.skip.has('front')) k.boss(T, proj, mir([[0.0, 0.155], [0.8, 0.155], [0.82, 0.19], [0.0, 0.19]] as V2[]), 0.022, black);
     }, 'front');
     // hood: a raised power dome between two creases
     k.boss(Bd, 'top', spline([[0.27, 0.75], [0.3, 1.4], [0.27, 2.0], [0.2, 2.27], [-0.2, 2.27], [-0.27, 2.0], [-0.3, 1.4], [-0.27, 0.75]], 4), 0.012);
@@ -150,7 +150,7 @@ export const G80: AuthoredModel = {
       k.decal(T, proj, [[-0.285, 0.98], [-0.4, 0.985], [-0.4, k.b.keys(-0.4)[6][1] - 0.004], [-0.285, k.b.keys(-0.285)[6][1] - 0.004]], { off: 0.0045 });
       // side skirt: a black blade along the rocker
       T.setColor(black);
-      k.boss(T, proj, [[1.05, 0.2], [-0.86, 0.2], [-0.88, 0.25], [1.08, 0.25]], 0.012);
+      if (!k.skip.has('skirts')) k.boss(T, proj, [[1.05, 0.2], [-0.86, 0.2], [-0.88, 0.25], [1.08, 0.25]], 0.012);
     }, 'side');
     mirrors(k, 1.02, 1.04, 0.34, { len: 0.2, h: 0.1, w: 0.085, twin: true });
 
@@ -164,7 +164,7 @@ export const G80: AuthoredModel = {
     // boot lid shut line and the lip spoiler
     T.setColor(0x050506);
     k.decal(T, 'top', stroke([[0.7, -1.87], [-0.7, -1.87]], 0.005), { off: 0.002 });
-    k.boss(T, 'top', [[0.7, -2.29], [0.72, -2.385], [-0.72, -2.385], [-0.7, -2.29]], 0.022, carbon);
+    if (!k.skip.has('spoiler')) k.boss(T, 'top', [[0.7, -2.29], [0.72, -2.385], [-0.72, -2.385], [-0.7, -2.29]], 0.022, carbon);
 
     // ---------- rear ----------
     // tail lamps: long smoked wedges, thin on the boot lid and deeper at the corner, wrapping onto
@@ -184,8 +184,8 @@ export const G80: AuthoredModel = {
       // diffuser: a black lower third with strakes between the tip pairs and reflector slits at the corners
       T.setColor(black);
       const diff: V2[] = [[0.0, 0.22], [0.74, 0.22], [0.8, 0.27], [0.82, 0.46], [0.76, 0.49], [0.0, 0.47]];
-      k.boss(T, proj, mir(diff), 0.012);
-      if (hi) for (const x of [0.12, 0.24, 0.36]) k.boss(T, proj, mir([[x - 0.006, 0.22], [x + 0.006, 0.22], [x + 0.006, 0.4], [x - 0.006, 0.4]] as V2[]), 0.04, 0x151619);
+      if (!k.skip.has('rear')) k.boss(T, proj, mir(diff), 0.012);
+      if (hi && !k.skip.has('rear')) for (const x of [0.12, 0.24, 0.36]) k.boss(T, proj, mir([[x - 0.006, 0.22], [x + 0.006, 0.22], [x + 0.006, 0.4], [x - 0.006, 0.4]] as V2[]), 0.04, 0x151619);
       T.setColor(0x2a0508);
       k.boss(T, proj, mir([[0.79, 0.3], [0.805, 0.3], [0.81, 0.44], [0.795, 0.44]] as V2[]), 0.016);
     }, 'rear');
@@ -206,7 +206,7 @@ export const G80: AuthoredModel = {
     k.decal(T, 'rear', ellipse(0, 0.64, 0.025, 0.025, 12), { off: 0.0048 });
     T.setColor(0x13613f);
     for (const [x0, x1] of [[-0.13, -0.04], [0.04, 0.13]]) k.decal(T, 'rear', rrect(x0, 0.615, x1, 0.665, 0.004), { off: 0.0048 });
-    for (const sx of [1, -1]) for (const dx of [0.52, 0.66]) exhaustTip(k, sx * dx, 0.335, 0.048, 0.07, 'round', 0.048, 0x6a6d72);
+    if (!k.skip.has('exhaust')) for (const sx of [1, -1]) for (const dx of [0.52, 0.66]) exhaustTip(k, sx * dx, 0.335, 0.048, 0.07, 'round', 0.048, 0x6a6d72);
     void THREE;
   },
 };

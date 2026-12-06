@@ -70,13 +70,13 @@ export const JESKO: AuthoredModel = {
       T.setColor(0x040405);
       k.decal(T, proj, mir(mouth), { off: 0.003 });
       if (hi) { T.setColor(0x15171a); slats(k, T, proj, 0, 0.66, 0.22, 0.45, 4, 0.01, 0.006, mir(mouth)); }
-      k.boss(T, proj, mir([[0.0, 0.11], [0.92, 0.11], [0.96, 0.16], [0.0, 0.17]] as V2[]), 0.04, carbon);
+      if (!k.skip.has('front')) k.boss(T, proj, mir([[0.0, 0.11], [0.92, 0.11], [0.96, 0.16], [0.0, 0.17]] as V2[]), 0.04, carbon);
       // corner intakes under the lamps
       k.decal(T, proj, mir(spline([[0.74, 0.28], [0.9, 0.3], [0.94, 0.44], [0.82, 0.48], [0.73, 0.4]], 3, true)), { off: 0.003, color: 0x040405 });
     }, 'front');
     // dive planes on the front corners
     T.setColor(carbon);
-    for (const s of [1, -1]) for (const [y, w] of [[0.3, 0.12], [0.4, 0.1]]) {
+    if (!k.skip.has('front')) for (const s of [1, -1]) for (const [y, w] of [[0.3, 0.12], [0.4, 0.1]]) {
       const p = k.at('side', 2.08, y).p;
       T.geometry(new THREE.BoxGeometry(w, 0.008, 0.2), M().makeTranslation(s * (p.x + w / 2 - 0.02), y, 2.08).multiply(M().makeRotationZ(s * -0.12)));
     }
@@ -103,7 +103,7 @@ export const JESKO: AuthoredModel = {
       T.setColor(0x050506);
       k.decal(T, proj, stroke(spline([[0.92, 0.82], [0.9, 0.5], [0.8, 0.22], [-0.55, 0.22], [-0.56, 0.6], [-0.5, 0.9]], 3), 0.007), { off: 0.002 });
       // carbon skirt
-      k.boss(T, proj, [[0.9, 0.11], [-0.95, 0.11], [-0.98, 0.2], [0.93, 0.2]], 0.02, carbon);
+      if (!k.skip.has('skirts')) k.boss(T, proj, [[0.9, 0.11], [-0.95, 0.11], [-0.98, 0.2], [0.93, 0.2]], 0.02, carbon);
     }, 'side');
     mirrors(k, 1.02, 0.9, 0.62, { len: 0.17, h: 0.08, w: 0.07, stalk: 0.02 });
 
@@ -116,7 +116,7 @@ export const JESKO: AuthoredModel = {
       k.boss(T, 'top', rrect(-0.34, z - 0.04, 0.34, z, 0.01, 1), -0.002);
     }
     // swan-neck rear wing: two pylons rising from the deck and hooking over the blade
-    {
+    if (!k.skip.has('spoiler')) {
       const zw = -2.08, yw = 1.33, span = 1.74, chord = 0.3;
       T.setColor(carbon);
       T.geometry(new THREE.BoxGeometry(span, 0.026, chord), M().makeTranslation(0, yw, zw).multiply(M().makeRotationX(-0.14)));
@@ -147,10 +147,10 @@ export const JESKO: AuthoredModel = {
       if (hi) { T.setColor(0x1a1c20); slats(k, T, proj, 0, 0.84, 0.44, 0.72, 7, 0.008, 0.006, mir(tail)); }
       // tall diffuser with strakes
       T.setColor(carbon);
-      k.boss(T, proj, mir([[0.0, 0.22], [0.86, 0.22], [0.9, 0.3], [0.88, 0.4], [0.0, 0.4]] as V2[]), 0.01);
-      if (hi) for (const x of [0.2, 0.42, 0.64]) k.boss(T, proj, mir(rrect(x - 0.007, 0.23, x + 0.007, 0.39, 0.003, 1)), 0.05, carbon);
+      if (!k.skip.has('rear')) k.boss(T, proj, mir([[0.0, 0.22], [0.86, 0.22], [0.9, 0.3], [0.88, 0.4], [0.0, 0.4]] as V2[]), 0.01);
+      if (hi && !k.skip.has('rear')) for (const x of [0.2, 0.42, 0.64]) k.boss(T, proj, mir(rrect(x - 0.007, 0.23, x + 0.007, 0.39, 0.003, 1)), 0.05, carbon);
     }, 'rear');
-    exhaustTip(k, 0, 0.6, 0.085, 0.08, 'oval', 0.06, 0xb8c0c8);
+    if (!k.skip.has('exhaust')) exhaustTip(k, 0, 0.6, 0.085, 0.08, 'oval', 0.06, 0xb8c0c8);
     // plate below the mesh
     T.setColor(0xf1f2ee);
     k.decal(T, 'rear', rrect(-0.15, 0.27, 0.15, 0.37, 0.008), { off: 0.016 });
