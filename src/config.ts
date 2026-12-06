@@ -276,11 +276,15 @@ export const QUALITY_PRESETS: Record<Quality, {
   carInterior: boolean;
   /** traffic and parked cars within this distance (m) use the detailed model */
   carNear: number;
+  /** ground materials: 0 one texture tap, 1 anti-tiling, 2 plus distance blending; texture size (px) */
+  groundDetail: number; groundTex: number;
+  /** grass blades around the camera: 0 none .. 1 full density and reach */
+  grass: number;
 }> = {
-  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250, headlightShadows: false, crowd: { near: 9, nearMax: 6, mid: 40 }, carInterior: false, carNear: 25 },
-  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400, headlightShadows: false, crowd: { near: 15, nearMax: 12, mid: 60 }, carInterior: false, carNear: 45 },
-  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650, headlightShadows: true, crowd: { near: 24, nearMax: 28, mid: 85 }, carInterior: true, carNear: 70 },
-  ultra: { pixelRatio: 1.25, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130 }, carInterior: true, carNear: 110 },
+  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250, headlightShadows: false, crowd: { near: 9, nearMax: 6, mid: 40 }, carInterior: false, carNear: 25, groundDetail: 0, groundTex: 512, grass: 0 },
+  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400, headlightShadows: false, crowd: { near: 15, nearMax: 12, mid: 60 }, carInterior: false, carNear: 45, groundDetail: 1, groundTex: 1024, grass: 0.35 },
+  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650, headlightShadows: true, crowd: { near: 24, nearMax: 28, mid: 85 }, carInterior: true, carNear: 70, groundDetail: 2, groundTex: 1024, grass: 0.7 },
+  ultra: { pixelRatio: 1.25, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130 }, carInterior: true, carNear: 110, groundDetail: 2, groundTex: 1024, grass: 1 },
 };
 
 /** a preset as the renderer uses it, plus the player's extra graphics options */
@@ -297,6 +301,20 @@ export const PALETTE = {
 };
 
 /** tuning garages: rough sites (each claims the nearest free plot), door and entry behaviour */
+/**
+ * Grass blades round the camera: rings from the camera outwards with their outer radius (m),
+ * grid cell (m, one blade per cell at most; scaled by quality), blade height and width (m).
+ * mapSize: width of the placement map rendered round the player (m).
+ */
+export const GRASS_CONFIG = {
+  rings: [
+    { radius: 10, cell: 0.085, height: 0.24, width: 0.03 },
+    { radius: 24, cell: 0.17, height: 0.23, width: 0.034 },
+    { radius: 55, cell: 0.36, height: 0.21, width: 0.036 },
+  ],
+  mapSize: 160,
+};
+
 export const GARAGE_CONFIG = {
   sites: [[615, 240], [-420, 60], [-640, -560]] as [number, number][],
   searchRadius: 240,

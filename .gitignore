@@ -29,3 +29,6 @@ Thumbs.db
 npm-debug.log*
 *.tmp
 *.swp
+
+# downloaded source packs used by scripts/ (only processed, licence-cleared output is committed)
+scripts/.cache/

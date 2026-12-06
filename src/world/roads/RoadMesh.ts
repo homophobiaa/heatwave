@@ -3,6 +3,7 @@ import { RoadNetwork, ROAD_Y, SIDEWALK_Y } from './RoadNetwork';
 import { KINDS, type RoadEdge, type RoadPoint } from './roadTypes';
 import { GeoBuilder } from '../../utils/GeoBuilder';
 import { terrainHeight } from '../geo';
+import { GROUND_GLSL, bindGround } from '../../rendering/GroundTextures';
 import { NOISE_GLSL } from '../../rendering/shaderChunks';
 import type { StaticColliders } from '../../physics/Colliders';
 
@@ -78,6 +79,7 @@ export function createRoadMaterial() {
   mat.polygonOffsetFactor = -2;
   mat.polygonOffsetUnits = -6;
   mat.onBeforeCompile = (sh) => {
+    bindGround(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aRoad; attribute vec4 aEnds;
@@ -90,16 +92,74 @@ export function createRoadMaterial() {
       .replace('#include <common>', `#include <common>
         varying vec4 vRoad; varying vec4 vEnds; varying vec2 vRUv; varying vec3 vWP;
         ${NOISE_GLSL}
+        ${GROUND_GLSL}
         float lineMask(float x, float c, float w) { float d = abs(x - c); float aa = fwidth(x) * 1.2; return 1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d); }
-        float gRoadPaint; float gWear;`)
+        float gRoadPaint; float gWear; vec2 gTN; float gRough; float gNStr;
+        // distance to the nearest Voronoi edge (cells of 1 unit): crack networks
+        float vEdge(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 mr = vec2(0.0); float md = 8.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y)), o = vec2(hash12(i + g), hash12(i + g + 19.7));
+            vec2 rr = g + o - f; float d = dot(rr, rr);
+            if (d < md) { md = d; mr = rr; }
+          }
+          md = 8.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y)), o = vec2(hash12(i + g), hash12(i + g + 19.7));
+            vec2 rr = g + o - f;
+            if (dot(mr - rr, mr - rr) > 0.0001) md = min(md, dot(0.5 * (mr + rr), normalize(rr - mr)));
+          }
+          return md;
+        }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           float n1 = fbm(vWP.xz * 0.35);
           float n2 = vnoise(vWP.xz * 2.7);
           float n3 = vnoise(vWP.xz * 0.05);
           vec3 asph = vec3(0.115, 0.112, 0.118) * (0.86 + 0.22 * n1 + 0.07 * n2) * (0.92 + 0.16 * n3);
-          // patches
           float patchN = smoothstep(0.62, 0.66, vnoise(vWP.xz * 0.08 + 13.0));
+          gTN = vec2(0.0); gNStr = 0.0; gRough = 0.93;
+          if (uGroundOn > 0.5) {
+            float dist = distance(vWP, cameraPosition);
+            // weathered grey asphalt, darker fresher stretches, and a drift over hundreds of metres
+            GS a1 = gLayer(vWP.xz, 3.6, 4.0, dist);
+            GS a2 = gLayer(vWP.xz, 3.0, 5.0, dist);
+            float fresh = smoothstep(0.45, 0.7, fbm(vWP.xz * 0.012 + 3.0));
+            GS A = gHeightMix(a1, a2, fresh * 0.8, 3.0);
+            asph = A.c * vec3(0.62, 0.62, 0.66) * (0.9 + 0.18 * n3);
+            gTN = A.n; gNStr = 0.9;
+            // repair patches: sealed rectangles in the lanes, crisp edged and darker
+            float cell = floor(vRUv.y / 9.0);
+            float ph = hash12(vec2(cell, floor(vEnds.x)));
+            if (ph > 0.72 && vEnds.w < 1.5) {
+              float c0 = (hash12(vec2(cell, 3.1)) - 0.5) * vRoad.w, w0 = 0.8 + 1.6 * hash12(vec2(cell, 5.7));
+              float z0 = cell * 9.0 + 1.0 + 4.0 * hash12(vec2(cell, 8.3)), l0 = 1.2 + 3.0 * hash12(vec2(cell, 1.9));
+              vec2 dd = abs(vec2(vRUv.x - c0, vRUv.y - z0 - l0 * 0.5)) - vec2(w0, l0) * 0.5;
+              float md = max(dd.x, dd.y), aa = fwidth(vRUv.y) * 1.5;
+              float inP = 1.0 - smoothstep(-aa, aa, md);
+              GS P = gLayer(vWP.xz + 31.0, 2.6, 5.0, dist);
+              asph = mix(asph, P.c * vec3(0.5, 0.5, 0.53) * (0.85 + 0.3 * n2), inP);
+              gTN = mix(gTN, P.n * 0.6, inP);
+              asph *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.03 + aa, abs(md)));
+              patchN = 0.0;
+            }
+            // cracks: a Voronoi network where a slow noise says the surface is tired
+            float tired = smoothstep(0.62, 0.8, fbm(vWP.xz * 0.035 + 11.0));
+            if (tired > 0.0 && dist < 120.0) {
+              float e = vEdge(vWP.xz * 0.3);
+              float w = 0.006 + 0.012 * vnoise(vWP.xz * 3.0);
+              float aa = fwidth(e) * 1.2;
+              float crack = (1.0 - smoothstep(w - aa, w + aa, e)) * tired * step(0.55, vnoise(vWP.xz * 0.7)) * (1.0 - smoothstep(60.0, 120.0, dist));
+              // alligator cracking in the worst spots
+              float e2 = vEdge(vWP.xz * 1.8);
+              float aa2 = fwidth(e2) * 1.2;
+              crack = max(crack, (1.0 - smoothstep(0.012 - aa2, 0.012 + aa2, e2)) * smoothstep(0.9, 1.0, tired + 0.15 * n1) * (1.0 - smoothstep(30.0, 70.0, dist)));
+              asph *= 1.0 - 0.45 * crack;
+              gRough = mix(gRough, 1.0, crack);
+              gTN *= 1.0 - 0.5 * crack;
+            }
+          }
           asph = mix(asph, asph * 0.72, patchN * 0.7);
           float flag = vEnds.w;
           float u = vRUv.x, v = vRUv.y;
@@ -116,6 +176,14 @@ export function createRoadMaterial() {
               gWear = max(gWear, lineMask(au, c - 0.85, 0.55) + lineMask(au, c + 0.85, 0.55));
             }
             asph *= 1.0 - 0.18 * gWear;
+            // oil drips between the wheel tracks
+            for (int k = 0; k < 3; k++) {
+              if (float(k) >= lanes) break;
+              float c = med * 0.5 + (float(k) + 0.5) * laneW;
+              float oil = lineMask(au, c, 0.9) * smoothstep(0.55, 0.8, vnoise(vec2(au * 2.0, v * 0.6) + float(k) * 9.0));
+              asph *= 1.0 - 0.25 * oil;
+              gRough -= 0.25 * oil;
+            }
             float edge = lineMask(au, edgeU, 0.16);
             paint = max(paint, edge);
             if (med < 0.1) {
@@ -158,7 +226,13 @@ export function createRoadMaterial() {
           diffuseColor.rgb = mix(asph, pcol, paint);
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(0.93, 0.62, gRoadPaint) - gWear * 0.12;`);
+        roughnessFactor = mix(gRough, 0.62, gRoadPaint) - gWear * 0.12;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (gNStr > 0.0) {
+          // paint fills the grain: lines are flatter than the asphalt round them
+          vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+          normal = normalize((viewMatrix * vec4(gApplyNormal(nW, gTN, gNStr * (1.0 - 0.6 * gRoadPaint)), 0.0)).xyz);
+        }`);
   };
   return mat;
 }
@@ -166,6 +240,7 @@ export function createRoadMaterial() {
 export function createConcreteMaterial() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   mat.onBeforeCompile = (sh) => {
+    bindGround(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
       varying vec3 vWP2; varying vec2 vUv2;`)
@@ -176,17 +251,40 @@ export function createConcreteMaterial() {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
       varying vec3 vWP2; varying vec2 vUv2;
-      ${NOISE_GLSL}`)
+      ${NOISE_GLSL}
+      ${GROUND_GLSL}
+      vec2 gTN; float gNStr; float gRough;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
         float n = fbm(vWP2.xz * 0.6 + vWP2.y * 0.3);
+        gTN = vec2(0.0); gNStr = 0.0; gRough = 0.85;
+        vec3 nG = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
+        if (uGroundOn > 0.5) {
+          // concrete grain on the tops; the curb faces take it along their length
+          vec2 q = abs(nG.y) > 0.6 ? vWP2.xz : vec2(vWP2.x + vWP2.z, vWP2.y);
+          GS cc = gLayer(q, 3.2, 6.0, distance(vWP2, cameraPosition));
+          float lum = dot(cc.c, vec3(0.333));
+          diffuseColor.rgb *= mix(vec3(1.0), cc.c / max(0.2, lum) * (0.55 + 0.6 * lum), 0.85);
+          gTN = cc.n; gNStr = abs(nG.y) > 0.6 ? 0.8 : 0.0;
+          gRough = 0.88 - 0.08 * lum;
+        }
         diffuseColor.rgb *= 0.88 + 0.2 * n;
         // paving joints (uv.y along, uv.x across)
         if (vUv2.x > 0.0) {
           float j1 = smoothstep(0.03, 0.0, abs(fract(vUv2.y / 1.6) - 0.5) - 0.47);
           diffuseColor.rgb *= 1.0 - 0.18 * j1;
+          gTN.y += j1 * 0.5 * sign(fract(vUv2.y / 1.6) - 0.5);
+          // grime along the joints and at the kerb edge
+          diffuseColor.rgb *= 1.0 - 0.1 * smoothstep(0.6, 0.9, vnoise(vWP2.xz * 0.7));
         }
-      }`);
+      }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = gRough;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (gNStr > 0.0) {
+          vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+          normal = normalize((viewMatrix * vec4(gApplyNormal(nW, gTN, gNStr), 0.0)).xyz);
+        }`);
   };
   return mat;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GROUND_UNIFORMS, loadGroundTextures } from './GroundTextures';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -79,7 +80,7 @@ export class Environment {
   quality: Quality = 'high';
   shadowRange = 110;
 
-  constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera) {
+  constructor(readonly renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera) {
     scene.add(this.sun, this.sun.target, this.hemi, this.sky);
     scene.fog = this.fog;
     this.sun.castShadow = true;
@@ -139,6 +140,8 @@ export class Environment {
     cam.left = -p.shadowRange; cam.right = p.shadowRange; cam.top = p.shadowRange; cam.bottom = -p.shadowRange;
     cam.near = 1; cam.far = 1400;
     cam.updateProjectionMatrix();
+    GROUND_UNIFORMS.uGroundDetail.value = p.groundDetail;
+    loadGroundTextures(p.groundTex, Math.min(16, this.renderer.capabilities.getMaxAnisotropy()));
     this.camera.far = p.drawDistance + 1000;
     this.camera.updateProjectionMatrix();
     this.composer?.dispose();

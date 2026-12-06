@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WORLD_HALF, WATER_LEVEL, terrainHeight, sandFactor, urbanFactor, landSD } from './geo';
 import { NOISE_GLSL, GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
+import { GROUND_GLSL, bindGround } from '../rendering/GroundTextures';
 import { SKY_GLSL, SKY_UNIFORMS } from '../rendering/Sky';
 
 export function createTerrain() {
@@ -21,6 +22,7 @@ export function createTerrain() {
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
   mat.onBeforeCompile = (sh) => {
+    bindGround(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 aGround; varying vec3 vGround; varying vec3 vWPt;`)
@@ -29,31 +31,69 @@ export function createTerrain() {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vGround; varying vec3 vWPt;
-        ${NOISE_GLSL}`)
+        ${NOISE_GLSL}
+        ${GROUND_GLSL}
+        vec2 gTN; float gRough; float gNStr;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec2 p = vWPt.xz;
+          float dist = distance(vWPt, cameraPosition);
           float n1 = fbm(p * 0.05);
           float n2 = fbm(p * 0.6);
           float n3 = vnoise(p * 3.0);
-          vec3 grassA = vec3(0.20, 0.33, 0.08);
-          vec3 grassB = vec3(0.36, 0.40, 0.14);
-          vec3 grass = mix(grassA, grassB, smoothstep(0.35, 0.7, n1)) * (0.82 + 0.3 * n2 + 0.08 * n3);
-          vec3 sandC = vec3(0.93, 0.82, 0.62) * (0.92 + 0.1 * n2 + 0.05 * n3);
-          // wet sand near waterline
-          float wet = smoothstep(-0.12, -0.32, vWPt.y);
-          sandC = mix(sandC, vec3(0.62, 0.52, 0.38), wet);
-          vec3 paved = vec3(0.70, 0.66, 0.60) * (0.88 + 0.14 * n2);
-          vec2 tile = abs(fract(p / 3.0) - 0.5);
-          paved *= 1.0 - 0.12 * smoothstep(0.47, 0.5, max(tile.x, tile.y));
           float sandF = smoothstep(0.3, 0.7, vGround.x + (n2 - 0.5) * 0.35);
           float urbF = smoothstep(0.35, 0.65, vGround.y + (n1 - 0.5) * 0.2);
-          vec3 c = mix(grass, paved, urbF);
-          c = mix(c, sandC, sandF);
-          // underwater / seawall
+          float wet = smoothstep(-0.12, -0.32, vWPt.y);
           float under = smoothstep(-0.25, -1.5, vWPt.y);
+          gTN = vec2(0.0); gRough = 0.95; gNStr = 0.0;
+          vec3 c;
+          if (uGroundOn > 0.5) {
+            // lawn with worn, dusty patches; low-frequency hue drift so big fields never look tiled
+            GS g = gLayer(p, 3.1, 0.0, dist);
+            GS d = gLayer(p, 4.2, 1.0, dist);
+            float worn = smoothstep(0.52, 0.78, fbm(p * 0.035 + 4.0) + (n2 - 0.5) * 0.25);
+            GS grass = gHeightMix(g, d, worn * 0.85, 3.0);
+            grass.c *= mix(vec3(0.92, 1.12, 0.78), vec3(1.08, 1.04, 0.86), smoothstep(0.3, 0.75, n1)) * (0.9 + 0.2 * n2);
+            // beach: rippled dry sand up the beach, fine damp sand by the water
+            GS s1 = gLayer(p, 5.5, 2.0, dist);
+            GS s2 = gLayer(p, 2.4, 3.0, dist);
+            float shore = smoothstep(0.16, 0.03, vGround.z) + wet;
+            GS sand = gHeightMix(s1, s2, clamp(shore, 0.0, 1.0), 2.5);
+            sand.c = sand.c * vec3(1.13, 1.08, 1.0) * (0.95 + 0.1 * n1);
+            sand.c = mix(sand.c, sand.c * vec3(0.66, 0.62, 0.58), wet);
+            // urban ground: concrete slabs with stretches of setts
+            GS cc = gLayer(p, 4.0, 6.0, dist);
+            GS pv = gLayer(p, 2.6, 7.0, dist);
+            GS paved = gHeightMix(cc, pv, smoothstep(0.55, 0.7, fbm(p * 0.02 + 9.0)), 4.0);
+            paved.c *= vec3(1.04, 1.0, 0.95);
+            GS gr = gHeightMix(grass, paved, urbF, 4.0);
+            GS fin = gHeightMix(gr, sand, sandF, 3.0);
+            c = fin.c;
+            gTN = fin.n;
+            gNStr = mix(1.0, 0.6, sandF) * (1.0 - under);
+            gRough = mix(mix(0.97, 0.9, urbF), mix(0.96, 0.55, wet), sandF);
+          } else {
+            vec3 grassA = vec3(0.20, 0.33, 0.08);
+            vec3 grassB = vec3(0.36, 0.40, 0.14);
+            vec3 grass = mix(grassA, grassB, smoothstep(0.35, 0.7, n1)) * (0.82 + 0.3 * n2 + 0.08 * n3);
+            vec3 sandC = vec3(0.93, 0.82, 0.62) * (0.92 + 0.1 * n2 + 0.05 * n3);
+            sandC = mix(sandC, vec3(0.62, 0.52, 0.38), wet);
+            vec3 paved = vec3(0.70, 0.66, 0.60) * (0.88 + 0.14 * n2);
+            vec2 tile = abs(fract(p / 3.0) - 0.5);
+            paved *= 1.0 - 0.12 * smoothstep(0.47, 0.5, max(tile.x, tile.y));
+            c = mix(grass, paved, urbF);
+            c = mix(c, sandC, sandF);
+          }
+          // underwater / seawall
           c = mix(c, mix(vec3(0.75, 0.68, 0.5), vec3(0.32, 0.36, 0.3), smoothstep(-1.0, -4.0, vWPt.y)), under);
           diffuseColor.rgb = c;
+        }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = gRough;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (gNStr > 0.0) {
+          vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+          normal = normalize((viewMatrix * vec4(gApplyNormal(nW, gTN, gNStr), 0.0)).xyz);
         }`);
   };
   const mesh = new THREE.Mesh(geo, mat);
