@@ -64,6 +64,13 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 - `Benchmark` (F4, pause menu, `hbench('ultra')` in the console, or `?benchmark[=preset]` in the URL) reloads with Math.random seeded before world generation, then drives the player car along fixed lane routes through four scenes (Ocean Drive, Downtown day and night, Collins Avenue) at fixed speeds with the simulation advanced in fixed 1/60 s steps, so the world, traffic, pedestrians and effects are identical on every run. Each scene has a 1.5 s warm-up. Results (avg FPS, 1% low, p99, CPU, GPU, draw calls, triangles per scene) are stored in localStorage `heatwave.benchmarks` and compared with the previous run with the same preset, resolution and GPU. The build's git commit is baked in through Vite's `define` (`__COMMIT__`).
 - Only the GPU timer, the renderer counters and the drawing-buffer size are WebGL-specific; a WebGPU backend would replace the timer with timestamp queries and keep the rest.
 
+## Vehicles
+
+- `CarProfile` describes a shape's body analytically (lower loft section by angle along Z, glasshouse). `CarDetails.addExterior` places every exterior part on that surface; `buildInterior` builds the cabin. `buildCarGeometry(shape, detail, { lod, mods })` returns body, glass, trim, chrome, lights and wheel geometry; LOD 1 keeps only silhouette parts.
+- Light parts use a colour code read by the light shaders: white headlight, red tail/brake, green reverse, orange indicator.
+- `CarMods` lists visual modifications (0 = the shape's stock part). `CarVisual` builds from them; the tuning garage rebuilds a visual with new mods.
+- Traffic keeps near and far instanced meshes per variant and picks per car by camera distance (`Traffic.nearDist`). Parked cars use matching 90 m chunks with complementary distance bands (`CullEntry.min/max`, `World.setCarNear`).
+
 ## Characters
 
 - `Body.ts` builds one body out of tubes, blobs and boxes, every vertex tagged with a bone, a colour slot (skin, top, bottom, shoes, hair, accent) and an optional outfit part. Each look is a bit mask of parts plus packed colours, build and height, so every outfit shares one geometry per LOD.

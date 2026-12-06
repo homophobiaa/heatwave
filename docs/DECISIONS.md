@@ -57,6 +57,8 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 
 **Characters are one procedural body with outfit masks, animated in the vertex shader.** (Agent, character pass.) Every pedestrian shares one geometry per LOD; outfits, hair and accessories are parts switched by per-instance mask bits, and walking and poses are computed per vertex from a small bone set. This keeps hundreds of varied, animated people in three draw calls (plus shadows) and avoids per-person skeletons and `SkinnedMesh` objects. The player uses the same body as a regular bone hierarchy so gameplay code can pose it freely.
 
+**Car detail follows an analytic body profile.** (Agent, vehicle pass.) Seams, handles, lights and trim are placed with the same functions that generate the body loft, so they sit on the surface for every shape instead of being hand-positioned per car. See-through glass with a cabin is limited to individually rendered cars (player and loose cars); instanced traffic keeps opaque tinted glass.
+
 ## Project and process
 
 **Licence: GPL-3.0** (Owner chose it when creating the repository). `package.json` says `GPL-3.0-only`; confirm if `-or-later` was intended.

@@ -8,6 +8,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+1. **Car models** (`src/vehicles/CarProfile.ts`, `CarDetails.ts`, `CarMods.ts`): analytic body profile, full exterior detail, mod-ready build options, near/far LODs for traffic and parked cars, tinted see-through windows with an interior on High/Ultra (`QUALITY_PRESETS.carInterior`, `carNear`).
 1. **Characters** (`src/characters/`): one detailed procedural body (15 bones) with mask-based outfit parts, three LODs, and a shader-animated instanced crowd; the player is the same body as a posable bone hierarchy. Pedestrian LOD counts are in the F3 overlay.
 1. **Performance tools**: F3 overlay (`src/ui/PerfOverlay.ts`, `src/core/Perf.ts`) with measured frame, CPU, GPU and per-system timings and world/render counters; F4 seeded benchmark (`src/core/Benchmark.ts`) with stored, compared results.
 1. **Fixes pass (autonomous session)**: night roads now look lit rather than covered by solid light slabs (multiply-style lamp pools; shaped, shadowed low beam on High/Ultra); bridge, ramp and junction surfaces are smooth (no wobble at the ends); handling is more consistent (drift assists blend in and out instead of switching, friction circle and load sensitivity so braking in a corner no longer spins the car, centring the wheel ends a drift smoothly); on-foot jumping reworked (`FOOT_CONFIG`).

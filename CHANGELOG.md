@@ -4,6 +4,11 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Car models
+- Every car is far more detailed: panel seams, door handles, fuel flap, grilles styled per body type (chrome slats, mesh, open intakes), projector headlights with daytime running lights and indicators, tail-light clusters with reverse lights and a high brake light, shaped mirrors with repeaters, wipers, pillar trim, side skirts, diffusers, exhaust tips, spoilers and roof rails.
+- On High and Ultra the windows are tinted, see-through glass with a modelled cabin: dashboard, seats, console, headliner and a steering wheel that turns with the wheels.
+- Traffic and parked cars switch to the detailed model up close (distance set by the quality preset); the F3 overlay shows how many are detailed.
+
 ### Characters
 - New people: properly proportioned bodies with shaped torsos (male and female), faces with eyes, brows, nose, lips and ears, separate fingers and thumbs up close, and real shoes with soles.
 - Outfits mix and match: T-shirts, long sleeves, open short-sleeve shirts over a tee, shorts, trousers and skirts, six hairstyles, beards, caps, sunglasses, bags and phones, across a wide range of skin tones, builds and heights. Beach-goers wear beachwear.
