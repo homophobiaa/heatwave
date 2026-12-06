@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { WEAPON_CONFIG, COMBAT_CONFIG, type WeaponId } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, ROCKET_CONFIG, type WeaponId } from '../config';
+import { buildRocket } from './GunModel';
 import type { StaticColliders } from '../physics/Colliders';
 import type { RoadNetwork, SurfaceInfo } from '../world/roads/RoadNetwork';
 import type { Life } from '../world/Life';
@@ -9,7 +10,9 @@ import type { CharacterVisual, Obb } from '../player/OnFoot';
 import { WeaponFX } from './WeaponFX';
 import { terrainHeight, WATER_LEVEL } from '../world/geo';
 
-export const WEAPON_ORDER: WeaponId[] = ['pistol', 'smg', 'shotgun'];
+export const WEAPON_ORDER: WeaponId[] = ['pistol', 'smg', 'shotgun', 'rpg'];
+
+interface Rocket { p: THREE.Vector3; v: THREE.Vector3; t: number; mesh: THREE.Object3D }
 
 type HitKind = 'none' | 'ground' | 'wall' | 'metal' | 'water' | 'flesh';
 
@@ -25,7 +28,12 @@ export interface WeaponInput {
  */
 export class Weapons {
   current: WeaponId | null = null;
-  ammo: Record<WeaponId, number> = { pistol: WEAPON_CONFIG.pistol.mag, smg: WEAPON_CONFIG.smg.mag, shotgun: WEAPON_CONFIG.shotgun.mag };
+  ammo: Record<WeaponId, number> = { pistol: WEAPON_CONFIG.pistol.mag, smg: WEAPON_CONFIG.smg.mag, shotgun: WEAPON_CONFIG.shotgun.mag, rpg: WEAPON_CONFIG.rpg.mag };
+  /** rockets in flight */
+  rockets: Rocket[] = [];
+  /** rocket detonations this frame, drained by Game (blast, damage, shockwave) */
+  blasts: { x: number; y: number; z: number }[] = [];
+  private rocketMesh: THREE.Object3D | null = null;
   reloading = 0;
   /** smoothed aim pose 0..1 */
   aim = 0;
@@ -127,6 +135,22 @@ export class Weapons {
     const spread = this.spread(this.moving);
     const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
     const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+    if (id === 'rpg') {
+      // aim the rocket from the tube at whatever the crosshair is on, so it lands where you point
+      const o = this.tmp.copy(camPos).addScaledVector(fwd, tStart);
+      const hit = this.trace(o, fwd, c.range, obstacles);
+      const target = o.clone().addScaledVector(fwd, hit.t);
+      const dir = target.sub(this.muzzle).normalize();
+      if (dir.dot(fwd) < 0.5) dir.copy(fwd);
+      this.launch(this.muzzle, dir);
+      this.fx.backblast(this.muzzle.clone().addScaledVector(dir, -1.3), dir.clone().negate());
+      this.audio.gunshot('rpg');
+      visual.recoil(c.recoil * 3);
+      this.kick = c.recoil; this.shake = c.shake;
+      this.life.panic(player.x, player.z, COMBAT_CONFIG.panicRadius * 1.5);
+      this.traffic.panic(player.x, player.z, COMBAT_CONFIG.panicRadius * 1.5);
+      return;
+    }
     let anyHit = false;
     for (let k = 0; k < c.pellets; k++) {
       // uniform disc sample in the spread cone
@@ -155,6 +179,49 @@ export class Weapons {
     // gunfire scares everyone around
     this.life.panic(player.x, player.z, COMBAT_CONFIG.panicRadius);
     this.traffic.panic(player.x, player.z, COMBAT_CONFIG.panicRadius);
+  }
+
+  private launch(from: THREE.Vector3, dir: THREE.Vector3) {
+    this.rocketMesh ??= buildRocket();
+    const mesh = this.rocketMesh.clone();
+    this.fx.group.add(mesh);
+    const p = from.clone().addScaledVector(dir, 0.15);
+    this.rockets.push({ p, v: dir.clone().multiplyScalar(ROCKET_CONFIG.launch), t: 0, mesh });
+  }
+
+  /**
+   * Fly the rockets (every frame, on foot or not): boost to speed, drop a little, trail smoke,
+   * and detonate on the first thing the path touches or when the motor burns out.
+   */
+  updateRockets(dt: number, obstacles: Obb[]) {
+    const R = ROCKET_CONFIG, d = new THREE.Vector3();
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const r = this.rockets[i];
+      r.t += dt;
+      const sp = R.launch + (R.speed - R.launch) * Math.min(1, r.t / R.boost);
+      r.v.setLength(sp);
+      r.v.y -= R.gravity * dt;
+      const len = r.v.length() * dt;
+      d.copy(r.v).normalize();
+      const hit = this.trace(r.p, d, len + 0.1, obstacles);
+      if (hit.kind !== 'none' || r.t > R.life) {
+        const at = r.p.clone().addScaledVector(d, hit.kind === 'none' ? len : Math.max(0, hit.t - 0.15));
+        const hl = Math.hypot(d.x, d.z) || 1;
+        // a direct hit wrecks a car or throws a person before the blast does the rest
+        if (hit.car) this.traffic.damage(hit.car, WEAPON_CONFIG.rpg.damage, d.x / hl, d.z / hl);
+        if (hit.obj !== undefined) this.onCarHit?.(hit.obj, WEAPON_CONFIG.rpg.damage, d.x / hl, d.z / hl);
+        if (hit.ped !== undefined) this.life.knock(hit.ped, d.x / hl, d.z / hl, R.pedForce);
+        this.blasts.push({ x: at.x, y: hit.kind === 'ground' || hit.kind === 'water' ? at.y - 0.3 : at.y - 0.8, z: at.z });
+        this.fx.group.remove(r.mesh);
+        this.rockets.splice(i, 1);
+        if (hit.kind !== 'none') this.hitMarker = 0.25;
+        continue;
+      }
+      r.p.addScaledVector(r.v, dt);
+      r.mesh.position.copy(r.p);
+      r.mesh.lookAt(r.p.x + d.x, r.p.y + d.y, r.p.z + d.z);
+      this.fx.rocketTrail(r.p, d.clone().negate(), dt);
+    }
   }
 
   /** nearest hit along the ray: pedestrians, traffic, parked/static colliders, other cars, ground and water */

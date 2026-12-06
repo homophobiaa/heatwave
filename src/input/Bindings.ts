@@ -36,7 +36,8 @@ export const ACTIONS: ActionDef[] = [
   { id: 'unarmed', label: 'Unarmed', group: 'Weapons', keys: ['Digit1'] },
   { id: 'weapon1', label: 'Pistol', group: 'Weapons', keys: ['Digit2'] },
   { id: 'weapon2', label: 'SMG', group: 'Weapons', keys: ['Digit3'] },
-  { id: 'weapon3', label: 'Rifle', group: 'Weapons', keys: ['Digit4'] },
+  { id: 'weapon3', label: 'Shotgun', group: 'Weapons', keys: ['Digit4'] },
+  { id: 'weapon4', label: 'Bazooka', group: 'Weapons', keys: ['Digit5'] },
 ];
 
 const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));

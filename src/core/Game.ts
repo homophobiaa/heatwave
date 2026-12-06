@@ -35,7 +35,7 @@ import type { Col, BoxCol } from '../physics/Colliders';
 import { CarWorld, CarBody, carInertia, type Candidate } from '../physics/CarBodies';
 import { WeaponFX } from '../weapons/WeaponFX';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
-import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
@@ -997,6 +997,11 @@ export class Game {
     this.traffic.setEye(this.camera.position);
     this.traffic.update(dt, this.car, this.signalPhase, this.onFoot ? this.foot : undefined);
     this.updateCarDamage(dt);
+    {
+      // rockets fly on whether the player is on foot or not; they can hit the player's car and loose cars
+      const c = this.car;
+      this.weapons.updateRockets(dt, [carObb(this.visual.shape, c.x, c.z, c.heading, c.y, 'own'), ...this.abandoned.map((a) => carObb(a.visual.shape, a.x, a.z, a.ang, a.h, a))]);
+    }
     this.explosions();
     this.cleanupLoose(dt);
     {
@@ -1172,11 +1177,14 @@ export class Game {
   /** every explosion this frame (traffic and loose cars): effects, sound, shockwave, chain reactions */
   private explosions() {
     const P = this.focus();
-    const all = [...this.traffic.explosions, ...this.booms];
+    const all: { x: number; y: number; z: number; rocket?: boolean }[] = [...this.traffic.explosions, ...this.booms, ...this.weapons.blasts.map((b) => ({ ...b, rocket: true }))];
     this.traffic.explosions.length = 0;
     this.booms.length = 0;
-    const R = COMBAT_CONFIG.explosionRadius;
+    this.weapons.blasts.length = 0;
     for (const e of all) {
+      const R = e.rocket ? ROCKET_CONFIG.radius : COMBAT_CONFIG.explosionRadius;
+      // a car's own explosion skips the car itself; a rocket hurts whatever it lands on
+      const self = e.rocket ? -1 : 0.5;
       this.fx.explosion(new THREE.Vector3(e.x, e.y, e.z));
       const d = Math.hypot(e.x - P.x, e.z - P.z);
       this.audio.explosion(d);
@@ -1185,7 +1193,7 @@ export class Game {
       this.chase.trauma = Math.min(1, this.chase.trauma + Math.max(0, 1 - d / 60) * 0.9);
       const hurt = (st: CarState, x: number, z: number) => {
         const dd = Math.hypot(x - e.x, z - e.z);
-        if (dd < 0.5 || dd > R) return; // 0.5: the exploding car itself
+        if (dd < self || dd > R) return;
         damageCar(st, COMBAT_CONFIG.explosionDamage * (1 - dd / R));
         hurryFuse(st);
       };
@@ -1202,6 +1210,21 @@ export class Game {
         if (p.taken || Math.abs(p.x - e.x) > R || Math.abs(p.z - e.z) > R) continue;
         if (Math.hypot(p.x - e.x, p.z - e.z) < R) hurt(this.promoteParked(p).st, p.x, p.z);
       }
+      // a rocket's shockwave shoves the cars around it (traffic is thrown by Traffic.blast)
+      if (e.rocket) for (const a of this.abandoned) {
+        const dx = a.x - e.x, dz = a.z - e.z, dd = Math.hypot(dx, dz);
+        if (dd > R) continue;
+        const S = a.visual.shape, m = vehicle(a.visual.shapeName).spec.mass;
+        let b = this.crashes.find(a);
+        if (!b) {
+          const w = this.wakeCar({ kind: 'loose', ref: a, x: a.x, y: a.h, z: a.z, h: a.ang, vx: 0, vz: 0, m, hx: S.width / 2, hz: S.length / 2 });
+          if (!w) continue;
+          this.crashes.bodies.push(w);
+          b = w;
+        }
+        const f = ROCKET_CONFIG.carPush * (1 - dd / R) * Math.min(1.6, 1400 / m), n = dd || 1;
+        this.crashes.push(b, (dx / n) * f, (dz / n) * f, (Math.random() - 0.5) * f * 0.25);
+      }
     }
   }
 
@@ -1210,7 +1233,7 @@ export class Game {
     const k = (...ids: string[]) => ids.map((id) => keyLabel(keysOf(id).find(Boolean) ?? '').toUpperCase()).join('/');
     const h = (keys: string, what: string) => `<b>${keys}</b> ${what}`;
     $('hint').innerHTML = (foot
-      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump/climb'), h(k('crouch'), 'crouch'), h(`${k('unarmed')}–${k('weapon3')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim'), h(k('shoot'), 'shoot'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
+      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump/climb'), h(k('crouch'), 'crouch'), h(`${k('unarmed')}–${k('weapon4')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim'), h(k('shoot'), 'shoot'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
       : [h(k('accelerate', 'brake'), 'drive'), h(k('steerLeft', 'steerRight'), 'steer'), h(k('handbrake'), 'handbrake'), h(k('camera'), 'camera'), h(k('lookBack'), 'look back'), h(k('enterExit'), 'exit car'), h(k('map'), 'map'), h(k('horn'), 'horn'), h(k('lights'), 'lights'), h(k('timeOfDay'), 'time of day'), h(k('reset'), 'reset'), h('ESC', 'menu')]
     ).join(' &nbsp; ');
     $('hint').classList.remove('gone');

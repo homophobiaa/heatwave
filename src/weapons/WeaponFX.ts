@@ -223,6 +223,30 @@ export class WeaponFX {
     this.flash(new THREE.Vector3(p.x, p.y + 2.5, p.z), 800, 0.7, 0xff8a30);
   }
 
+  /** a rocket's exhaust this frame: a bright core at the nozzle and a grey trail that lingers */
+  rocketTrail(p: THREE.Vector3, back: THREE.Vector3, dt: number) {
+    this.glow.emit(p.x + back.x * 0.45, p.y + back.y * 0.45, p.z + back.z * 0.45, back.x * 4, back.y * 4, back.z * 4, { life: 0.06, size: 0.35, alpha: 1.4, color: MUZZLE });
+    let n = dt * 70;
+    while (n > 0) {
+      if (n >= 1 || Math.random() < n) {
+        const t = Math.random() * 0.5;
+        this.puff.emit(p.x + back.x * (0.5 + t), p.y + back.y * (0.5 + t), p.z + back.z * (0.5 + t), r(0.4), r(0.4) + 0.2, r(0.4), { life: 1.6 + Math.random(), size: 0.25, grow: 1.6, alpha: 0.42, color: LIGHT_SMOKE, drag: 1.5 });
+      }
+      n -= 1;
+    }
+  }
+
+  /** the launch: a back-blast of smoke behind the shooter and a flash */
+  backblast(p: THREE.Vector3, back: THREE.Vector3) {
+    for (let i = 0; i < 18; i++) {
+      const v = 4 + Math.random() * 6;
+      this.puff.emit(p.x, p.y, p.z, back.x * v + r(1.5), back.y * v + r(1) + 0.3, back.z * v + r(1.5), { life: 1.2 + Math.random(), size: 0.3, grow: 2.2, alpha: 0.22, color: LIGHT_SMOKE, drag: 2.5 });
+    }
+    // a short, small flash: the blast goes back towards the camera, so keep it from washing out the view
+    for (let i = 0; i < 4; i++) this.glow.emit(p.x, p.y, p.z, back.x * 3 + r(1), back.y * 3 + r(1), back.z * 3 + r(1), { life: 0.05, size: 0.22, alpha: 0.8, color: SPARK });
+    this.flash(p, 60, 0.08, 0xffb35c);
+  }
+
   private flash(p: THREE.Vector3, intensity: number, dur: number, color: number) {
     // an explosion owns the light until it fades; muzzle flashes do not override it
     if (this.lightT > 0 && this.lightPeak > intensity) return;

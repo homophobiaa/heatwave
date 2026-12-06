@@ -194,13 +194,15 @@ export class AudioSystem {
   }
 
   /** gunshot: sharp noise crack + low body thump + a late slapback echo off the buildings */
-  gunshot(kind: 'pistol' | 'smg' | 'shotgun') {
+  gunshot(kind: 'pistol' | 'smg' | 'shotgun' | 'rpg') {
     const ctx = this.ctx; if (!ctx) return;
     const t = ctx.currentTime;
     const P = {
       pistol: { vol: 0.9, crack: 2600, body: 150, len: 0.16, echo: 0.28 },
       smg: { vol: 0.55, crack: 3200, body: 180, len: 0.09, echo: 0.16 },
       shotgun: { vol: 1.2, crack: 1700, body: 90, len: 0.32, echo: 0.4 },
+      // the launch: a deep thump and a long hiss of the motor
+      rpg: { vol: 1.3, crack: 900, body: 60, len: 0.75, echo: 0.45 },
     }[kind];
     const burst = (at: number, vol: number, freq: number, len: number) => {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;

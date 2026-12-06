@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Bazooka
+- A shoulder-fired rocket launcher (key 5): the rocket boosts out of the tube, trails smoke, drops slightly and explodes on whatever it hits, wrecking cars, throwing people and shoving the cars around it. One rocket per load.
+
 ### Pedestrians: Miami looks
 - Women have hourglass figures with a fuller bust and seat; men have broader shoulders and a chest; shoulders are rounded instead of pointed.
 - Much less clothing on the strip: swimsuits straight from the beach, bikini tops over cut-offs or a wrap, crop tops with bare midriffs, fitted mini dresses, long wavy hair; bikinis on the beach. More men in loud open shirts.

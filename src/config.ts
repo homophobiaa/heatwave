@@ -175,7 +175,7 @@ export const CAMERA_CONFIG = {
   mouseSensitivity: 0.0026,
 };
 
-export type WeaponId = 'pistol' | 'smg' | 'shotgun';
+export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'rpg';
 
 /** Arcade weapons: hitscan, infinite reserve ammo, magazines with reloads. */
 export const WEAPON_CONFIG: Record<WeaponId, {
@@ -186,6 +186,20 @@ export const WEAPON_CONFIG: Record<WeaponId, {
   pistol: { name: 'Pistol', damage: 22, pellets: 1, rate: 0.16, auto: false, mag: 12, reload: 1.1, spread: 0.006, spreadPerShot: 0.018, spreadMax: 0.06, recoil: 0.035, range: 160, force: 4, shake: 0.18 },
   smg: { name: 'Micro SMG', damage: 11, pellets: 1, rate: 0.07, auto: true, mag: 30, reload: 1.5, spread: 0.014, spreadPerShot: 0.008, spreadMax: 0.07, recoil: 0.016, range: 130, force: 3, shake: 0.12 },
   shotgun: { name: 'Pump Shotgun', damage: 12, pellets: 9, rate: 0.85, auto: false, mag: 6, reload: 2.2, spread: 0.06, spreadPerShot: 0, spreadMax: 0.06, recoil: 0.09, range: 60, force: 3, shake: 0.45 },
+  // fires a rocket (see ROCKET_CONFIG); damage is the extra hit on a car struck directly
+  rpg: { name: 'Bazooka', damage: 200, pellets: 1, rate: 1.0, auto: false, mag: 1, reload: 2.3, spread: 0.003, spreadPerShot: 0, spreadMax: 0.003, recoil: 0.16, range: 320, force: 0, shake: 0.7 },
+};
+
+/** bazooka rockets: a short boost to full speed, a slight drop, then a blast on anything they touch */
+export const ROCKET_CONFIG = {
+  speed: 62, // m/s at full burn
+  launch: 24, // m/s leaving the tube
+  boost: 0.25, // seconds to full speed
+  gravity: 1.6, // m/s² of drop (arcade: flies nearly straight)
+  life: 5, // seconds before it detonates in the air
+  radius: 11, // blast radius (m): wider than a car explosion
+  carPush: 14, // m/s shove at the centre of the blast for cars knocked into motion
+  pedForce: 13,
 };
 
 export const COMBAT_CONFIG = {

@@ -72,7 +72,53 @@ function shotgun(b: GeoBuilder) {
   bx(b, 0, 0.094, 0.58, 0.006, 0.01, 0.01); // bead sight
 }
 
+const OLIVE = 0x4b5a3a, OLIVE_D = 0x3a4630;
+
+/** shoulder-fired launcher: a long tube over the grip, flared rear, sight box, rocket nose in the mouth */
+function rpg(b: GeoBuilder) {
+  const y = 0.13;
+  b.setColor(OLIVE);
+  barrel(b, 0, y, -0.55, 1.15, 0.05, 14); // tube
+  b.setColor(OLIVE_D);
+  b.geometry(new THREE.CylinderGeometry(0.05, 0.075, 0.14, 14, 1, true), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, y, -0.6)); // rear flare
+  barrel(b, 0, y, 0.52, 0.06, 0.056, 14); // muzzle ring
+  barrel(b, 0, y, -0.12, 0.06, 0.055, 14); // centre band
+  b.setColor(BLACK);
+  tilted(b, 0, -0.02, 0.0, 0.035, 0.11, 0.045, 0.2); // pistol grip
+  bx(b, 0, 0.06, 0.02, 0.03, 0.05, 0.06); // grip mount
+  tilted(b, 0, 0.02, 0.28, 0.03, 0.1, 0.04, 0.15); // fore grip
+  bx(b, -0.06, y + 0.04, 0.1, 0.035, 0.05, 0.09); // optical sight
+  b.setColor(0x1d3f6a);
+  bx(b, -0.06, y + 0.04, 0.147, 0.026, 0.035, 0.004); // sight lens
+  b.setColor(DARK);
+  bx(b, 0, y - 0.06, -0.3, 0.05, 0.03, 0.08); // shoulder rest
+  // warhead peeking out of the tube
+  b.setColor(OLIVE_D);
+  b.geometry(new THREE.ConeGeometry(0.048, 0.16, 12), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, y, 0.66));
+}
+
+/** a rocket in flight: body along +Z with fins and a glowing motor at the back (built once) */
+export function buildRocket() {
+  const b = new GeoBuilder();
+  b.setColor(OLIVE_D);
+  b.geometry(new THREE.ConeGeometry(0.05, 0.2, 10), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0, 0.3));
+  b.setColor(OLIVE);
+  barrel(b, 0, 0, -0.25, 0.45, 0.045, 10);
+  b.setColor(DARK);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    b.geometry(new THREE.BoxGeometry(0.006, 0.09, 0.12), new THREE.Matrix4().makeRotationZ(a).multiply(new THREE.Matrix4().makeTranslation(0, 0.07, -0.2)));
+  }
+  const body = new THREE.Mesh(b.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }));
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.35, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.42), new THREE.MeshBasicMaterial({ color: 0xffb04a, toneMapped: false }));
+  const g = new THREE.Group();
+  g.add(body, flame);
+  body.castShadow = true;
+  return g;
+}
+
 export const MUZZLE: Record<WeaponId, THREE.Vector3> = {
+  rpg: new THREE.Vector3(0, 0.13, 0.74),
   pistol: new THREE.Vector3(0, 0.075, 0.2),
   smg: new THREE.Vector3(0, 0.07, 0.35),
   shotgun: new THREE.Vector3(0, 0.078, 0.6),
@@ -82,7 +128,7 @@ let shared: THREE.Material | null = null;
 
 export function buildGun(id: WeaponId) {
   const b = new GeoBuilder();
-  ({ pistol, smg, shotgun })[id](b);
+  ({ pistol, smg, shotgun, rpg })[id](b);
   shared ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6 });
   const mesh = new THREE.Mesh(b.build(), shared);
   mesh.castShadow = true;
