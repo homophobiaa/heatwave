@@ -29,9 +29,15 @@ export interface CarMods {
   caliper: number;
   /** body lowered by this many metres (visual ride height; also lowers the centre of gravity) */
   drop: number;
+  /** secondary colour for liveries (index into PAINTS) */
+  second: number;
+  /** livery design (index into LIVERIES) */
+  livery: number;
+  /** carbon fibre panels (index into CARBON) */
+  carbon: number;
 }
 
-export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, skirts: 0, exhaust: 0, rim: 0, rimColor: 0, tint: 0.35, headlights: 0, finish: 0, caliper: 0, drop: 0 };
+export const STOCK_MODS: CarMods = { spoiler: 0, frontBumper: 0, rearBumper: 0, skirts: 0, exhaust: 0, rim: 0, rimColor: 0, tint: 0.35, headlights: 0, finish: 0, caliper: 0, drop: 0, second: 10, livery: 0, carbon: 0 };
 
 export const withStock = (m?: Partial<CarMods>): CarMods => ({ ...STOCK_MODS, ...(m ?? {}) });
 

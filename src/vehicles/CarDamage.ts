@@ -69,6 +69,7 @@ export function poseWreck(v: CarVisual, st: CarState, x: number, y: number, z: n
 export function charVisual(v: CarVisual) {
   v.paint.color.setHex(0x1a1715);
   v.paint.metalness = 0.1; v.paint.roughness = 0.95; v.paint.clearcoat = 0;
+  v.paintU.uLivery.value = 0; v.paintU.uCarbon.value = 0;
   v.lightMat.uniforms.uHead.value = 0; v.lightMat.uniforms.uBrake.value = 0; v.lightMat.uniforms.uRev.value = 0;
   if (v.headlight) v.headlight.intensity = 0;
   const done = new Set<THREE.Material>([v.paint, v.lightMat]);

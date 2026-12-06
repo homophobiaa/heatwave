@@ -3,12 +3,13 @@ import { GeoBuilder } from '../utils/GeoBuilder';
 import { NIGHT_LIGHT } from '../config';
 import { carProfile } from './CarProfile';
 import { addExterior, buildInterior, type CarStyle } from './CarDetails';
-import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, type CarMods } from './CarMods';
+import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, type CarMods } from './CarMods';
 import { STOCK_PERF, type PerfMods } from './Performance';
 import { buildWheelGeometry, buildCaliperGeometry, type WheelSpec } from './Wheel';
 import { MODELS } from './body/models';
 import { Kit } from './body/Kit';
 import type { BodyShape } from './body/Body';
+import { paintUniforms, patchPaint, addPivot, CARBON, type PaintUniforms } from './paintShader';
 import { splitPanels, type Panel, type PanelName, type Layered } from './body/panels';
 import { buildEngineBays, type EngineBays } from './body/engineBay';
 
@@ -265,6 +266,8 @@ export class CarVisual {
   wheels: { pivot: THREE.Group; spin: THREE.Group; front: boolean; side: number }[] = [];
   lightMat: THREE.ShaderMaterial;
   paint: THREE.MeshPhysicalMaterial;
+  /** livery, second colour and carbon panels drawn by the paint shader */
+  readonly paintU: PaintUniforms;
   shape: CarShape;
   headlight?: THREE.SpotLight;
   glass: THREE.MeshPhysicalMaterial;
@@ -295,7 +298,10 @@ export class CarVisual {
     this.mods = withStock(mods);
     const g = buildCarGeometry(S, detail, { mods: this.mods });
     this.paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.25 });
+    this.paintU = paintUniforms(S);
+    patchPaint(this.paint, this.paintU);
     this.setFinish(this.mods.finish);
+    this.setLivery(this.mods);
     this.glass = new THREE.MeshPhysicalMaterial({ color: 0x0b1118, metalness: 0.2, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.6 });
     const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, vertexColors: true, roughness: 0.16, metalness: 1, envMapIntensity: 1.4 });
@@ -325,6 +331,7 @@ export class CarVisual {
     const split = spec && detail >= 1 ? authoredPanels(S) : null;
     const lay = split ? split.rest : g;
     if (split) for (const k of ['body', 'glass', 'trim', 'chrome', 'lights'] as const) g[k].dispose();
+    addPivot(lay.body, new THREE.Vector3());
     add(lay.body, this.paint);
     add(lay.glass, this.glass, false);
     add(lay.trim, trimMat);
@@ -335,6 +342,7 @@ export class CarVisual {
       for (const p of split.panels) {
         const group = new THREE.Group();
         group.position.copy(p.pivot);
+        if (p.layers.body) addPivot(p.layers.body, p.pivot);
         for (const [k, geo] of Object.entries(p.layers)) {
           const m = new THREE.Mesh(geo!, mats[k as keyof typeof mats]);
           m.castShadow = k !== 'glass' && k !== 'lights';
@@ -456,6 +464,13 @@ export class CarVisual {
     p.iridescenceIOR = 1.6;
     p.envMapIntensity = f.chrome ? 2.2 : 1.25;
     p.needsUpdate = true;
+  }
+
+  /** second colour, livery and carbon panels */
+  setLivery(m: Pick<CarMods, 'second' | 'livery' | 'carbon'>) {
+    this.paintU.uSecond.value.setHex(PAINTS[m.second]?.c ?? 0xf4f4f2);
+    this.paintU.uLivery.value = m.livery;
+    this.paintU.uCarbon.value = CARBON[m.carbon]?.m ?? 0;
   }
 
   setCaliper(i: number) { this.caliperMat.color.setHex(CALIPER_COLORS[i]?.c ?? 0xffcc00); }

@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Garage: liveries and carbon
+- Paint menu: eight liveries (twin and offset stripes, side stripe, two-tone roof or lower body, sunset fade, race roundel, hockey stick), a second colour for them, and carbon fibre hood, roof and boot with a woven finish. Works on every car, including the detailed ones with opening panels.
+
 ### Crouching
 - Press C on foot (left stick click on a gamepad) to crouch: you sneak at walking-pace-and-a-half, the camera drops with you, and you fit under lower things. Sprinting or jumping stands you back up; you stay down where there is no room to stand. C still changes the camera in a car.
 

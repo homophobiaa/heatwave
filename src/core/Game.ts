@@ -466,6 +466,7 @@ export class Game {
           v.paint.color.setHex(host.color);
           v.setFinish(host.mods.finish);
           v.setCaliper(host.mods.caliper);
+          v.setLivery(host.mods);
           v.mods = { ...host.mods };
         }
         game.visual.perf = { ...host.perf };

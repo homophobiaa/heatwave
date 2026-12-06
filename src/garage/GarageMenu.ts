@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIVERIES, CARBON } from '../vehicles/paintShader';
 import { PAINTS, FINISHES, RIM_STYLES, RIM_COLORS, CALIPER_COLORS, type CarMods } from '../vehicles/CarMods';
 import { PERF_LEVELS, perfStats, applyPerformance, type PerfMods, type CarConfig } from '../vehicles/Performance';
 import type { Garage } from './Garages';
@@ -108,6 +109,9 @@ export class GarageMenu {
       { title: 'Paint', cam: 'overview', items: [
         { label: 'Colour', count: PAINTS.length, cam: 'overview', get: () => Math.max(0, PAINTS.findIndex((p) => p.c === H.color)), set: (i) => (H.color = PAINTS[i].c), value: (i) => PAINTS[i].name, swatch: (i) => PAINTS[i].c },
         modItem('Finish', 'finish', FINISHES.map((f) => f.name), 'overview', false),
+        modItem('Livery', 'livery', LIVERIES, 'overview', false),
+        modItem('Second colour', 'second', PAINTS.map((p) => p.name), 'overview', false, (i) => PAINTS[i].c),
+        modItem('Carbon fibre', 'carbon', CARBON.map((c) => c.name), 'top', false),
       ] },
       { title: 'Wheels', cam: 'wheel', items: [
         modItem('Rim design', 'rim', RIM_STYLES, 'wheel'),
