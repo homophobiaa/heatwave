@@ -19,6 +19,8 @@ interface Car {
   variant: number; slot: number;
   // knocked state
   crashed: number; vx: number; vz: number; spin: number;
+  /** knocked and simulated as a rigid body by Game's CarWorld (this class leaves its pose alone) */
+  body?: boolean;
   wheel: number;
   // combat: health, burning fuse before exploding, wreck flag, airborne flip, panicked driving
   hp: number; fuse: number; burnt: boolean; burnT: number;
@@ -61,6 +63,8 @@ export class Traffic {
   private rng = new RNG(2024);
   private density = 30;
   readonly shapes = VARIANTS.map((v) => vehicle(v).shape);
+  /** kerb mass per variant (kg) */
+  readonly masses = VARIANTS.map((v) => vehicle(v).spec.mass);
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private free: number[][] = VARIANTS.map((_, v) => Array.from({ length: SLOTS[v] }, (_, k) => SLOTS[v] - 1 - k));
@@ -166,13 +170,23 @@ export class Traffic {
       const dist = Math.hypot(c.x - px, c.z - pz);
       if (dist > 480) { this.despawn(c); continue; }
       if (c.panic > 0) c.panic -= dt;
+      if (c.body) {
+        // pushed by a collision: CarWorld moves it; only fire and burning happen here
+        if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
+        if (c.burnT > 0) c.burnT -= dt;
+        continue;
+      }
       if (c.crashed > 0) {
         c.crashed -= dt;
         c.x += c.vx * dt; c.z += c.vz * dt;
         const grounded = c.y <= c.groundY + 0.01 && c.vy === 0;
-        const fr = grounded ? 1.6 : 0.2;
-        c.vx *= 1 - dt * fr; c.vz *= 1 - dt * fr;
-        c.heading += c.spin * dt; c.spin *= 1 - dt * (grounded ? 2 : 0.3);
+        if (grounded) {
+          // tyres sliding on the road: a steady deceleration, not an exponential glide
+          const v = Math.hypot(c.vx, c.vz), nv = Math.max(0, v - 7.5 * dt);
+          if (v > 0) { c.vx *= nv / v; c.vz *= nv / v; }
+          c.spin -= Math.sign(c.spin) * Math.min(Math.abs(c.spin), 2.5 * dt);
+        } else { c.vx *= 1 - dt * 0.2; c.vz *= 1 - dt * 0.2; c.spin *= 1 - dt * 0.3; }
+        c.heading += c.spin * dt;
         if (!grounded) {
           // airborne after an explosion: fall, bounce once, settle on wheels or roof
           c.vy -= 9.81 * dt;
@@ -283,28 +297,7 @@ export class Traffic {
         }
       }
       c.wheel += (c.speed / 0.34) * dt;
-      // collision with player car (simple circle push)
-      const dx = c.x - player.x, dz = c.z - player.z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < 9 && Math.abs(player.y - c.y) < 2) {
-        const d = Math.sqrt(d2) || 1;
-        const nx = dx / d, nz = dz / d;
-        const rel = (player.vx - Math.sin(c.heading) * c.speed) * nx + (player.vz - Math.cos(c.heading) * c.speed) * nz;
-        if (rel > 0) {
-          // player loses some momentum, traffic car is shoved
-          const j = rel * 0.55;
-          player.vx -= nx * j; player.vz -= nz * j;
-          player.impact = Math.max(player.impact, rel);
-          player.impactTag = 'car';
-          c.crashed = 4 + Math.random() * 3;
-          c.vx = Math.sin(c.heading) * c.speed + nx * rel * 1.1;
-          c.vz = Math.cos(c.heading) * c.speed + nz * rel * 1.1;
-          c.spin = (Math.random() - 0.5) * rel * 0.5;
-          c.turn = null;
-        }
-        const push = 3 - d;
-        player.x -= nx * push * 0.5; player.z -= nz * push * 0.5;
-      }
+      // collisions with the player and other cars: Game's CarWorld
     }
     this.render();
   }
@@ -387,6 +380,8 @@ export class Traffic {
       const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
       if (d > R || d < 0.5) continue; // d < 0.5: the exploding car itself
       const k = 1 - d / R;
+      // a car being pushed around goes back to this class's own (airborne) simulation
+      if (o.body) { o.body = false; o.crashed = 0; }
       if (o.crashed <= 0) { o.crashed = 3; o.vx = Math.sin(o.heading) * o.speed; o.vz = Math.cos(o.heading) * o.speed; o.turn = null; o.groundY = o.y; }
       o.vx += (dx / d) * 9 * k; o.vz += (dz / d) * 9 * k;
       o.spin += (Math.random() - 0.5) * 3 * k;

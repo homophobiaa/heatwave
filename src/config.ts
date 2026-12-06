@@ -276,3 +276,28 @@ export const DEALER_CONFIG = {
   /** the showroom's display cars are hidden beyond this distance (m) */
   displayDistance: 160,
 };
+
+/** car-to-car collisions (src/physics/CarBodies.ts) */
+export const CRASH_CONFIG = {
+  /** bounce in a gentle contact; harder impacts bounce less (crumple) */
+  restitution: 0.22,
+  /** closing speed (m/s) at which the bounce is down to a quarter */
+  crumpleSpeed: 18,
+  /** Coulomb friction between bodywork */
+  friction: 0.45,
+  /** sideways tyre grip of a knocked car (m/s²) */
+  lateralGrip: 8.5,
+  /** braking along the car: a parked car on its handbrake, a traffic driver standing on the brakes (m/s²) */
+  parkedBrake: 4.5,
+  trafficBrake: 6.5,
+  /** yaw scrub: proportional (1/s) and constant (rad/s²) */
+  spinDamp: 1.2,
+  spinDecel: 2.2,
+  /** seconds nearly still before a body goes back to sleep */
+  sleepAfter: 0.6,
+  /** closing speeds below this make no event (no sound or damage) */
+  minEvent: 1.2,
+  /** closing speed above which bodywork takes damage, and hp per m/s beyond it */
+  damageSpeed: 8,
+  damagePerMs: 2.2,
+};

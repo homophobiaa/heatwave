@@ -63,6 +63,8 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 
 **Settings are one schema; graphics presets are a starting point.** (Agent, owner asked for a full settings menu.) Every option is a schema entry rendered by one generic menu, so new options need no UI code. Choosing a preset sets every graphics option; changing one makes the preset Custom. Traffic density moved from the graphics preset to Gameplay because it is a sandbox choice as much as a cost. Benchmarks ignore the player's settings so results stay comparable.
 
+**Car-to-car collisions use a small custom solver, not a physics engine.** (Agent, owner asked for a collision overhaul and to check whether custom code is enough first.) The root causes were missing masses and an ad-hoc traffic shove, not the lack of an engine. Non-player cars are planar rigid bodies only while they move (promoted on contact, asleep again at rest), so hundreds of parked and traffic cars cost nothing until touched, and the player's tuned VehiclePhysics stays as it is. Revisit if roll-overs or stacking need real 3D dynamics.
+
 ## Project and process
 
 **Licence: GPL-3.0** (Owner chose it when creating the repository). `package.json` says `GPL-3.0-only`; confirm if `-or-later` was intended.

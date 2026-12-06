@@ -489,7 +489,7 @@ export class VehiclePhysics {
 
   private collide() {
     const C = this.C;
-    const cs = this.col.collideBox(this.x, this.z, C.halfWidth, C.halfLength, this.heading, this.y + 0.2, this.y + 1.3, this.contacts);
+    const cs = this.col.collideBox(this.x, this.z, C.halfWidth, C.halfLength, this.heading, this.y + 0.2, this.y + 1.3, this.contacts, 'car');
     if (!cs.length) return;
     const m = C.mass, I = C.inertia * 1.4;
     for (const c of cs) {

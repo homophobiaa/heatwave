@@ -31,10 +31,11 @@ import { PerfOverlay, fmt } from '../ui/PerfOverlay';
 import { Benchmark } from './Benchmark';
 import { OnFoot, type Obb } from '../player/OnFoot';
 import type { ParkedCar } from '../world/World';
-import type { Col } from '../physics/Colliders';
+import type { Col, BoxCol } from '../physics/Colliders';
+import { CarWorld, CarBody, carInertia, type Candidate } from '../physics/CarBodies';
 import { WeaponFX } from '../weapons/WeaponFX';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
-import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
@@ -94,6 +95,8 @@ export class Game {
   private hudWeapon = '';
   /** cars the player has left behind or that were damaged (full visuals kept in the scene) */
   private abandoned: LooseCar[] = [];
+  /** cars knocked into motion by collisions */
+  crashes!: CarWorld;
   /** health/fire/wreck state of the car the player owns right now */
   ownSt: CarState = newCarState();
   /** explosions of non-traffic cars this frame */
@@ -128,6 +131,7 @@ export class Game {
     await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);
     this.car = new VehiclePhysics(this.world.net, this.world.colliders);
+    this.crashes = new CarWorld(this.world.net, this.world.colliders);
     this.visual = this.loadSavedCar();
     this.visual.addHeadlights();
     this.setupGarage();
@@ -644,6 +648,7 @@ export class Game {
     }
     if (!gone.size) return;
     for (const a of gone) {
+      this.crashes.remove(a);
       this.world.colliders.disable(a.col);
       this.scene.remove(a.visual.root);
       a.visual.root.traverse((o) => {
@@ -652,6 +657,94 @@ export class Game {
       });
     }
     this.abandoned = this.abandoned.filter((a) => !gone.has(a));
+  }
+
+  /** cars that could be hit this frame: near the player's car or near a car already moving */
+  private crashCandidates(driving: boolean): Candidate[] {
+    const R = 10, near: { x: number; z: number }[] = [];
+    if (driving) near.push(this.car);
+    for (const b of this.crashes.bodies) if (!b.asleep) near.push(b);
+    const out: Candidate[] = [];
+    if (!near.length) return out;
+    const close = (x: number, z: number) => near.some((p) => Math.abs(p.x - x) < R && Math.abs(p.z - z) < R);
+    for (const p of this.world.parked) {
+      if (p.taken || !close(p.x, p.z)) continue;
+      const S = vehicle(p.shape).shape;
+      out.push({ kind: 'parked', ref: p, x: p.x, y: p.h, z: p.z, h: p.ang, vx: 0, vz: 0, m: vehicle(p.shape).spec.mass, hx: S.width / 2, hz: S.length / 2 });
+    }
+    for (const a of this.abandoned) {
+      if (!close(a.x, a.z) || this.crashes.find(a)) continue;
+      const S = a.visual.shape;
+      out.push({ kind: 'loose', ref: a, x: a.x, y: a.h, z: a.z, h: a.ang, vx: 0, vz: 0, m: vehicle(a.visual.shapeName).spec.mass, hx: S.width / 2, hz: S.length / 2 });
+    }
+    for (const c of this.traffic.cars) {
+      if (!c.active || c.body || !close(c.x, c.z)) continue;
+      const S = this.traffic.shapes[c.variant];
+      const moving = c.crashed > 0;
+      out.push({ kind: 'traffic', ref: c, x: c.x, y: c.y, z: c.z, h: c.heading,
+        vx: moving ? c.vx : Math.sin(c.heading) * c.speed, vz: moving ? c.vz : Math.cos(c.heading) * c.speed,
+        m: this.traffic.masses[c.variant], hx: S.width / 2, hz: S.length / 2 });
+    }
+    return out;
+  }
+
+  /** a car something touched: simulate it as a rigid body until it comes to rest */
+  private wakeCar(cd: Candidate): CarBody | null {
+    const K = CRASH_CONFIG, I = carInertia(cd.m, cd.hx, cd.hz);
+    if (cd.kind === 'traffic') {
+      const c = cd.ref as Traffic['cars'][number];
+      if (c.vy !== 0) return null; // airborne after an explosion: Traffic flies it
+      c.body = true; c.crashed = 1e9; c.turn = null; c.groundY = c.y; c.speed = 0;
+      return new CarBody('traffic', c, c.x, c.y, c.z, c.heading, cd.m, I, cd.hx, cd.hz, K.trafficBrake);
+    }
+    const a = cd.kind === 'parked' ? this.promoteParked(cd.ref as ParkedCar) : (cd.ref as LooseCar);
+    return new CarBody('loose', a, a.x, a.h, a.z, a.ang, cd.m, I, cd.hx, cd.hz, K.parkedBrake);
+  }
+
+  /** copy knocked cars' poses to their owners; damage, sound and sleep */
+  private syncCrashes() {
+    const W = this.crashes;
+    W.bodies = W.bodies.filter((b) => b.kind === 'traffic' ? (b.ref as Traffic['cars'][number]).active && !!(b.ref as Traffic['cars'][number]).body : this.abandoned.includes(b.ref as LooseCar));
+    const put = (b: CarBody) => {
+      if (b.kind === 'traffic') {
+        const c = b.ref as Traffic['cars'][number];
+        c.x = b.x; c.z = b.z; c.y = b.y; c.heading = b.h; c.vx = b.vx; c.vz = b.vz; c.groundY = b.y;
+      } else {
+        const a = b.ref as LooseCar;
+        a.x = b.x; a.z = b.z; a.h = b.y; a.ang = b.h;
+        if (!a.st.burnt && a.st.lift <= 0 && a.st.roll === 0) { a.visual.root.position.set(b.x, b.y, b.z); a.visual.root.rotation.set(0, b.h, 0); }
+        this.world.colliders.move(a.col as BoxCol, b.x, b.z, b.h, b.y - 0.5, b.y + 1.6);
+      }
+    };
+    for (const b of W.bodies) put(b);
+    for (const b of W.sleepers()) {
+      put(b);
+      // a traffic car that stopped stays where it is until it can despawn unseen
+      if (b.kind === 'traffic') { const c = b.ref as Traffic['cars'][number]; c.body = false; c.crashed = 0.5; c.vx = c.vz = 0; c.spin = 0; }
+    }
+    // damage from hard hits, shared by mass: the lighter car takes more
+    const P = this.focus();
+    for (const h of W.hits) {
+      const over = h.speed - CRASH_CONFIG.damageSpeed;
+      const mA = h.a === 'player' ? this.car.C.mass : h.a.m, mB = h.b.m;
+      if (over > 0) {
+        const dmg = over * CRASH_CONFIG.damagePerMs;
+        this.crashDamage(h.a, dmg * (2 * mB) / (mA + mB), h.x, h.z);
+        this.crashDamage(h.b, dmg * (2 * mA) / (mA + mB), h.x, h.z);
+      }
+      // other cars' crashes are heard from where they happen
+      if (h.a !== 'player') {
+        const d = Math.hypot(h.x - P.x, h.z - P.z);
+        if (h.speed > 3 && d < 60) this.audio.impact(h.speed * (1 - d / 60));
+      }
+    }
+    W.hits.length = 0;
+  }
+
+  private crashDamage(who: CarBody | 'player', amount: number, x: number, z: number) {
+    if (who === 'player') { if (settings.bool('gp.damage')) damageCar(this.ownSt, amount); return; }
+    if (who.kind === 'traffic') { const c = who.ref as Traffic['cars'][number]; this.traffic.damage(c, amount, c.x - x, c.z - z); }
+    else damageCar((who.ref as LooseCar).st, amount);
   }
 
   /** turn a parked (instanced) car into a full loose car so it can burn and explode */
@@ -724,6 +817,7 @@ export class Game {
         pose = p;
       } else if (target.kind === 'abandoned') {
         const a = this.abandoned.splice(target.i, 1)[0];
+        this.crashes.remove(a);
         this.world.colliders.disable(a.col);
         this.visual = a.visual;
         this.ownSt = a.st;
@@ -854,14 +948,19 @@ export class Game {
     const step = 1 / PHYSICS_HZ;
     this.acc += dt;
     let n = 0;
+    const driving = this.started && !this.onFoot && !inGarage && !this.dealerAt;
+    const cands = this.crashCandidates(driving);
+    const wake = (cd: Candidate) => this.wakeCar(cd);
     while (this.acc >= step && n < 12) {
       this.car.savePrev();
       this.car.step(step, drive);
+      this.crashes.step(step, driving ? this.car : null, cands, wake);
       this.acc -= step;
       n++;
     }
     if (n >= 12) this.acc = 0;
     this.car.interp(Math.min(1, this.acc / step));
+    this.syncCrashes();
     this.updateHold(dt);
     if (this.car.inWater > 2.2 && !this.onFoot) this.resetToRoad();
     perf.mark('physics');

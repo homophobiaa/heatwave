@@ -45,6 +45,24 @@ export class StaticColliders {
     return col;
   }
 
+  /** move a box (a car that was pushed): re-filed in the grid cells it now covers */
+  move(col: BoxCol, x: number, z: number, ang: number, y0: number, y1: number) {
+    const ext = (b: BoxCol) => {
+      const ex = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hz, ez = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hz;
+      return [b.x - ex, b.x + ex, b.z - ez, b.z + ez];
+    };
+    const [a0, a1, b0, b1] = ext(col);
+    for (let cx = Math.floor(a0 / CELL); cx <= Math.floor(a1 / CELL); cx++)
+      for (let cz = Math.floor(b0 / CELL); cz <= Math.floor(b1 / CELL); cz++) {
+        const a = this.grid.get(this.key(cx, cz));
+        const i = a ? a.indexOf(col) : -1;
+        if (i >= 0) a!.splice(i, 1);
+      }
+    col.x = x; col.z = z; col.ang = ang; col.c = Math.cos(ang); col.s = Math.sin(ang); col.y0 = y0; col.y1 = y1;
+    const [n0, n1, m0, m1] = ext(col);
+    this.insert(col, n0, n1, m0, m1);
+  }
+
   /** permanently disable a collider (e.g. a parked car that got driven away) */
   disable(c: Col) { c.y0 = 1e9; c.y1 = -1e9; }
 
@@ -66,7 +84,7 @@ export class StaticColliders {
 
   private tmp: Col[] = [];
   /** collide an oriented box (car) against the world */
-  collideBox(x: number, z: number, hx: number, hz: number, ang: number, y0: number, y1: number, out: Contact[]) {
+  collideBox(x: number, z: number, hx: number, hz: number, ang: number, y0: number, y1: number, out: Contact[], skipTag?: string) {
     out.length = 0;
     const r = Math.hypot(hx, hz);
     const cands = this.query(x - r, x + r, z - r, z + r, this.tmp);
@@ -74,7 +92,7 @@ export class StaticColliders {
     // car axes: local x = (c, -s), local z = (s, c)
     const ax = [c, -s], az = [s, c];
     for (const col of cands) {
-      if (col.y1 < y0 || col.y0 > y1) continue;
+      if (col.y1 < y0 || col.y0 > y1 || col.tag === skipTag) continue;
       if (col.type === 1) {
         // circle vs OBB: closest point on box to circle centre
         const dx = col.x - x, dz = col.z - z;
