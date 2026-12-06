@@ -125,7 +125,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'r3csl', make: 'AMW', model: 'R3 Coupé ’03', class: 'classic', price: 52000,
     blurb: 'The early-2000s icon: flared arches, a power-dome hood and an 8,000 rpm straight six.',
-    shape: body('coupe', 4.49, 1.78, 1.37, 2.73, 0.33, { cabinFront: 0.895, cabinRear: -1.445, windshield: 0.82, fastback: 0.72, hood: 0.88, nose: 0.66, deck: 0.94, tail: 0.92, belt: 0.92, squareness: 0.25, roofWidth: 0.66, flare: 0.04, scoop: true, style: { front: 'kidney', head: 'slim', rear: 'split', doors: 2, exhaust: 2, brightTrim: false, splitter: true, kidney: 1 } }),
+    shape: body('coupe', 4.49, 1.78, 1.37, 2.73, 0.33, { frontAxle: 1.456, rearAxle: -1.275, track: 1.52, model: 'e46', wheel: { style: 9, rimR: 0.2286, width: 0.255, color: 0xb8bcc2 }, cabinFront: 0.5, cabinRear: -1.72, windshield: 0.82, fastback: 0.72, hood: 0.88, nose: 0.66, deck: 0.94, tail: 0.92, belt: 0.92, squareness: 0.25, roofWidth: 0.66, flare: 0.04, scoop: true, style: { front: 'kidney', head: 'slim', rear: 'split', doors: 2, exhaust: 2, brightTrim: false, splitter: true, kidney: 1 } }),
     spec: { mass: 1570, frontWeight: 0.51, cgHeight: 0.5, powerKw: 252, torqueNm: 365, curve: 'naHigh', idleRpm: 850, redline: 8000, gears: MAN6, finalDrive: 3.62, shiftTime: 0.2, drive: 'RWD', topSpeed: 250, mu: 1.08, brakeG: 1.02, steer: 0.62, downforce: 0.35, roll: 1.05, drift: 0.9, tc: 0.3 },
     audio: eng(6, 'I', 'na', 850, 8000),
     traffic: { weight: 0.8, districts: { residential: 1.2, industrial: 1.4, beach: 1.1 }, paints: [0x2f4f8f, SILVER, BLACK, 0x9c1b1b, 0x2a2d33, WHITE, 0x355e3b], customChance: 0.35 },

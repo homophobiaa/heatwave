@@ -1,6 +1,7 @@
 import type { BodyDef } from '../Body';
 import type { Kit } from '../Kit';
 import { G80 } from './g80';
+import { E46 } from './e46';
 
 /** an authored car: its body surface and the features built on it */
 export interface AuthoredModel {
@@ -11,4 +12,4 @@ export interface AuthoredModel {
   build(k: Kit, hi: boolean): void;
 }
 
-export const MODELS: Record<string, AuthoredModel> = { g80: G80 };
+export const MODELS: Record<string, AuthoredModel> = { g80: G80, e46: E46 };
