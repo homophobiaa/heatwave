@@ -259,6 +259,7 @@ export class Game {
     this.traffic.setDensity(q.traffic);
     this.env.setBloom(q.bloom, q.bloomStrength ?? 1);
     this.world.life.crowd.setDetail(q.crowd.near, q.crowd.nearMax, q.crowd.mid);
+    this.world.grass.setDensity(q.grass ?? 0);
     if (live) this.world.palms.traverse((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).count = Math.floor(m.userData.full * q.vegetation); });
     if (this.visual.headlight) configureHeadlight(this.visual.headlight, this.visual.shape, q.headlightShadows);
     CarVisual.seeThrough = q.carInterior;
@@ -1081,6 +1082,9 @@ export class Game {
     this.camera.updateMatrixWorld();
     this.smoke.prepare(this.camera, this.env.lightDir, this.env.sun, this.env.hemi, (this.visual as any).tailLight as THREE.PointLight | undefined);
     perf.mark('effects');
+    // grass bends away from whoever is walking or driving through it
+    const pushP = this.onFoot ? this.foot.visual.root.position : undefined;
+    this.world.grass.update(this.env.renderer, this.camera.position, pushP, 0.9, this.visual.root.position, 2.2);
     perf.gpuBegin();
     this.env.render();
     perf.gpuEnd();

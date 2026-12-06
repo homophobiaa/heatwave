@@ -15,6 +15,7 @@ import { KINDS } from './roads/roadTypes';
 import { chunkedInstances, type InstSpec, type CullEntry } from '../utils/chunked';
 import type { Col } from '../physics/Colliders';
 import { Detail } from './Detail';
+import { GrassField } from './Grass';
 import { Life } from './Life';
 import { Garages } from '../garage/Garages';
 import { registerPois } from './pois';
@@ -31,6 +32,7 @@ export class World {
   colliders = new StaticColliders();
   props!: Props;
   palms!: THREE.Group;
+  grass!: GrassField;
   buildingCount = 0;
   life!: Life;
   garages!: Garages;
@@ -79,7 +81,8 @@ export class World {
     this.group.add(roads.roadMesh, roads.walkMesh, roads.concreteMesh);
     progress(0.25, 'Shaping coastline');
     await tick();
-    this.group.add(createTerrain());
+    const terrain = createTerrain();
+    this.group.add(terrain);
     this.group.add(createWater());
     // world edge walls
     for (const [x, z, hx, hz] of [[0, -1790, 1800, 5], [0, 1790, 1800, 5], [-1790, 0, 5, 1800], [1790, 0, 5, 1800]]) this.colliders.addBox(x, z, hx, hz, 0, -50, 200, 'wall');
@@ -104,7 +107,11 @@ export class World {
     this.group.add(this.props.group);
     progress(0.72, 'Planting palms');
     await tick();
-    this.group.add(new Detail(this.net, this.colliders, spots).build().group);
+    const detail = new Detail(this.net, this.colliders, spots).build().group;
+    this.group.add(detail);
+    // grass grows only where nothing is drawn over the terrain
+    this.grass = new GrassField(terrain, [roads.roadMesh, roads.walkMesh, roads.concreteMesh, this.garages.group, this.dealers.group, bs.group, this.props.group, detail]);
+    this.group.add(this.grass.group);
     this.life = new Life(this.net).build();
     this.group.add(this.life.group);
     this.addStreetParking(spots);
