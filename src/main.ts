@@ -20,6 +20,7 @@ async function boot() {
   (window as any).game = game;
   if (import.meta.env.DEV) (window as any).settings = settings;
   (window as any).hbench = (preset?: string) => Benchmark.launch(preset as any);
+  if (import.meta.env.DEV) import('./dev/worldTest').then((m) => ((window as any).ctest = (n?: number) => m.worldTest(game, n)));
   if (import.meta.env.DEV) import('./dev/shots').then((m) => m.installShots(game));
   if (import.meta.env.DEV) import('./dev/handlingTest').then((m) => {
     (window as any).htest = () => m.handlingTest(game.car);
