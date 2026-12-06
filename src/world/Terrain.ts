@@ -47,27 +47,38 @@ export function createTerrain() {
           float under = smoothstep(-0.25, -1.5, vWPt.y);
           gTN = vec2(0.0); gRough = 0.95; gNStr = 0.0;
           vec3 c;
+          gBegin(p);
           if (uGroundOn > 0.5) {
-            // lawn with worn, dusty patches; low-frequency hue drift so big fields never look tiled
-            GS g = gLayer(p, 3.1, 0.0, dist);
-            GS d = gLayer(p, 4.2, 1.0, dist);
-            float worn = smoothstep(0.52, 0.78, fbm(p * 0.035 + 4.0) + (n2 - 0.5) * 0.25);
-            GS grass = gHeightMix(g, d, worn * 0.85, 3.0);
-            grass.c *= mix(vec3(0.92, 1.12, 0.78), vec3(1.08, 1.04, 0.86), smoothstep(0.3, 0.75, n1)) * (0.9 + 0.2 * n2);
-            // beach: rippled dry sand up the beach, fine damp sand by the water
-            GS s1 = gLayer(p, 5.5, 2.0, dist);
-            GS s2 = gLayer(p, 2.4, 3.0, dist);
-            float shore = smoothstep(0.16, 0.03, vGround.z) + wet;
-            GS sand = gHeightMix(s1, s2, clamp(shore, 0.0, 1.0), 2.5);
-            sand.c = sand.c * vec3(1.13, 1.08, 1.0) * (0.95 + 0.1 * n1);
-            sand.c = mix(sand.c, sand.c * vec3(0.66, 0.62, 0.58), wet);
-            // urban ground: concrete slabs with stretches of setts
-            GS cc = gLayer(p, 4.0, 6.0, dist);
-            GS pv = gLayer(p, 2.6, 7.0, dist);
-            GS paved = gHeightMix(cc, pv, smoothstep(0.55, 0.7, fbm(p * 0.02 + 9.0)), 4.0);
-            paved.c *= vec3(1.04, 1.0, 0.95);
-            GS gr = gHeightMix(grass, paved, urbF, 4.0);
-            GS fin = gHeightMix(gr, sand, sandF, 3.0);
+            // Only the layers a pixel shows are sampled: a height blend at weight 0 or 1 returns one
+            // input exactly, so skipping the other is invisible (most pixels need one or two layers).
+            GS gr, sand, fin;
+            if (sandF < 1.0) {
+              GS grass, paved;
+              if (urbF < 1.0) {
+                // lawn with worn, dusty patches; low-frequency hue drift so big fields never look tiled
+                grass = gLayer(p, 3.1, 0.0, dist);
+                float worn = smoothstep(0.52, 0.78, fbm(p * 0.035 + 4.0) + (n2 - 0.5) * 0.25);
+                if (worn > 0.0) grass = gHeightMix(grass, gLayer(p, 4.2, 1.0, dist), worn * 0.85, 3.0);
+                grass.c *= mix(vec3(0.92, 1.12, 0.78), vec3(1.08, 1.04, 0.86), smoothstep(0.3, 0.75, n1)) * (0.9 + 0.2 * n2);
+              }
+              if (urbF > 0.0) {
+                // urban ground: concrete slabs with stretches of setts
+                float sett = smoothstep(0.55, 0.7, fbm(p * 0.02 + 9.0));
+                if (sett < 1.0) paved = gLayer(p, 4.0, 6.0, dist);
+                if (sett > 0.0) { GS pv = gLayer(p, 2.6, 7.0, dist); if (sett >= 1.0) paved = pv; else paved = gHeightMix(paved, pv, sett, 4.0); }
+                paved.c *= vec3(1.04, 1.0, 0.95);
+              }
+              if (urbF <= 0.0) gr = grass; else if (urbF >= 1.0) gr = paved; else gr = gHeightMix(grass, paved, urbF, 4.0);
+            }
+            if (sandF > 0.0) {
+              // beach: rippled dry sand up the beach, fine damp sand by the water
+              float shore = clamp(smoothstep(0.16, 0.03, vGround.z) + wet, 0.0, 1.0);
+              if (shore < 1.0) sand = gLayer(p, 5.5, 2.0, dist);
+              if (shore > 0.0) { GS s2 = gLayer(p, 2.4, 3.0, dist); if (shore >= 1.0) sand = s2; else sand = gHeightMix(sand, s2, shore, 2.5); }
+              sand.c = sand.c * vec3(1.13, 1.08, 1.0) * (0.95 + 0.1 * n1);
+              sand.c = mix(sand.c, sand.c * vec3(0.66, 0.62, 0.58), wet);
+            }
+            if (sandF <= 0.0) fin = gr; else if (sandF >= 1.0) fin = sand; else fin = gHeightMix(gr, sand, sandF, 3.0);
             c = fin.c;
             gTN = fin.n;
             gNStr = mix(1.0, 0.6, sandF) * (1.0 - under);

@@ -83,6 +83,7 @@ export function loadGroundTextures(size = 1024, anisotropy = 8): Promise<boolean
  * GLSL shared by the terrain, roads and pavements. gTap/gLayer return colour, a tangent-space
  * normal (x, y) and height; gLayer breaks up tiling with a second, rotated and offset tap blended
  * by low-frequency noise, and on the top setting fades in a coarser scale with distance.
+ * Call gBegin(p) with the ground position before any gLayer (outside branches).
  * gApplyNormal bends a world-space normal by a tangent normal on the world XZ plane.
  * Needs NOISE_GLSL (vnoise, fbm) before it.
  */
@@ -92,10 +93,14 @@ uniform highp sampler2DArray uGroundN;
 uniform float uGroundOn;
 uniform float uGroundDetail;
 struct GS { vec3 c; vec2 n; float h; };
-GS gTap(vec2 uv, float layer) {
+// screen-space derivatives of the ground position, taken once in uniform control flow (gBegin) so
+// layers can be sampled inside branches that skip the ones a pixel doesn't show
+vec2 gDx, gDy;
+void gBegin(vec2 p) { gDx = dFdx(p); gDy = dFdy(p); }
+GS gTap(vec2 uv, float layer, vec2 dx, vec2 dy) {
   GS s;
-  s.c = texture(uGroundC, vec3(uv, layer)).rgb;
-  vec3 d = texture(uGroundN, vec3(uv, layer)).rgb;
+  s.c = textureGrad(uGroundC, vec3(uv, layer), dx, dy).rgb;
+  vec3 d = textureGrad(uGroundN, vec3(uv, layer), dx, dy).rgb;
   s.n = d.rg * 2.0 - 1.0;
   s.n.y = -s.n.y; // image rows run against +v
   s.h = d.b;
@@ -109,20 +114,25 @@ GS gHeightMix(GS a, GS b, float t, float sharp) {
   return gMix(a, b, k);
 }
 GS gLayer(vec2 p, float scale, float layer, float dist) {
-  vec2 uv = p / scale;
-  GS a = gTap(uv, layer);
-  if (uGroundDetail > 0.5) {
-    const float ang = 0.73;
-    mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
-    GS b = gTap(R * uv * 0.83 + vec2(0.37, 0.71), layer);
-    b.n = transpose(R) * b.n;
+  vec2 uv = p / scale, dx = gDx / scale, dy = gDy / scale;
+  GS a;
+  const float ang = 0.73;
+  mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
+  if (uGroundDetail < 0.5) a = gTap(uv, layer, dx, dy);
+  else {
+    // anti-tiling: where the blend mask is exactly 0 or 1 only one of the two taps is fetched
     float m = smoothstep(0.32, 0.68, vnoise(p / (scale * 2.7) + layer * 7.3));
-    a = gMix(a, b, m);
+    if (m < 1.0) a = gTap(uv, layer, dx, dy);
+    if (m > 0.0) {
+      GS b = gTap(R * uv * 0.83 + vec2(0.37, 0.71), layer, R * dx * 0.83, R * dy * 0.83);
+      b.n = transpose(R) * b.n;
+      if (m >= 1.0) a = b; else a = gMix(a, b, m);
+    }
     if (uGroundDetail > 1.5) {
       // far away the fine scale averages out to a flat colour: blend in a 5x coarser tap
       float f = smoothstep(scale * 6.0, scale * 22.0, dist);
       if (f > 0.0) {
-        GS c = gTap(R * uv * 0.2 + vec2(0.13, 0.29), layer);
+        GS c = gTap(R * uv * 0.2 + vec2(0.13, 0.29), layer, R * dx * 0.2, R * dy * 0.2);
         c.n = transpose(R) * c.n * 0.5;
         a = gMix(a, c, f * 0.55);
       }

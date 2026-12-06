@@ -120,13 +120,14 @@ export function createRoadMaterial() {
           vec3 asph = vec3(0.115, 0.112, 0.118) * (0.86 + 0.22 * n1 + 0.07 * n2) * (0.92 + 0.16 * n3);
           float patchN = smoothstep(0.62, 0.66, vnoise(vWP.xz * 0.08 + 13.0));
           gTN = vec2(0.0); gNStr = 0.0; gRough = 0.93;
+          gBegin(vWP.xz);
           if (uGroundOn > 0.5) {
             float dist = distance(vWP, cameraPosition);
             // weathered grey asphalt, darker fresher stretches, and a drift over hundreds of metres
-            GS a1 = gLayer(vWP.xz, 3.6, 4.0, dist);
-            GS a2 = gLayer(vWP.xz, 3.0, 5.0, dist);
+            GS A = gLayer(vWP.xz, 3.6, 4.0, dist);
             float fresh = smoothstep(0.45, 0.7, fbm(vWP.xz * 0.012 + 3.0));
-            GS A = gHeightMix(a1, a2, fresh * 0.8, 3.0);
+            // the darker asphalt is only sampled where it shows
+            if (fresh > 0.0) A = gHeightMix(A, gLayer(vWP.xz, 3.0, 5.0, dist), fresh * 0.8, 3.0);
             asph = A.c * vec3(0.62, 0.62, 0.66) * (0.9 + 0.18 * n3);
             gTN = A.n; gNStr = 0.9;
             // repair patches: sealed rectangles in the lanes, crisp edged and darker
@@ -259,9 +260,10 @@ export function createConcreteMaterial() {
         float n = fbm(vWP2.xz * 0.6 + vWP2.y * 0.3);
         gTN = vec2(0.0); gNStr = 0.0; gRough = 0.85;
         vec3 nG = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
+        // concrete grain on the tops; the curb faces take it along their length
+        vec2 q = abs(nG.y) > 0.6 ? vWP2.xz : vec2(vWP2.x + vWP2.z, vWP2.y);
+        gBegin(q);
         if (uGroundOn > 0.5) {
-          // concrete grain on the tops; the curb faces take it along their length
-          vec2 q = abs(nG.y) > 0.6 ? vWP2.xz : vec2(vWP2.x + vWP2.z, vWP2.y);
           GS cc = gLayer(q, 3.2, 6.0, distance(vWP2, cameraPosition));
           float lum = dot(cc.c, vec3(0.333));
           diffuseColor.rgb *= mix(vec3(1.0), cc.c / max(0.2, lum) * (0.55 + 0.6 * lum), 0.85);
