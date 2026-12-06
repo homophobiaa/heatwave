@@ -4,6 +4,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### New sound
+- Engines are now built cylinder by cylinder: every car fires each cylinder at its real crank angle, so a muscle car's cross-plane V8 burbles, a flat-plane supercar V8 shrieks, a straight six is smooth, a boxer four lopes, and V10s, V12s and the W16 each sound like themselves. Load sharpens the sound, lifting off makes it thin and crackle, and engine tunes, a fitted turbo and a freer exhaust change it.
+- Turbos whistle as they spool and dump with a blow-off hiss when you lift (fluttering on aftermarket kits), superchargers whine, electric cars hum and whine. Engines crank, catch and flare when you get in and shudder to a stop when you get out, doors open and shut, and gear changes pop.
+- Recorded (CC0) footsteps on concrete, grass, sand, wood floors and gravel; crashes that sound like what you hit (walls, poles, palms, other cars), with breaking glass and falling debris on big hits; the scrape of bodywork along a wall; recorded explosions.
+- Traffic is heard where it is and swooshes past with Doppler. Rooms have their own reverb (a small shop, a hotel lobby, an echoing car park); outside is muffled once you are indoors; the bumper camera hears the engine through the bulkhead.
+- Waves break on the beach, the city roars, birds sing by day and crickets at night, fridges hum in shops, the tuning garage clatters, and the Neon Tide club plays a track you can hear thumping from the street. The Music slider now controls it.
+
 ### Walk into buildings
 - Thirteen buildings around the city can be entered on foot: two corner shops, two petrol stations with pump forecourts, two cafés, the Coral Palms Hotel lobby, two bungalows, a ground-floor flat, the Neon Tide club with a light-up dance floor and a DJ, a dockside warehouse and a covered car park you can drive into. Each has a doorway that opens as you walk up, furniture you bump into, its own lighting and staff behind the counter. They are on the map under "Places to walk into".
 - Grass no longer sparkles in the sun.

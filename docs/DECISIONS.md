@@ -34,7 +34,7 @@ Significant technical and creative decisions, with reasons, so they are not undo
 
 **Environment reflections come from the procedural sky (PMREM)**, not a downloaded HDRI.
 
-**Audio is synthesized with Web Audio**, no samples. (The brief allowed either.)
+~~**Audio is synthesized with Web Audio**, no samples.~~ Revised for the audio overhaul (owner's queue item 9): **engines stay synthesised; one-shots and beds use CC0 recordings.** No CC0 recording can cover every engine layout at every rpm and load, so engines are built in an AudioWorklet that fires each cylinder at its real crank angle (cross-plane V8 burble, boxer lope and the rest come from the firing intervals). Footsteps, impacts, scrapes, glass, doors, the starter, explosions, waves and ambience loops are CC0 recordings from OpenGameArt, cut into fixed-slot banks (1.5 MB in all) by a reproducible script and committed because CC0 allows redistribution. Every bank has a synthesised fallback, so the game still plays without them. A gunshot pack whose licence file contradicted its CC0 tag was left out, so guns stay synthesised.
 
 ## Driving and camera
 

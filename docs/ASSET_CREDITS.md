@@ -2,7 +2,7 @@
 
 ## Summary
 
-Heatwave contains **no externally sourced models, HDRIs, sounds or music**, and the only external textures are the CC0 ground scans listed below. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and all audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
+Heatwave contains **no externally sourced models, HDRIs or music**. The only external assets are the CC0 ground scans and CC0 sound recordings listed below. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and the engines, music and most other audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
 
 No assets from Grand Theft Auto or any other commercial game are used. "Vice City" and "Leonida" are used only as fictional setting names.
 
@@ -20,6 +20,32 @@ No assets from Grand Theft Auto or any other commercial game are used. "Vice Cit
 | `public/textures/ground/paving_*` | [ambientCG PavingStones070](https://ambientcg.com/view?id=PavingStones070) | CC0 1.0 |
 
 The files are reprocessed (colour multiplied by ambient occlusion; normal and height packed into one image) by `scripts/build_ground_textures.py`. The game runs without them, using its procedural ground.
+
+## Sounds
+
+Recorded banks in `public/audio/` (one Ogg file per bank, listed in `manifest.json`). All come from OpenGameArt pages marked CC0; each was downloaded, cut, levelled and encoded by `scripts/fetch_audio.py` and `scripts/build_audio.py`. The raw downloads are cached outside Git (`scripts/.cache/`).
+
+| Banks | Source page | License |
+| --- | --- | --- |
+| `step_concrete`, `step_gravel`, `step_grass`, `step_wood` | [OpenGameArt: different-steps-on-wood-stone-leaves-gravel-and-mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | CC0 1.0 |
+| `step_wood` | [OpenGameArt: steps-in-wood-floor](https://opengameart.org/content/steps-in-wood-floor) | CC0 1.0 |
+| `step_sand`, `splash` | [OpenGameArt: water-splash-and-sand-footsteps](https://opengameart.org/content/water-splash-and-sand-footsteps) | CC0 1.0 |
+| `hit_metal`, `crash_metal`, `glass`, `glass_hit`, `hit_generic`, `debris` | [OpenGameArt: 75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | CC0 1.0 |
+| `hit_metal`, `crash_metal`, `hit_wood` | [OpenGameArt: 100-cc0-metal-and-wood-sfx](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | CC0 1.0 |
+| `glass` | [OpenGameArt: glass-break](https://opengameart.org/content/glass-break) | CC0 1.0 |
+| `scrape` | [OpenGameArt: scrapes](https://opengameart.org/content/scrapes) | CC0 1.0 |
+| `clink` | [OpenGameArt: metal-impact-sounds](https://opengameart.org/content/metal-impact-sounds) | CC0 1.0 |
+| `waves` | [OpenGameArt: beach-ocean-waves](https://opengameart.org/content/beach-ocean-waves) | CC0 1.0 |
+| `amb_crickets` | [OpenGameArt: crickets-ambient-noise-loopable](https://opengameart.org/content/crickets-ambient-noise-loopable) | CC0 1.0 |
+| `amb_traffic` | [OpenGameArt: high-traffic-road-sounds](https://opengameart.org/content/high-traffic-road-sounds) | CC0 1.0 |
+| `amb_birds` | [OpenGameArt: park-ambiences](https://opengameart.org/content/park-ambiences) | CC0 1.0 |
+| `starter` | [OpenGameArt: car-engine-start-01](https://opengameart.org/content/car-engine-start-01) | CC0 1.0 |
+| `starter` | [OpenGameArt: car-engine-start-up-02](https://opengameart.org/content/car-engine-start-up-02) | CC0 1.0 |
+| `door_open`, `door_close` | [OpenGameArt: cardoorsfx](https://opengameart.org/content/cardoorsfx) | CC0 1.0 |
+| `explosion` | [OpenGameArt: explosion-0](https://opengameart.org/content/explosion-0) | CC0 1.0 |
+| `explosion` | [OpenGameArt: chunky-explosion](https://opengameart.org/content/chunky-explosion) | CC0 1.0 |
+
+Not used: an OpenGameArt gunshot pack tagged CC0 whose bundled licence file says CC-BY 3.0; gunshots stay synthesised. Engine sounds, turbo, supercharger, electric drive, tyres, wind, horn, club music and room tones are synthesised. The game runs without any of these files: every bank has a synthesised fallback.
 
 ## Third-party software included in the build
 
