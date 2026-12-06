@@ -125,7 +125,7 @@ export class GrassField {
       uTime: GLOBAL_UNIFORMS.uTime, uWind: GLOBAL_UNIFORMS.uWind,
       uGroundC: GROUND_UNIFORMS.uGroundC, uGroundOn: GROUND_UNIFORMS.uGroundOn,
     };
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.78, side: THREE.DoubleSide });
+    const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader
@@ -193,7 +193,11 @@ export class GrassField {
           normal = normalize(vNormal); // both faces of a blade share the mostly-up normal`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           // light passing through the thin tips
-          totalEmissiveRadiance += vBladeCol * 0.12 * vTip;`);
+          totalEmissiveRadiance += vBladeCol * 0.05 * vTip;`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          // thin blades are often under a pixel: sun glints on them flicker as sparkles, so keep them matte
+          reflectedLight.directSpecular *= 0.0;
+          reflectedLight.indirectSpecular *= 0.15;`);
     };
     const mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
