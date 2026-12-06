@@ -21,6 +21,8 @@ import { AudioSystem } from '../audio/AudioSystem';
 import { Minimap } from '../ui/Minimap';
 import { createBaseMap, Router, BigMap, routeLen, type Pt } from '../ui/WorldMap';
 import { Smoke, SkidMarks } from '../vehicles/Effects';
+import { TyreTracks } from '../vehicles/TyreTracks';
+import type { SurfaceType } from '../world/roads/RoadNetwork';
 import { districtAt, shoreEast, urbanFactor } from '../world/geo';
 import { PHYSICS_HZ, QUALITY_PRESETS, CAMERA_CONFIG, type Quality, type QualitySpec } from '../config';
 import { settings } from './Settings';
@@ -39,7 +41,7 @@ import { WeaponFX } from '../weapons/WeaponFX';
 import { Melee } from '../weapons/Melee';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
 import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
-import { AUDIO_CONFIG, FOOT_CONFIG } from '../config';
+import { AUDIO_CONFIG, FOOT_CONFIG, TRACKS_CONFIG } from '../config';
 import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
@@ -69,6 +71,8 @@ export class Game {
   minimap!: Minimap;
   smoke = new Smoke();
   skids = new SkidMarks();
+  tracks = new TyreTracks();
+  private trackSurf = { h: 0, type: 'grass' as SurfaceType, edge: -1 };
   traffic!: Traffic;
   started = false;
   paused = false;
@@ -143,7 +147,7 @@ export class Game {
     this.setupGarage();
     this.setupDealer();
     this.scene.add(this.visual.root);
-    this.scene.add(this.smoke.mesh, this.skids.mesh);
+    this.scene.add(this.smoke.mesh, this.skids.mesh, this.tracks.mesh);
     this.chase = new ChaseCamera(this.camera, this.world.colliders);
     const base = createBaseMap(this.world.net, this.world.colliders);
     this.minimap = new Minimap($('minimap') as HTMLCanvasElement, base);
@@ -1559,6 +1563,28 @@ export class Game {
         this.onFoot || water || c.airborne ? 0 : front ? c.frontSlipSpeed : c.rearSlipSpeed, c.wheelspinAmt, !paved, dt);
     }
     this.smoke.update(dt);
+    this.pressTracks(dt);
+  }
+
+  /** each wheel rolling over sand or grass presses a print into it (TyreTracks) */
+  private pressTracks(dt: number) {
+    const c = this.car, tr = this.tracks;
+    tr.update(dt, this.env.lightDir);
+    const live = !this.onFoot && !c.airborne && c.speed > 0.4 && !this.ownSt.burnt;
+    const sh = Math.sin(c.heading), ch = Math.cos(c.heading), t = c.C.track / 2;
+    // sliding sideways smears a wider print; spinning or locked wheels dig in
+    const slide = Math.min(1, Math.abs(c.rearSlip) * 1.5);
+    for (let i = 0; i < 4; i++) {
+      if (!live) { tr.lift(i); continue; }
+      const az = i < 2 ? c.C.axleF : c.C.axleR, sx = i & 1 ? 1 : -1;
+      const x = c.x + sh * az + ch * sx * t, z = c.z + ch * az - sh * sx * t;
+      const s = this.world.net.surfaceAt(x, z, c.y + 0.3, this.trackSurf);
+      const k = TRACKS_CONFIG.depth[s.type];
+      if (!k) { tr.lift(i); continue; }
+      const rear = i >= 2;
+      const dig = 0.45 + Math.min(0.25, c.speed * 0.012) + (rear ? c.wheelspinAmt * 0.5 + slide * 0.2 : 0) + (c.brake > 0.5 ? 0.15 : 0);
+      tr.add(i, x, s.h, z, c.speed, Math.min(1, dig * k), s.type === 'sand' ? 0 : 1, 1 + (rear ? slide * 0.6 : 0));
+    }
   }
 
   private hud(dt: number, drive: { throttle: number }) {

@@ -4,6 +4,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Tracks in the sand
+- Every wheel presses a track into sand and grass: a compacted groove with a tread pattern, walls the sun shades and a raised edge, wider when you slide and deeper when you spin or brake. Drive the same line again and it becomes a rut. Tracks fill back in over a couple of minutes.
+
 ### First person, in the car and on foot
 - A new Cockpit camera (C cycles to it): sit behind the wheel with your hands on the rim turning with it, working speedometer, rev counter, gear and shift light, a live rear-view mirror, and a head that leans into corners, nods under braking and shakes over bumps and crashes. Hold V to look back.
 - On foot, C switches to first person: your hands and gun in view, sights raised when you aim, the magazine coming out when you reload, recoil that kicks the gun, and fists that jab, cross and uppercut. Shots leave the gun's actual muzzle.

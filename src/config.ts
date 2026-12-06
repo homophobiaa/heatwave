@@ -363,6 +363,20 @@ export const GARAGE_CONFIG = {
   startTime: 1.2,
 };
 
+/** tyre tracks pressed into sand and grass */
+export const TRACKS_CONFIG = {
+  /** segments kept (ring buffer, one draw call) */
+  max: 8000,
+  /** seconds until a track has filled back in (fully faded) */
+  fade: 150,
+  /** a new segment every this many metres, or speed x stepTime when faster */
+  step: 0.3, stepTime: 0.022,
+  /** half the width of a tread print (m) */
+  halfWidth: 0.16,
+  /** how deep each surface takes a print (0..1) */
+  depth: { sand: 1, grass: 0.55 } as Record<string, number>,
+};
+
 /** exhaust hardware and flames, per garage level */
 export const EXHAUST_FX = {
   /** per exhaust system (factory .. straight pipe): tip sleeve size, how far it stands out (m), muffler can width (0 none) */
