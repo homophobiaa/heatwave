@@ -32,6 +32,16 @@ export function installCharLab(game: Game) {
     const url = jpeg ? game.renderer.domElement.toDataURL('image/jpeg', 0.9) : game.renderer.domElement.toDataURL();
     try { return await (await fetch('http://127.0.0.1:5199/' + name, { method: 'POST', body: url })).text(); } catch { return url.length; }
   };
+  /** a camera looking at a person from `yaw` degrees around (0 = in front) */
+  const view = (h: Human, yaw: number, o: { dist?: number; h?: number; fov?: number }) => {
+    const { dist = 3.2, fov = 32 } = o, ht = o.h ?? 0.95;
+    const p = h.root.position, a = h.root.rotation.y + (yaw * Math.PI) / 180;
+    const c2 = (game.camera as THREE.PerspectiveCamera).clone(); c2.fov = fov;
+    c2.position.set(p.x + Math.sin(a) * dist, p.y + ht + 0.1, p.z + Math.cos(a) * dist);
+    c2.lookAt(p.x, p.y + ht, p.z);
+    c2.updateProjectionMatrix(); c2.updateMatrixWorld();
+    return c2;
+  };
   const lab = {
     last: null as Human | null,
     hold(on = true) {
@@ -81,19 +91,33 @@ export function installCharLab(game: Game) {
     },
     /** render the person from several sides (yaw 0 = in front) at a height, distance and field of view */
     async turn(name: string, h: Human, o: { dist?: number; h?: number; fov?: number; yaws?: number[] } = {}) {
-      const { dist = 3.2, fov = 32 } = o, ht = o.h ?? 0.95;
-      const yaws = o.yaws ?? [0, 90, 180, 35];
-      const p = h.root.position, f = h.root.rotation.y;
       const out = [];
-      for (const yd of yaws) {
-        const a = f + (yd * Math.PI) / 180;
-        const c2 = (game.camera as THREE.PerspectiveCamera).clone(); c2.fov = fov;
-        c2.position.set(p.x + Math.sin(a) * dist, p.y + ht + 0.1, p.z + Math.cos(a) * dist);
-        c2.lookAt(p.x, p.y + ht, p.z);
-        c2.updateProjectionMatrix(); c2.updateMatrixWorld();
-        out.push(await render(`${name}_${yd}`, c2, true));
-      }
+      for (const yd of o.yaws ?? [0, 90, 180, 35]) out.push(await render(`${name}_${yd}`, view(h, yd, o), true));
       return out;
+    },
+    /**
+     * A contact sheet: for each id, spawn the person, run `pose` on it, render it from `yaw` and
+     * draw it into one image (cells drawn straight after rendering, before the buffer is cleared).
+     */
+    async sheet(name: string, ids: string[], pose: (h: Human, id: string) => void, o: { dist?: number; h?: number; fov?: number; yaw?: number; cols?: number; cell?: number } = {}) {
+      const cols = o.cols ?? 6, W = o.cell ?? 300, H = Math.round(W * 1.5);
+      const cv = document.createElement('canvas'); cv.width = cols * W; cv.height = Math.ceil(ids.length / cols) * H;
+      const cx = cv.getContext('2d')!;
+      const r = game.renderer, keep = r.getSize(new THREE.Vector2()), cam = game.camera as THREE.PerspectiveCamera, asp = cam.aspect;
+      r.setSize(W * 2, H * 2, false); (game as any).env.composer.setSize(W * 2, H * 2); cam.aspect = W / H; cam.updateProjectionMatrix();
+      ids.forEach((id, i) => {
+        const h = lab.person(id);
+        pose(h, id);
+        const c2 = view(h, o.yaw ?? 30, o);
+        const rp = (game as any).env.composer.passes[0]; const oc = rp.camera; rp.camera = c2;
+        (game as any).env.composer.render(); rp.camera = oc;
+        const x = (i % cols) * W, y = Math.floor(i / cols) * H;
+        cx.drawImage(r.domElement, x, y, W, H);
+        cx.fillStyle = '#fff'; cx.font = '18px sans-serif'; cx.fillText(id, x + 6, y + 22);
+      });
+      r.setSize(keep.x, keep.y, false); (game as any).env.composer.setSize(keep.x, keep.y); cam.aspect = asp; cam.updateProjectionMatrix();
+      const url = cv.toDataURL('image/jpeg', 0.88);
+      try { return await (await fetch('http://127.0.0.1:5199/' + name, { method: 'POST', body: url })).text(); } catch { return url.length; }
     },
     /** stand `obj` 6 m ahead of the game camera and render it from `dist` at height `h` */
     async shot(name: string, obj: THREE.Object3D, o: { dist?: number; h?: number; yaw?: number; fov?: number } = {}) {
