@@ -38,6 +38,17 @@ for (const l of ['l', 'r']) {
   for (const f of ['index', 'middle', 'ring', 'pinky', 'thumb']) { AIM[`${f}_01_${l}`] = `${f}_02_${l}`; AIM[`${f}_02_${l}`] = `${f}_03_${l}`; }
 }
 
+/**
+ * Bones whose rest direction is anatomy, not pose: where the rig puts the hip, spine, neck and
+ * collarbone joints inside the body differs between skeletons (the mannequin's pelvis bone points
+ * 46 degrees further forward than a MakeHuman one, its collarbones 38 degrees further back), while
+ * both stand upright with level shoulders in their rest poses. Turning these to the source's
+ * directions would bend the mesh into the source's anatomy (tipped hips, arched back, chest out,
+ * shoulders and arms pulled back), so they keep their own rest rotation as the reference pose.
+ * Limbs are different: T-pose against A-pose is a real difference in pose, so they are aligned.
+ */
+const ANATOMY = new Set(['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r']);
+
 export interface CanonClip {
   name: string;
   duration: number;
@@ -228,7 +239,7 @@ export function bindSkeleton(skeleton: THREE.Skeleton, lib: CanonLibrary): Retar
   for (const [n, b] of bones) {
     const d = lib.dirs[n], c = AIM[n];
     const q = bindQ.get(b)!.clone();
-    if (d && c && bindP.has(c)) {
+    if (d && c && bindP.has(c) && !ANATOMY.has(n)) {
       _v.copy(bindP.get(c)!).sub(bindP.get(n)!).normalize();
       _v2.set(d[0], d[1], d[2]);
       _q.setFromUnitVectors(_v, _v2);

@@ -33,20 +33,29 @@ const LOCK_REACH = 0.3; // m the planted foot may lag its animated spot before i
 const LOCK_RELEASE = 22; // 1/s: how fast a released foot returns to its animated spot
 
 /**
- * Posture: the animation library stands people hunched (idle: chest ~11 degrees ahead of the hips,
- * knees bent ~27). The spine is turned back towards upright, and the hips raised a little with the
- * leg IK keeping the feet where the clip put them, which straightens the knees. Both fade out with
- * speed, since running does lean and bend.
+ * Posture: the animation library's people stoop (pelvis to neck, against the body's own rest pose:
+ * idle ~11 degrees, walk ~14, jog ~20, sprint ~35), which reads as hunched, chin-forward and old.
+ * The spine is turned back towards a lean that grows with speed (people do lean into a run, just
+ * not that far); the arms and head get the turn back so they still hang and look where the clip
+ * had them. Standing, the hips also rise a little with the leg IK keeping the feet where the clip
+ * put them, which straightens the knees.
  */
-const UPRIGHT_KEEP = 2 * Math.PI / 180; // rad of forward lean left in
-const UPRIGHT_TAKE = 0.85; // share of the rest taken out
+const UPRIGHT_KEEP = 2 * Math.PI / 180; // rad of forward lean left in when standing
+const UPRIGHT_PER_MS = 2 * Math.PI / 180; // rad more allowed per m/s of speed
+const UPRIGHT_TAKE = 0.9; // share of the excess taken out
 const STRAIGHTEN = 0.024; // m the hips rise when standing
 
+/** default share of the way idle hands open (see Human.relax) */
+const RELAX = 0.7;
 
 /** blend-space points: idle, walk, jog, sprint */
 const LOCO = ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
 
 export class Human {
+  /** dev: the posture pass on/off */
+  static upright = true;
+  /** dev: the hip rise on/off */
+  static straighten = true;
   readonly root = new THREE.Group();
   readonly inst: PersonInstance;
   readonly kind: PersonKind;
@@ -81,6 +90,13 @@ export class Human {
    * fist a little past it. Bends every finger's three joints about the knuckle line.
    */
   curlL = 0; curlR = 0;
+  /**
+   * 0..1 how far idle hands open from the clips' grip toward the body's flat rest hand. The
+   * library's hands are half-closed in every clip, which reads as clenched fists at a glance;
+   * relaxed hands are most of the way. Fades out on a hand that `curl` closes.
+   */
+  relax = RELAX;
+  private fingers: [number[], number[]] | null = null;
   /** ground height under a point, for foot placement (null: no foot IK) */
   ground: ((x: number, z: number) => number) | null = null;
   private ikPelvis = 0;
@@ -136,7 +152,18 @@ export class Human {
     this.masks.set('rightArm', under(['clavicle_r']));
     this.masks.set('leftArm', under(['clavicle_l']));
     this.masks.set('head', under(['neck_01']));
+    // the rest pose's own pelvis-to-neck lean (the spawn is in its bind pose)
+    const pel = this.bone('pelvis'), nk = this.bone('neck_01');
+    if (pel && nk) {
+      this.inst.root.updateMatrixWorld(true);
+      const inv = _q.copy(this.inst.root.getWorldQuaternion(_q2)).invert();
+      pel.getWorldPosition(_pa); nk.getWorldPosition(_pb);
+      _pb.sub(_pa).applyQuaternion(inv);
+      this.restLean = Math.atan2(_pb.z, _pb.y);
+    }
   }
+  /** rad: forward lean of the rest pose, pelvis to neck */
+  private restLean = 0;
 
   bone(name: string) { return this.bones[this.bi.get(name)!]; }
   motion(name: string) { return this.people.motion(this.kind, name); }
@@ -289,11 +316,12 @@ export class Human {
     pel.position.copy(this.hips);
     // stand straighter: only where the foot pass runs to keep the feet down
     const moving = Math.min(1, this.speed / 3);
-    this.lift = (this.ground || this.footLock) && this.loco ? STRAIGHTEN * (1 - 0.7 * moving) * (1 - this.crouch) : 0;
+    this.lift = (this.ground || this.footLock) && this.loco && Human.straighten ? STRAIGHTEN * (1 - 0.7 * moving) * (1 - this.crouch) : 0;
     const sc = this.inst.root.getWorldScale(_v).y || 1;
     if (this.lift) pel.position.y += this.lift / sc;
     if (this.dip) pel.position.y -= this.dip / sc;
     this.swayT += dt * this.swayRate;
+    this.relaxHands();
     this.procedural();
     // feet need world positions; without them the renderer updates the matrices before drawing
     if (this.ground || this.footLock) {
@@ -307,6 +335,23 @@ export class Human {
     _q.fromArray(P, i); _q2.fromArray(S, j);
     _q.slerp(_q2, k);
     _q.toArray(P, i);
+  }
+
+  /** open the clips' half-closed hands toward the rest hand (see `relax`) */
+  private relaxHands() {
+    if (this.relax <= 0.01) return;
+    const F = this.fingers ?? (this.fingers = (['l', 'r'] as const).map((s) => {
+      const ids: number[] = [];
+      for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) for (let j = 1; j <= 3; j++) { const i = this.bi.get(`${f}_0${j}_${s}`); if (i !== undefined) ids.push(i); }
+      return ids;
+    }) as [number[], number[]]);
+    const B = this.bones;
+    for (let s = 0; s < 2; s++) {
+      // runners carry their hands loosely closed: open them less with speed
+      const k = this.relax * (1 - 0.6 * Math.min(1, this.speed / 4)) * (1 - Math.min(1, (s ? this.curlR : this.curlL) * 2));
+      if (k <= 0.01) continue;
+      for (const i of F[s]) { _q.fromArray(this.bindQ, i * 4); B[i].quaternion.slerp(_q, k); }
+    }
   }
 
   /** a world-space rotation applied to a bone (keeps its children following) */
@@ -371,23 +416,36 @@ export class Human {
     }
   }
 
-  /** turn the spine back towards upright (see UPRIGHT_*) while standing and walking */
+  /** turn the spine back towards upright (see UPRIGHT_*) */
   private posture(rq: THREE.Quaternion, right: THREE.Vector3) {
-    if (!this.loco) return;
-    const k = UPRIGHT_TAKE * (1 - Math.min(1, this.speed / 4)) * (1 - this.crouch);
+    if (!this.loco || !Human.upright) return;
+    const k = UPRIGHT_TAKE * (1 - this.crouch);
     if (k < 0.02) return;
     const pel = this.bone('pelvis'), nk = this.bone('neck_01');
     if (!pel || !nk) return;
     const fwd = _ax.set(0, 0, 1).applyQuaternion(rq);
-    pel.getWorldPosition(_pa); nk.getWorldPosition(_pb);
-    _pb.sub(_pa);
-    const lean = Math.atan2(_pb.dot(fwd), _pb.y);
-    if (lean <= UPRIGHT_KEEP) return;
-    const fix = (lean - UPRIGHT_KEEP) * k;
-    for (const [n, w] of [['spine_01', 0.4], ['spine_02', 0.35], ['spine_03', 0.25]] as const) {
-      const b = this.bone(n); if (!b) continue;
-      b.updateMatrixWorld(true);
-      this.turn(b, right, -fix * w);
+    const keep = UPRIGHT_KEEP + UPRIGHT_PER_MS * this.speed;
+    // the spine bends about joints above the pelvis, so one pass only gets part of the way: two
+    for (let pass = 0; pass < 2; pass++) {
+      pel.getWorldPosition(_pa); nk.getWorldPosition(_pb);
+      _pb.sub(_pa);
+      // measured against this body's own rest pose, which stands straight
+      const lean = Math.atan2(_pb.dot(fwd), _pb.y) - this.restLean;
+      if (lean <= keep + 0.005) return;
+      const fix = (lean - keep) * k;
+      for (const [n, w] of [['spine_01', 0.4], ['spine_02', 0.35], ['spine_03', 0.25]] as const) {
+        const b = this.bone(n); if (!b) continue;
+        b.updateMatrixWorld(true);
+        this.turn(b, right, -fix * w);
+      }
+      // the arms and head hang from the chest: give them back the turn, so straightening the back
+      // does not swing the arms behind the body or tip the face up
+      for (const n of ['clavicle_l', 'clavicle_r', 'neck_01']) {
+        const b = this.bone(n); if (!b) continue;
+        b.updateMatrixWorld(true);
+        this.turn(b, right, fix * (n === 'neck_01' ? 0.8 : 1));
+      }
+      nk.updateMatrixWorld(true);
     }
   }
 
