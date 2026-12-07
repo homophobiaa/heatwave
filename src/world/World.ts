@@ -25,7 +25,20 @@ import { mergeGeos } from '../utils/mergeGeos';
 
 export interface ParkedCar { x: number; z: number; h: number; ang: number; shape: string; color: number; parts: InstSpec[]; col: Col; taken: boolean }
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
+/**
+ * Let the loading screen repaint before the next long synchronous step: wait for a frame (or 50 ms
+ * if the tab is in the background, where frames do not come) and then a macrotask.
+ */
+let lastPaint = 0;
+const tick = () => new Promise<void>((r) => {
+  // a hidden tab shows nothing and throttles timers to ~1 s: do not wait there at all; and repaint
+  // at most ~10 times a second (each repaint costs a frame)
+  if (document.hidden || performance.now() - lastPaint < 100) { r(); return; }
+  let done = false;
+  const go = () => { if (!done) { done = true; lastPaint = performance.now(); setTimeout(r, 0); } };
+  requestAnimationFrame(go);
+  setTimeout(go, 50);
+});
 
 export class World {
   group = new THREE.Group();
@@ -74,14 +87,14 @@ export class World {
   }
 
   async build(progress: (p: number, msg: string) => void, vegetation: number) {
-    progress(0.05, 'Surveying Leonida');
+    progress(0.02, 'Surveying Leonida');
     await tick();
     this.net = new RoadNetwork();
-    progress(0.12, 'Paving roads');
+    progress(0.06, 'Paving roads');
     await tick();
     const roads = buildRoadMeshes(this.net, this.colliders);
     this.group.add(roads.roadMesh, roads.walkMesh, roads.concreteMesh);
-    progress(0.25, 'Shaping coastline');
+    progress(0.12, 'Shaping coastline');
     await tick();
     const terrain = createTerrain();
     this.group.add(terrain);
@@ -89,7 +102,7 @@ export class World {
     // world edge walls
     for (const [x, z, hx, hz] of [[0, -1790, 1800, 5], [0, 1790, 1800, 5], [-1790, 0, 5, 1800], [1790, 0, 5, 1800]]) this.colliders.addBox(x, z, hx, hz, 0, -50, 200, 'wall');
     const spots: Spots = { palms: [], bushes: [], seating: [], parked: [], ac: [], hedges: [], clear: [] };
-    progress(0.35, 'Raising Art Deco hotels');
+    progress(0.18, 'Opening garages, dealerships and clubs');
     await tick();
     // props first (lamps/palms colliders keep lots clear of furniture)
     this.props = new Props(this.net, this.colliders, spots);
@@ -101,21 +114,27 @@ export class World {
     this.venues = new Venues(this.net, this.colliders).build(spots.parked);
     this.group.add(this.venues.group);
     registerPois(this.net, this.garages.list, this.dealers.list, this.venues.list);
+    progress(0.24, 'Raising Art Deco hotels');
+    await tick();
     const bs = new BuildingSystem(this.net, this.colliders, spots);
     bs.generate();
     this.buildingCount = bs.count;
     this.group.add(bs.group);
-    progress(0.6, 'Lighting neon');
+    progress(0.38, 'Lighting neon');
     await tick();
     this.props.build();
     this.group.add(this.props.group);
-    progress(0.72, 'Planting palms');
+    progress(0.44, 'Planting palms and trees');
     await tick();
     const detail = new Detail(this.net, this.colliders, spots).build().group;
     this.group.add(detail);
+    progress(0.5, 'Growing grass');
+    await tick();
     // grass grows only where nothing is drawn over the terrain
     this.grass = new GrassField(terrain, [roads.roadMesh, roads.walkMesh, roads.concreteMesh, this.garages.group, this.dealers.group, bs.group, this.props.group, detail, this.venues.group]);
     this.group.add(this.grass.group);
+    progress(0.54, 'Filling the sidewalks');
+    await tick();
     this.life = new Life(this.net).build();
     this.group.add(this.life.group);
     this.addStreetParking(spots);
@@ -128,14 +147,21 @@ export class World {
     this.palms = createPalms(spots.palms, vegetation);
     this.group.add(this.palms);
     this.group.add(createBushes(spots.bushes, spots.hedges));
-    progress(0.85, 'Parking supercars');
+    progress(0.56, 'Parking supercars');
     await tick();
-    this.group.add(this.createParkedCars(spots.parked));
+    this.group.add(await this.createParkedCars(spots.parked, (f, name) => progress(0.56 + 0.1 * f, `Parking supercars · ${name}`)));
+    progress(0.66, 'Hiring the staff');
+    await tick();
     this.venues.prebuildStaff();
-    progress(0.95, 'Polishing chrome');
+    progress(0.67, 'Polishing chrome');
     await tick();
     // authored car bodies take a moment to build: do it now rather than when one first drives by
-    for (const d of VEHICLES) if (d.shape.model) for (const lod of [0, 1]) buildCarGeometry(d.shape, lod ? 0.55 : 0.85, { lod });
+    const models = VEHICLES.filter((d) => d.shape.model);
+    for (let i = 0; i < models.length; i++) {
+      for (const lod of [0, 1]) buildCarGeometry(models[i].shape, lod ? 0.55 : 0.85, { lod });
+      progress(0.67 + (0.04 * (i + 1)) / models.length, `Polishing chrome · ${models[i].make} ${models[i].model}`);
+      await tick();
+    }
   }
 
   private addStreetParking(spots: Spots) {
@@ -156,7 +182,8 @@ export class World {
     }
   }
 
-  private createParkedCars(list: { x: number; z: number; ang: number; h: number }[]) {
+  /** parked cars, instanced per model; reports each model as it is built (the slowest load step) */
+  private async createParkedCars(list: { x: number; z: number; ang: number; h: number }[], report: (f: number, name: string) => void = () => {}) {
     const g = new THREE.Group();
     const r = new RNG(7);
     // roster cars chosen per district (everyday cars mostly; luxury ones by the beach and marina)
@@ -184,10 +211,14 @@ export class World {
     const glass = new THREE.MeshStandardMaterial({ color: 0x0c1218, roughness: 0.05, metalness: 0.6 });
     const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
     const wheelM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45, side: THREE.DoubleSide });
-    shapes.forEach((name, si) => {
+    for (let si = 0; si < shapes.length; si++) {
+      const name = shapes[si];
       const list2 = groups[si];
-      if (!list2.length) return;
-      const S = vehicle(name).shape;
+      if (!list2.length) continue;
+      const def = vehicle(name);
+      report(si / shapes.length, `${def.make} ${def.model}`);
+      await tick();
+      const S = def.shape;
       const cols: Col[] = [];
       const specs = list2.map((p) => {
         q.setFromAxisAngle(up, p.ang);
@@ -217,7 +248,8 @@ export class World {
       list2.forEach((p, i) => {
         this.parked.push({ x: p.x, z: p.z, h: p.h, ang: p.ang, shape: name, color: specs[i].color!.getHex(), parts: parts[i], col: cols[i], taken: false });
       });
-    });
+    }
+    report(1, 'done');
     return g;
   }
 }

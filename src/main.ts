@@ -21,6 +21,7 @@ async function boot() {
   if (import.meta.env.DEV) (window as any).settings = settings;
   (window as any).hbench = (preset?: string) => Benchmark.launch(preset as any);
   if (import.meta.env.DEV) import('./dev/worldTest').then((m) => ((window as any).ctest = (n?: number) => m.worldTest(game, n)));
+  if (import.meta.env.DEV) import('./dev/footTest').then((m) => ((window as any).ftest = (what?: 'player' | 'peds', n?: number) => m.footTest(game, what, n)));
   if (import.meta.env.DEV) import('./dev/shots').then((m) => m.installShots(game));
   if (import.meta.env.DEV) import('./dev/charLab').then((m) => m.installCharLab(game));
   if (import.meta.env.DEV) import('./dev/audioTest').then((m) => { (window as any).atest = () => m.audioTest(); (window as any).wtest = () => m.whineTest(); (window as any).ltest = (p?: [number, number, number][]) => m.liveTest(p); });
@@ -30,10 +31,15 @@ async function boot() {
     (window as any).htest = () => m.handlingTest(game.car);
     (window as any).htestAll = () => m.rosterTest(game.car);
   });
+  const t0 = performance.now();
   await game.load((p, msg) => {
-    ($('loadbar') as HTMLElement).style.width = `${Math.round(p * 100)}%`;
+    // scaleX runs on the compositor, so the bar's easing keeps moving during long steps
+    ($('loadbar') as HTMLElement).style.transform = `scaleX(${Math.max(0.01, p).toFixed(3)})`;
     $('loadtext').textContent = msg;
+    $('loadsub').textContent = `${Math.round(p * 100)}%  ·  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
+    ((window as any).__loadLog ??= []).push([msg, Math.round(performance.now() - t0)]);
   });
+  document.querySelector('.loadbox')?.classList.add('done');
   game.loop();
   if (Benchmark.requested) {
     $('loading').remove();
@@ -46,6 +52,7 @@ async function boot() {
   loading.classList.add('transparent');
   $('start').classList.remove('hidden');
   $('loadtext').textContent = '';
+  $('loadsub').textContent = '';
   (document.querySelector('.bar') as HTMLElement).style.opacity = '0';
   const go = () => {
     if (game.started) return;

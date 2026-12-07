@@ -60,6 +60,18 @@ function carObb(S: CarShape, x: number, z: number, ang: number, y: number, ref: 
     belt: (S.hood + S.deck) / 2, roof: S.roof, cab0: S.cabinRear + S.fastback * 0.5, cab1: S.cabinFront - S.windshield * 0.5 };
 }
 
+/** let the loading screen repaint before the next long step (frame, or 50 ms in a background tab) */
+let lastPaint = 0;
+const paint = () => new Promise<void>((r) => {
+  // a hidden tab shows nothing and throttles timers to ~1 s: do not wait there at all; and repaint
+  // at most ~10 times a second (each repaint costs a frame)
+  if (document.hidden || performance.now() - lastPaint < 100) { r(); return; }
+  let done = false;
+  const go = () => { if (!done) { done = true; lastPaint = performance.now(); setTimeout(r, 0); } };
+  requestAnimationFrame(go);
+  setTimeout(go, 50);
+});
+
 export class Game {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -146,6 +158,8 @@ export class Game {
     const people = People.load({ ...pq, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
     await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);
+    progress(0.72, 'Fuelling up');
+    await paint();
     this.car = new VehiclePhysics(this.world.net, this.world.colliders);
     this.crashes = new CarWorld(this.world.net, this.world.colliders);
     this.visual = this.loadSavedCar();
@@ -155,6 +169,8 @@ export class Game {
     this.scene.add(this.visual.root);
     this.scene.add(this.smoke.mesh, this.skids.mesh, this.tracks.mesh);
     this.chase = new ChaseCamera(this.camera, this.world.colliders);
+    progress(0.76, 'Drawing the map');
+    await paint();
     const base = createBaseMap(this.world.net, this.world.colliders);
     this.minimap = new Minimap($('minimap') as HTMLCanvasElement, base);
     this.router = new Router(this.world.net);
@@ -175,6 +191,8 @@ export class Game {
       this.bigmap.route = this.route;
       this.toast(p ? (poi ? `WAYPOINT · ${poi.name.toUpperCase()}` : 'WAYPOINT SET') : 'WAYPOINT CLEARED');
     };
+    progress(0.8, 'Starting the traffic');
+    await paint();
     this.traffic = new Traffic(this.world.net, this.scene);
     this.foot = new OnFoot(this.world.net, this.world.colliders);
     this.foot.floorAt = (x, z) => this.world.venues.inside(x, z)?.y ?? -Infinity;
@@ -198,7 +216,8 @@ export class Game {
       const el = $('hurt');
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
     };
-    progress(0.98, 'Meeting the locals');
+    progress(0.84, 'Meeting the locals');
+    await paint();
     const folk = await people;
     if (folk) {
       CharacterVisual.ground = (x, z, y) => Math.max(this.world.net.surfaceAt(x, z, y).h, this.world.venues.inside(x, z)?.y ?? -Infinity);
@@ -209,11 +228,15 @@ export class Game {
     this.spawn();
     this.applyQuality(false);
     this.env.setTime(settings.get('gp.time') as TimeOfDay, true);
-    progress(1, 'Welcome to Leonida');
+    progress(0.88, 'Setting up');
+    await paint();
     this.setupMenu();
     this.applySettings();
     this.setupPerfOverlay();
-    this.warmShaders();
+    progress(0.9, 'Compiling shaders');
+    await paint();
+    await this.warmShaders((f) => progress(0.9 + 0.09 * f, f < 1 ? 'Compiling shaders' : 'Uploading to the GPU'));
+    progress(1, 'Welcome to Leonida');
   }
 
   /**
@@ -223,7 +246,7 @@ export class Game {
    * took 4.9 to 6.5 s to compile its dance floor (in Chrome on Direct3D) and over 100 ms to upload
    * the new area. One offscreen render of the whole scene without culling does it all up front.
    */
-  private warmShaders() {
+  private async warmShaders(report: (f: number) => void = () => {}) {
     // settings applied at load may have queued a quality change, which would rebuild every program
     if (this.qualityDirty) { this.qualityDirty = false; this.applyQuality(true); }
     const hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = [];
@@ -236,7 +259,16 @@ export class Game {
     const prev = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(this.env.composer.renderTarget1);
     try {
-      this.renderer.compile(this.scene, this.camera);
+      // compileAsync lets the GPU driver build the programs in parallel (KHR_parallel_shader_compile)
+      // while the page keeps painting the loading screen; without the extension it behaves like compile
+      const job = this.renderer.compileAsync(this.scene, this.camera);
+      let done = false;
+      job.finally(() => (done = true));
+      // nudge the bar while waiting so it never sits still
+      for (let f = 0; !done; f = Math.min(0.9, f + 0.06)) { report(f); await Promise.race([job, new Promise((r) => setTimeout(r, 120))]); }
+      await job;
+      report(1);
+      await paint();
       this.renderer.render(this.scene, this.camera);
     } finally {
       this.renderer.setRenderTarget(prev);
