@@ -185,6 +185,14 @@ Measured on 2026-12-07 in the dev server (Chrome, fast desktop, Ultra), from `wi
 - `src/vehicles/carCache.ts` keeps finished builds in IndexedDB per commit, so only the first visit after an update pays for them (off in dev unless localStorage `heatwave.carCache` is '1'). The lofted `BodyShape` is not cached; the detailed player car rebuilds it on demand (`bodyOf`).
 - Low vehicle detail (`setLeanCars`) builds only the simple model for parked and traffic cars: cold load on Low 10.3 s against 17.6 s on High (parked cars 3.0 s instead of 9.3 s). The player's car keeps full detail.
 - First run picks a preset from the GPU name, CPU cores and memory (`detectPreset` in `Settings.ts`): software or older integrated GPUs get Low, newer integrated GPUs and 4-core or 4 GB machines get Medium, the rest High. The dev PC (AMD Radeon integrated, 16 threads) gets Medium. Saved settings are never overridden.
+- Runtime, driving down Ocean Drive from the spawn (240 fixed steps at 1280×720, dev PC with AMD Radeon integrated graphics; `game.perf` sections, GPU timer query):
+
+  | Preset | CPU frame avg / p95 | GPU | Draw calls | Triangles (all passes) | `render` section |
+  | --- | --- | --- | --- | --- | --- |
+  | High | 25.1 / 33.8 ms | 16.8 ms | 533 | 4.96 M | 15.2 ms |
+  | Low | 12.7 / 15.8 ms | 10.4 ms | 230 | 2.34 M | 9.3 ms |
+
+  Rendering (draw submission plus shadow and post passes) dominates; simulation (physics, traffic, pedestrians) is under 2 ms together. Biggest visible meshes on Low: the 400×400 ground grid (320k triangles, always drawn), the shader crowd (~280k), hedges (~120k), skinned people (~30–40k each). Garage mechanics used to be drawn from any distance (two at over 1 km); they now hide beyond 90 m like dealer staff.
 - Not measured yet: weak hardware (the owner reports about a minute), per-frame CPU/GPU splits in play (use F3 and `hbench()`), memory. People atlases on Ultra are about 430 MB uncompressed (see DEVELOPMENT_STATUS).
 
 **Prebake plan (see ROADMAP).** What to bake, by measured cost:

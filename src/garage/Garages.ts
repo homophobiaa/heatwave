@@ -287,6 +287,8 @@ export class Garages {
         else if (!g.exitLock && !busy && Math.abs(car.speed) < GARAGE_CONFIG.enterSpeed) entered = g;
       }
       // the mechanic idles (shifts weight, looks around) unless serving a car
+      // a skinned person is ~35k triangles plus a shadow pass: draw him only near his garage
+      g.mechanic.root.visible = d < 90 || g === busy;
       if (d < 60) g.mechanic.animate(dt, 0, false);
     }
     // the workshop lights follow the nearest garage
