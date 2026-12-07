@@ -8,6 +8,7 @@ import { COMBAT_CONFIG, MELEE_CONFIG, RAGDOLL } from '../config';
 import { Crowd, Pose, packLook, randomLook, type CrowdLook } from '../characters/Crowd';
 import { Part, bit } from '../characters/Body';
 import { Human } from '../characters/Human';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { People } from '../characters/people';
 import { PEOPLE_LOOKS, BEACH_PEOPLE } from '../characters/peopleLooks';
 
@@ -39,7 +40,23 @@ interface Ped {
 /** the player's car as pedestrians see it: pose, half extents, velocity */
 export interface CarBox { x: number; y: number; z: number; h: number; hx: number; hz: number; vx: number; vz: number; speed: number }
 
-interface BeachGoer { x: number; y: number; z: number; ang: number; lying: boolean; look: CrowdLook; pose: Pose; kind: number }
+/**
+ * What a beach-goer is doing: sunbathing on a towel (on their back or front), sitting in a beach
+ * chair, standing looking out to sea, or standing in a group, talking
+ */
+type BeachAct = 'back' | 'front' | 'sit' | 'sea' | 'stand';
+interface BeachGoer {
+  x: number; y: number; z: number; ang: number; lying: boolean; act: BeachAct;
+  /** the clip they idle with, and where in it (lying bodies hold one moment) */
+  idle: string; phase: number;
+  look: CrowdLook; pose: Pose; kind: number;
+}
+/** beach-goers get skinned bodies under keys from here up (walkers use their own index) */
+const BEACH_KEY = 1 << 20;
+/** beach chair seat height (m); the sitter's hips rest on it */
+const SEAT = 0.42;
+/** where a sitter's pelvis goes along the chair (chair-local z, forward +): just ahead of the backrest */
+const SIT_HIP_Z = -0.1;
 
 const TAU = Math.PI * 2;
 /** gait phase speed for a ground speed: one stride cycle per ~1.3 m walking, longer strides running */
@@ -81,38 +98,114 @@ export class Life {
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
       this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.05, 1.45), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
     }
-    // beach-goers (static, standing or lying)
-    const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];
-    for (let i = 0; i < 420; i++) {
+    // beach-goers: sunbathers on towels, people in beach chairs, people looking out to sea and
+    // groups standing and talking (the sea is to the east: heading pi/2 faces it)
+    const beach: { x: number; z: number; ang: number; act: BeachAct; idle: string }[] = [];
+    const STAND_IDLES = ['Idle_Talking_Loop', 'Idle_Loop', 'Idle_FoldArms_Loop', 'Idle_Talking_Loop', 'Idle_No_Loop'];
+    for (let i = 0; i < 380; i++) {
       const z = r.range(-1150, 1150);
       const x = shoreEast(z) - r.range(8, 120);
       if (landSD(x, z) < -0.5) continue;
-      beach.push({ x, z, ang: r.range(0, 6.28), lying: r.chance(0.45) });
+      const roll = r.next();
+      const act: BeachAct = roll < 0.3 ? 'back' : roll < 0.45 ? 'front' : roll < 0.6 ? 'sit' : roll < 0.72 ? 'sea' : 'stand';
+      const sea = Math.PI / 2 + r.range(-0.5, 0.5);
+      if (act === 'stand') {
+        // two or three people facing in towards each other
+        const n = r.chance(0.35) ? 3 : 2, rad = n === 2 ? 0.55 : 0.65, a0 = r.range(0, TAU);
+        for (let k = 0; k < n; k++) {
+          const a = a0 + (k * TAU) / n;
+          beach.push({ x: x + Math.sin(a) * rad, z: z + Math.cos(a) * rad, ang: a + Math.PI + r.range(-0.25, 0.25), act, idle: STAND_IDLES[(i + k) % STAND_IDLES.length] });
+        }
+        continue;
+      }
+      beach.push({ x, z, ang: act === 'sea' || act === 'sit' ? sea : r.range(0, TAU), act, idle: act === 'sit' ? r.pick(['Sitting_Idle_Loop', 'Sitting_Idle_Loop', 'Sitting_Talking_Loop']) : act === 'sea' ? r.pick(['Idle_Loop', 'Idle_FoldArms_Loop']) : 'Idle_Loop' });
     }
     for (const b of beach) {
       const y = Math.max(terrainHeight(b.x, b.z), -0.2);
       const lk = randomLook(r, true);
-      this.beach.push({ x: b.x, y: y + (b.lying ? 0.1 : 0), z: b.z, ang: b.ang, lying: b.lying, look: packLook(lk), pose: b.lying ? Pose.Sunbathe : r.pick([Pose.None, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.None]), kind: -1 });
+      const lying = b.act === 'back' || b.act === 'front';
+      this.beach.push({ x: b.x, y: y + (lying ? 0.1 : 0), z: b.z, ang: b.ang, lying, act: b.act, idle: b.idle, phase: r.range(0, 3), look: packLook(lk), pose: lying ? Pose.Sunbathe : b.act === 'sit' ? Pose.None : r.pick([Pose.None, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.None]), kind: -1 });
     }
     this.crowd = new Crowd(this.peds.length + this.beach.length);
     this.group.add(this.crowd.group);
-    this.buildTowels(beach);
+    this.buildTowels(this.beach);
+    this.buildChairs(this.beach);
     this.buildBirds();
     return this;
   }
 
-  private buildTowels(beach: { x: number; z: number; ang: number; lying: boolean }[]) {
+  private buildTowels(beach: BeachGoer[]) {
     const geo = new THREE.BoxGeometry(0.9, 0.02, 1.9);
     const list = beach.filter((b) => b.lying);
     const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.95 }), list.length);
     const m = new THREE.Matrix4();
     list.forEach((b, i) => {
-      m.makeRotationY(b.ang).setPosition(b.x, Math.max(terrainHeight(b.x, b.z), -0.2) + 0.02, b.z);
+      // the towel lies under the body: the feet at its near end, the head at the far one
+      const c = this.towelCentre(b);
+      m.makeRotationY(b.ang).setPosition(c.x, Math.max(terrainHeight(c.x, c.z), -0.2) + 0.02, c.z);
       im.setMatrixAt(i, m);
       im.setColorAt(i, new THREE.Color(this.rng.pick([0xff5c8a, 0x2ec4b6, 0xffbe3d, 0x6a5cff, 0xffffff, 0xff7f50, 0x3a86ff])));
     });
     im.receiveShadow = true;
     this.group.add(im);
+  }
+
+  /** a sunbather's towel centre: their body lies from the feet (the goer's spot) back along -heading */
+  private towelCentre(b: BeachGoer) { return { x: b.x - Math.sin(b.ang) * 0.82, z: b.z - Math.cos(b.ang) * 0.82 }; }
+
+  /**
+   * Low aluminium beach chairs with striped canvas for the sitters: a tubular frame (legs, arm
+   * rails, back posts) and a slung seat and reclined back. Two instanced meshes, the canvas tinted
+   * per chair.
+   */
+  private buildChairs(beach: BeachGoer[]) {
+    const list = beach.filter((b) => b.act === 'sit');
+    if (!list.length) return;
+    const tube = (a: THREE.Vector3, b: THREE.Vector3, r = 0.013) => {
+      const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), 6, 1);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+      g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      return g;
+    };
+    const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const W = 0.27, f = 0.24, bk = -0.24, top = 0.95;
+    const parts: THREE.BufferGeometry[] = [];
+    for (const sx of [-W, W]) {
+      parts.push(tube(V(sx, 0, f + 0.05), V(sx, SEAT - 0.04, f)), tube(V(sx, 0, bk - 0.12), V(sx, SEAT - 0.06, bk)));
+      parts.push(tube(V(sx, SEAT - 0.05, f), V(sx, SEAT - 0.07, bk)), tube(V(sx, SEAT - 0.07, bk), V(sx, top, bk - 0.22)));
+      parts.push(tube(V(sx, SEAT + 0.18, f - 0.02), V(sx, SEAT + 0.2, bk - 0.05), 0.016)); // arm rail
+      parts.push(tube(V(sx, SEAT - 0.04, f), V(sx, SEAT + 0.18, f - 0.02)));
+    }
+    parts.push(tube(V(-W, 0.03, f + 0.04), V(W, 0.03, f + 0.04)), tube(V(-W, 0.03, bk - 0.11), V(W, 0.03, bk - 0.11)), tube(V(-W, top, bk - 0.22), V(W, top, bk - 0.22)));
+    const frame = mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
+    // slung canvas: a sagging seat and a reclined back, a little narrower than the frame
+    const sling = (y0: number, z0: number, y1: number, z1: number, sag: number) => {
+      const g = new THREE.PlaneGeometry(2 * W - 0.03, 1, 6, 6), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const u = p.getX(i) / (2 * W), v = p.getY(i) + 0.5; // u -0.5..0.5 across, v 0..1 along
+        const y = y0 + (y1 - y0) * v, z = z0 + (z1 - z0) * v, dip = sag * (1 - 4 * u * u) * Math.sin(Math.PI * v);
+        p.setXYZ(i, p.getX(i), y - dip, z - dip * 0.3);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+    const canvas = mergeGeometries([sling(SEAT - 0.06, f, SEAT - 0.07, bk, 0.04), sling(SEAT - 0.07, bk, top - 0.02, bk - 0.21, 0.03)].map((g) => g.toNonIndexed()))!;
+    const fm = new THREE.InstancedMesh(frame, new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 0.7, roughness: 0.35 }), list.length);
+    const cv = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide });
+    // white stripes across the canvas
+    cv.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vStripe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvStripe = position.x;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vStripe;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.93, 0.88), step(0.5, fract(vStripe * 9.0)));');
+    };
+    const cm = new THREE.InstancedMesh(canvas, cv, list.length);
+    const m = new THREE.Matrix4(), col = new THREE.Color();
+    list.forEach((b, i) => {
+      m.makeRotationY(b.ang).setPosition(b.x, Math.max(terrainHeight(b.x, b.z), -0.2), b.z);
+      fm.setMatrixAt(i, m); cm.setMatrixAt(i, m);
+      cm.setColorAt(i, col.setHex(this.rng.pick([0x1f8fb3, 0xe8554e, 0xf2b134, 0x2f9e6e, 0x6a5cff, 0xff7aa2])));
+    });
+    for (const im of [fm, cm]) { im.castShadow = true; im.receiveShadow = true; this.group.add(im); }
   }
 
   private buildBirds() {
@@ -361,6 +454,7 @@ export class Life {
   frustum: THREE.Frustum | null = null;
   private ikSurf: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
   private wantNear: { i: number; d2: number }[] = [];
+  private wantBeach: { i: number; d2: number }[] = [];
 
   /**
    * Give every walker a realistic body (matched to their sex; beach people get swimwear) and turn
@@ -423,9 +517,22 @@ export class Life {
     }
     W.sort((a, b) => a.d2 - b.d2);
     if (W.length > this.crowd.nearMax) W.length = this.crowd.nearMax;
+    // beach-goers near the camera, from the same budget (they share it with walkers nearby)
+    const B = this.wantBeach;
+    B.length = 0;
+    for (let i = 0; i < this.beach.length; i++) {
+      const b = this.beach[i];
+      if (b.kind < 0 || !this.on(i + 7919)) continue;
+      const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
+      if (d2 < nd * nd || (d2 < keep * keep && this.avatars.has(BEACH_KEY + i))) B.push({ i, d2 });
+    }
+    B.sort((a, b) => a.d2 - b.d2);
+    if (B.length > this.crowd.nearMax) B.length = this.crowd.nearMax;
     const want = new Set(W.map((w) => w.i));
+    for (const b of B) want.add(BEACH_KEY + b.i);
     for (const i of [...this.avatars.keys()]) if (!want.has(i)) this.release(i);
     for (const w of W) this.avatar(w.i, this.peds[w.i].kind);
+    for (const b of B) this.avatar(BEACH_KEY + b.i, this.beach[b.i].kind);
   }
 
   private static IDLES: Partial<Record<Pose, string>> = { [Pose.PhoneCall]: 'Idle_TalkingPhone_Loop', [Pose.Texting]: 'Idle_TalkingPhone_Loop', [Pose.ArmsCrossed]: 'Idle_FoldArms_Loop', [Pose.HandsOnHips]: 'Idle_Talking_Loop' };
@@ -476,6 +583,61 @@ export class Life {
     if (!h.footLock) h.resetFeet();
     h.update(dt);
   }
+  /** per person: hip height in the sitting clip (m above the feet), to set them on a chair seat */
+  private sitHip = new Map<number, { y: number; z: number }>();
+
+  /** pose a beach-goer's skinned body: lying on a towel, sitting in a chair, or standing */
+  private driveBeach(h: Human, b: BeachGoer, dt: number, d2: number, t: number) {
+    let y = b.y;
+    // face-down bodies are turned round so they too reach back from the feet onto the towel
+    h.root.rotation.set(0, b.act === 'front' ? b.ang + Math.PI : b.ang, 0, 'YXZ');
+    h.lookYaw = 0;
+    let fwd = 0;
+    if (b.lying) {
+      // a held moment of the standing idle, laid down: the arms rest along the body. The body
+      // reaches back from the feet (root) along -heading; it is raised by half its depth
+      h.play('Idle_Loop', { rate: 0, fade: 0 });
+      h.scrub(b.phase / 3);
+      h.root.rotation.x = b.act === 'back' ? -Math.PI / 2 : Math.PI / 2;
+      const s = h.kind.height / 1.75;
+      y = b.y - 0.1 + 0.02 + (b.act === 'back' ? 0.105 : h.kind.female ? 0.15 : 0.125) * s;
+    } else if (b.act === 'sit') {
+      if (!this.sitHip.has(b.kind)) this.sitHip.set(b.kind, this.measureSit(h, b.idle));
+      h.play(b.idle, { loop: true, fade: 0, time: b.phase });
+      // hips (about 0.1 m above where the buttocks touch) on the seat, set back towards the backrest
+      const hip = this.sitHip.get(b.kind)!;
+      y = b.y + SEAT + 0.09 - hip.y;
+      fwd = SIT_HIP_Z - hip.z;
+    } else {
+      h.setLoco(0);
+      h.speed = 0;
+      h.idle = b.idle;
+      // looking around: out to sea slowly, in a group at the others in turn
+      h.lookYaw = Math.sin(t * (b.act === 'sea' ? 0.12 : 0.3) + b.phase * 2) * (b.act === 'sea' ? 0.5 : 0.35);
+    }
+    h.root.position.set(b.x + Math.sin(b.ang) * fwd, y, b.z + Math.cos(b.ang) * fwd);
+    const vis = !this.frustum || this.frustum.intersectsSphere(this.sph.set(this.tmpV.set(b.x, y + 0.5, b.z), 2.2));
+    h.root.visible = vis;
+    if (!vis) return;
+    h.footLock = false;
+    h.resetFeet();
+    h.ground = !b.lying && b.act !== 'sit' && d2 < 14 * 14 ? this.sandFn : null;
+    h.update(dt);
+  }
+  private sandFn = (x: number, z: number) => Math.max(terrainHeight(x, z), -0.2);
+
+  /** where the hips are, above and ahead of the root, in a sitting clip */
+  private measureSit(h: Human, clip: string) {
+    const ry = h.root.rotation.y, rx = h.root.rotation.x;
+    h.root.rotation.set(0, 0, 0);
+    h.play(clip, { rate: 0, fade: 0, restart: true }); h.update(0);
+    h.root.updateMatrixWorld(true);
+    const p = h.bone('pelvis').getWorldPosition(this.tmpV);
+    const out = { y: p.y - h.root.position.y, z: p.z - h.root.position.z };
+    h.root.rotation.set(rx, ry, 0, 'YXZ');
+    return out;
+  }
+
   private sph = new THREE.Sphere();
   private tmpV = new THREE.Vector3();
   private groundFn = (x: number, z: number) => this.net.surfaceAt(x, z, 1e9, this.ikSurf).h;
@@ -631,6 +793,9 @@ export class Life {
       const b = this.beach[i];
       const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
       if (d2 > this.farDist * this.farDist) continue;
+      const av = this.avatars.get(BEACH_KEY + i);
+      if (av) { this.driveBeach(av, b, dt, d2, t); continue; }
+      // the cheap crowd body (it lies back from the feet too, so along the towel; sitters stand)
       crowd.add(b.look, Math.sqrt(d2), b.x, b.y, b.z, b.ang, b.lying ? Math.PI / 2 : 0, 0, 0, b.pose, 0);
     }
     crowd.end();
