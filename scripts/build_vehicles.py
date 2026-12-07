@@ -459,9 +459,13 @@ def clip_soup(c, axis, v):
     c.C = np.concatenate([c.C[keep], np.array(out[2])])
 
 
-def islands(P):
-    """for each triangle of a corner soup, the id of the connected piece of mesh it belongs to"""
+def islands(P, N=None):
+    """for each triangle of a corner soup, the id of the connected piece of mesh it belongs to.
+    With normals, corners join only where the surface is smooth across them: a shut line modelled as a
+    crease in one welded shell (a bonnet that is part of the body mesh) then separates the panels."""
     key = np.round(P / 2e-4).astype(np.int64)
+    if N is not None:
+        key = np.concatenate([key, np.round(N * 20).astype(np.int64)], axis=1)
     _, inv = np.unique(key, axis=0, return_inverse=True)
     inv = inv.ravel().reshape(-1, 3)
     parent = list(range(int(inv.max()) + 1))
@@ -498,7 +502,7 @@ def assign_panels(rest, recipe):
             # a merged shell: of the named pieces, only the separate islands of mesh that lie inside the box
             box, picked = spec['within'], []
             for c in own:
-                isl = islands(c.P)
+                isl = islands(c.P, c.N if spec.get('smooth') else None)
                 T = c.P.reshape(-1, 3, 3)
                 ok = np.zeros(len(T), bool)
                 for i in np.unique(isl):

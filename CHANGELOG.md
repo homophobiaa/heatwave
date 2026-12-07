@@ -18,7 +18,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Fixed: steering while standing still no longer turns the car on the spot.
 - Traffic-distance versions of the real cars keep their shape (no more broken roofs and grilles).
 - The AMW R3 Competition opens up: both front doors with their door cards, mirrors and glass, the bonnet over a modelled engine, and the boot with its lining (its lamps and plate now go up with the lid).
-- The other real cars open too: the AMW A340 (bonnet, boot, front doors), the Kvist Jarl (front lid, the whole rear engine cover, and doors that swing up and out) and the Hanseo Pulse N (front doors and tailgate; its bonnet is one piece with the body and stays shut).
+- The other real cars open too: the AMW A340 (bonnet, boot, front doors), the Kvist Jarl (front lid, the whole rear engine cover, and doors that swing up and out) and the Hanseo Pulse N (front doors, tailgate, and the full-width bonnet over its modelled motor bay).
 - A vehicle menu in free roam (X): open and close doors, bonnet and boot, or everything at once, and switch the headlights, without stopping the game.
 - A developer menu at `/dev` (typed into the address bar; nothing in the game links to it) gathers the development pages: the vehicle and character inspectors, a jump to any car, and the console checks.
 - A vehicle inspector page for development: look at any car from any side, under any light, with its lights, steering, collision box and levels of detail.

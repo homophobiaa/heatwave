@@ -66,6 +66,24 @@
   "lean": 0.1
  },
  "panels": {
+  "hood": {
+   "names": "Paint_Material1",
+   "smooth": true,
+   "within": {
+    "x": [
+     -0.96,
+     0.96
+    ],
+    "y": [
+     0.7,
+     1.05
+    ],
+    "z": [
+     1.0,
+     2.3
+    ]
+   }
+  },
   "trunk": {
    "names": "Paint_Material1",
    "within": {
