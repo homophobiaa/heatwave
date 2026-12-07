@@ -8,6 +8,7 @@ import { COMBAT_CONFIG, MELEE_CONFIG, RAGDOLL } from '../config';
 import { Crowd, Pose, packLook, randomLook, type CrowdLook } from '../characters/Crowd';
 import { Part, bit } from '../characters/Body';
 import { Human } from '../characters/Human';
+import { Fall } from '../characters/Ragdoll';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { People } from '../characters/people';
 import { PEOPLE_LOOKS, BEACH_PEOPLE } from '../characters/peopleLooks';
@@ -33,6 +34,8 @@ interface Ped {
   tw: number; limp: number;
   /** seconds the walk back to the path takes (ret counts down from it) */
   retT: number;
+  /** down as a skinned ragdoll: x, z are the pelvis rather than the feet */
+  rag: boolean;
   /** appearance, held pose, gait phase (rad) and smoothed gait speed (0 stand, 1 walk, 2 run) */
   look: CrowdLook; pose: Pose; anim: number; gait: number;
   /** which realistic person this is (index into People.kinds), -1 before they load */
@@ -67,6 +70,8 @@ const SEAT = 0.42;
 const SIT_HIP_Z = -0.1;
 
 const TAU = Math.PI * 2;
+/** a body whose person has this clip can fall as a ragdoll and get up from it */
+const GETUP_CLIP = 'GetUp_Back';
 /** gait phase speed for a ground speed: one stride cycle per ~1.3 m walking, longer strides running */
 const strideRate = (v: number) => (TAU * v) / (1.3 + 0.25 * Math.max(0, v - 1.5));
 const gaitOf = (v: number) => Math.min(1, v / 1.0) + Math.min(1, Math.max(0, (v - 2.2) / 2.5));
@@ -104,7 +109,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.05, 1.45), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, sx: 0, sz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.05, 1.45), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, sx: 0, sz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, rag: false, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
     }
     // beach-goers: sunbathers on towels, people in beach chairs, people looking out to sea and
     // groups standing and talking (the sea is to the east: heading pi/2 faces it)
@@ -250,9 +255,13 @@ export class Life {
     p.dir = (p.x - x) * pt.tx + (p.z - z) * pt.tz >= 0 ? 1 : -1;
   }
 
-  /** knock pedestrian i over, pushed along (dx, dz) */
-  knock(i: number, dx: number, dz: number, force: number, time = COMBAT_CONFIG.pedKnockdown) {
+  /**
+   * knock pedestrian i over, pushed along (dx, dz). A person with a skinned body falls as a ragdoll:
+   * `rag` m/s given to it at height `at` (m above the feet; -1 the whole body) plus `up` m/s lift
+   */
+  knock(i: number, dx: number, dz: number, force: number, time = COMBAT_CONFIG.pedKnockdown, at = 1.3, up = 0, rag = force) {
     const p = this.peds[i];
+    this.shove(i, dx * rag, up, dz * rag, at, p.down <= 0 && p.fall <= 0);
     if (p.down <= 0 && p.fall <= 0) {
       p.kx = p.x; p.kz = p.z; p.ky = p.y;
       p.ang = Math.atan2(-dx, -dz); // face the hit, fall away from it
@@ -262,6 +271,21 @@ export class Life {
     p.flee = 0;
     p.down = Math.max(p.down, time);
     p.kvx += dx * force; p.kvz += dz * force;
+  }
+
+  /** push a skinned body's ragdoll (starting the fall if `start` and the person has a body near) */
+  private shove(i: number, vx: number, vy: number, vz: number, at: number, start: boolean) {
+    let f = this.falls.get(i);
+    if (!f) {
+      const h = this.avatars.get(i);
+      if (!h || !start || !h.motion(GETUP_CLIP)) return;
+      f = new Fall(h, this.groundFn);
+      this.falls.set(i, f);
+    }
+    const p = this.peds[i];
+    // walking people carry their own speed into the fall
+    const v = p.down <= 0 && p.fall <= 0 && p.flee <= 0 && !p.standing ? p.speed : 0;
+    f.knock(vx, vy, vz, at, Math.sin(p.ang) * v, Math.cos(p.ang) * v);
   }
 
   /**
@@ -280,7 +304,7 @@ export class Life {
       if (tc < -1 || tc > best + 1) continue;
       if (p.fall > 0.5) {
         // lying: sphere around the torso, behind the feet
-        const cx = p.x - Math.sin(p.ang) * 0.8, cz = p.z - Math.cos(p.ang) * 0.8, cy = p.y + 0.2;
+        const to = this.torso(p), cx = to.x, cz = to.z, cy = p.y + 0.2;
         const gx = ox - cx, gy = oy - cy, gz = oz - cz;
         const b = gx * dx + gy * dy + gz * dz, c = gx * gx + gy * gy + gz * gz - 0.36;
         const disc = b * b - c;
@@ -317,8 +341,15 @@ export class Life {
     p.limp = Math.min(1, p.limp + dt * R.limpRate);
   }
 
+  /** the knock-down time is up: health back; a fighter gets up angry half the time, others run */
+  private afterDown(p: Ped, px: number, pz: number) {
+    p.hp = MELEE_CONFIG.pedHealth;
+    if (p.fight > 0 && !this.playerArmed && this.rng.next() < 0.5) { p.fight = MELEE_CONFIG.pedFight.time; p.atk = -1; p.cd = 0.6; p.kx = p.x; p.kz = p.z; }
+    else { p.fight = 0; p.panic = COMBAT_CONFIG.panicTime; this.fleeFrom(p, px, pz); }
+  }
+
   /** where a lying body's torso is (the feet stay at p.x, p.z) */
-  private torso(p: Ped) { return { x: p.x - Math.sin(p.ang) * 0.8, z: p.z - Math.cos(p.ang) * 0.8 }; }
+  private torso(p: Ped) { return p.rag ? { x: p.x, z: p.z } : { x: p.x - Math.sin(p.ang) * 0.8, z: p.z - Math.cos(p.ang) * 0.8 }; }
 
   /**
    * The person a fight move from (x, z) facing (dx, dz) would go for: nearest within range in the
@@ -364,6 +395,7 @@ export class Life {
     if (p.fall > 0.5 || p.down > 0) {
       p.kvx += dx * force * 0.5; p.kvz += dz * force * 0.5;
       p.down = Math.max(p.down, 3);
+      this.shove(hit, dx * force * 0.5, 0.6, dz * force * 0.5, 0.2, false);
     } else {
       p.hp -= damage;
       if (p.hp <= 0 || knock) this.knock(hit, dx, dz, force);
@@ -401,7 +433,8 @@ export class Life {
     this.peds.forEach((p, i) => {
       if (!this.on(i)) return;
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
-      if (d < r) this.knock(i, dx / (d || 1), dz / (d || 1), 9 * (1 - d / r) + 2);
+      const f = 9 * (1 - d / r) + 2;
+      if (d < r) this.knock(i, dx / (d || 1), dz / (d || 1), f, undefined, -1, f * 0.6);
     });
     this.panic(x, z, r * 5);
   }
@@ -440,7 +473,8 @@ export class Life {
       // already down and sliding: the car shoves them along, it does not keep adding speed
       if (p.down > 0 && Math.hypot(p.kvx, p.kvz) > f * 0.7) return;
       if (p.down > 0) { p.kvx = 0; p.kvz = 0; }
-      this.knock(i, ux / ul, uz / ul, f, 3.5);
+      // the ragdoll takes the bumper's speed at the knees and a lift from the bonnet
+      this.knock(i, ux / ul, uz / ul, f, 3.5, 0.55, Math.min(3.5, v * 0.18), Math.min(14, v * 0.8));
       return;
     }
     // in the path ahead (or behind when reversing) and close: dive out of the way
@@ -455,6 +489,8 @@ export class Life {
   /** the realistic people: who each walker is, their skinned bodies near the camera, pooled by person */
   private people: People | null = null;
   private avatars = new Map<number, Human>();
+  /** skinned bodies falling, lying or getting up as ragdolls, by walker */
+  private falls = new Map<number, Fall>();
   private pool = new Map<number, Human[]>();
   /** how far behind the feet a fallen body's pelvis lies, per person (the get-up starts there) */
   private lieShift = new Map<number, number>();
@@ -504,6 +540,14 @@ export class Life {
   private release(i: number) {
     const h = this.avatars.get(i)!;
     this.avatars.delete(i);
+    // a ragdoll leaving the detail range: the cheap body takes over, lying where this one lay
+    if (this.falls.delete(i) && i < BEACH_KEY) {
+      const p = this.peds[i];
+      p.rag = false;
+      if (p.down <= 0) p.fall = 0;
+      else { p.fall = 1; p.tw = 0; p.x = p.kx += Math.sin(p.ang) * 0.8; p.z = p.kz += Math.cos(p.ang) * 0.8; }
+    }
+    h.footLock = false; h.resetFeet();
     h.root.removeFromParent();
     const k = this.people!.kinds.indexOf(h.kind);
     if (!this.pool.has(k)) this.pool.set(k, []);
@@ -547,6 +591,13 @@ export class Life {
 
   /** pose a walker's skinned body from their state (the same state the crowd shader animates) */
   private drive(i: number, h: Human, p: Ped, dt: number, v: number, d2: number, t: number) {
+    if (this.falls.has(i)) {
+      // the ragdoll poses the body (stepped with the walker's logic)
+      const vis = !this.frustum || this.frustum.intersectsSphere(this.sph.set(this.tmpV.set(p.x, p.y + 0.5, p.z), 2.6));
+      h.root.visible = vis;
+      h.inst.mesh.visible = !this.camInside(p.x, p.y, p.z, true);
+      return;
+    }
     const down = p.down > 0 || p.fall > 0.02;
     let x = p.x, z = p.z;
     if (down) {
@@ -728,7 +779,7 @@ export class Life {
       const d2 = dxp * dxp + dzp * dzp;
       if (d2 > this.farDist * this.farDist && p.flee <= 0) {
         // far away: cheap update, hide, forget any knock-down
-        p.down = 0; p.fall = 0; p.panic = 0; p.fight = 0; p.sx = p.sz = 0;
+        p.down = 0; p.fall = 0; p.panic = 0; p.fight = 0; p.sx = p.sz = 0; p.rag = false;
         p.s += p.dir * p.speed * dt;
         if (p.s < 0 || p.s > p.e.length) { p.dir *= -1; p.s = Math.max(0, Math.min(p.e.length, p.s)); }
         const pt = this.net.pointAt(p.e, p.s);
@@ -737,7 +788,40 @@ export class Life {
       }
       this.nearCount++;
       let tilt = 0, v = 0;
-      if (p.down > 0 || p.fall > 0) {
+      const fl = this.falls.get(i);
+      if (fl) {
+        // a skinned body down as a ragdoll: lies until the knock-down time is up, then gets up from
+        // where and how it lies; the walker's spot follows the body (torso() lands on the pelvis)
+        if (car && fl.phase !== 'rising' && d2 < 196) this.carCheck(i, car);
+        const wasDown = p.down > 0;
+        if (p.down > 0) p.down -= dt;
+        const ph = fl.update(dt, p.down <= 0);
+        if (wasDown && p.down <= 0) this.afterDown(p, px, pz);
+        p.rag = true;
+        if (fl.rag && ph !== 'rising') {
+          const ax = fl.rag.axis();
+          p.ang = Math.atan2(-ax.hx, -ax.hz);
+          p.kx = p.x = ax.x; p.kz = p.z = ax.z;
+          p.ky = p.y = this.groundFn(ax.x, ax.z);
+          p.fall = 1;
+        } else if (ph === 'rising') {
+          // the spot follows the pelvis up
+          const h = this.avatars.get(i);
+          if (h) { h.bone('pelvis').getWorldPosition(this.tmpV); p.kx = p.x = this.tmpV.x; p.kz = p.z = this.tmpV.z; }
+          p.fall = 0.4;
+        }
+        if (ph === 'done') {
+          this.falls.delete(i);
+          p.x = p.kx = fl.stand.x; p.z = p.kz = fl.stand.z; p.y = p.ky = fl.stand.y; p.ang = fl.stand.yaw;
+          p.fall = 0; p.down = 0; p.kvx = p.kvz = 0; p.rag = false;
+          if (p.fight <= 0) {
+            // back to the path at a walk (or a run if panicking), from where they stood up
+            const pt = this.net.pointAt(p.e, p.s);
+            p.rx = p.x; p.rz = p.z;
+            p.retT = p.ret = Math.max(0.8, Math.hypot(pt.x - pt.tz * p.off - p.x, pt.z + pt.tx * p.off - p.z) / 1.6);
+          }
+        }
+      } else if (p.down > 0 || p.fall > 0) {
         // knocked down: topple backwards, slide, lie still, then get up and run
         if (car && p.down > 0 && d2 < 196) this.carCheck(i, car);
         if (p.down > 0) {
@@ -750,12 +834,7 @@ export class Life {
             p.kvx *= f; p.kvz *= f;
             p.ky = this.net.surfaceAt(p.kx, p.kz, p.ky + 0.4, this.surf).h;
           }
-          if (p.down <= 0) {
-            p.hp = MELEE_CONFIG.pedHealth;
-            // a fighter who was knocked down gets up angry half the time
-            if (p.fight > 0 && !this.playerArmed && this.rng.next() < 0.5) { p.fight = MELEE_CONFIG.pedFight.time; p.atk = -1; p.cd = 0.6; p.kx = p.x; p.kz = p.z; }
-            else { p.fight = 0; p.panic = COMBAT_CONFIG.panicTime; this.fleeFrom(p, px, pz); }
-          }
+          if (p.down <= 0) this.afterDown(p, px, pz);
         } else { p.fall = Math.max(0, p.fall - dt * 1.8); p.limp = p.fall; p.tw = 0; }
         // ease the fall (fast start, settle) and blend back to the path while getting up
         // falling: the simulated angle; getting up: eased
