@@ -55,6 +55,8 @@ interface BeachGoer {
   /** the clip they idle with, and where in it (lying bodies hold one moment) */
   idle: string; phase: number;
   look: CrowdLook; pose: Pose; kind: number;
+  /** knocked down: seconds left before getting up (0 standing or never hit); `rag` while a ragdoll has the body */
+  down: number; rag: boolean;
 }
 /** beach-goers get skinned bodies under keys from here up (walkers use their own index) */
 const BEACH_KEY = 1 << 20;
@@ -145,7 +147,7 @@ export class Life {
       const y = Math.max(terrainHeight(b.x, b.z), -0.2);
       const lk = randomLook(r, true);
       const lying = b.act === 'back' || b.act === 'front';
-      this.beach.push({ x: b.x, y: y + (lying ? 0.1 : 0), z: b.z, ang: b.ang, lying, act: b.act, idle: b.idle, phase: r.range(0, 3), look: packLook(lk), pose: lying ? Pose.Sunbathe : b.act === 'sit' ? Pose.None : r.pick([Pose.None, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.None]), kind: -1 });
+      this.beach.push({ x: b.x, y: y + (lying ? 0.1 : 0), z: b.z, ang: b.ang, lying, act: b.act, idle: b.idle, phase: r.range(0, 3), look: packLook(lk), pose: lying ? Pose.Sunbathe : b.act === 'sit' ? Pose.None : r.pick([Pose.None, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.None]), kind: -1, down: 0, rag: false });
     }
     this.crowd = new Crowd(this.peds.length + this.beach.length);
     this.group.add(this.crowd.group);
@@ -268,6 +270,7 @@ export class Life {
    * `rag` m/s given to it at height `at` (m above the feet; -1 the whole body) plus `up` m/s lift
    */
   knock(i: number, dx: number, dz: number, force: number, time = COMBAT_CONFIG.pedKnockdown, at = 1.3, up = 0, rag = force) {
+    if (i >= BEACH_KEY) { this.knockBeach(i - BEACH_KEY, dx * rag, up, dz * rag, at, time); return; }
     const p = this.peds[i];
     this.shove(i, dx * rag, up, dz * rag, at, p.down <= 0 && p.fall <= 0);
     if (p.down <= 0 && p.fall <= 0) {
@@ -279,6 +282,53 @@ export class Life {
     p.flee = 0;
     p.down = Math.max(p.down, time);
     p.kvx += dx * force; p.kvz += dz * force;
+  }
+
+  /**
+   * Knock beach-goer j over (or shove them while down): a skinned body falls as a ragdoll from
+   * whatever it was doing (lying on the towel, in the chair, standing); the cheap far body just lies down
+   */
+  private knockBeach(j: number, vx: number, vy: number, vz: number, at: number, time: number) {
+    const b = this.beach[j], key = BEACH_KEY + j;
+    b.down = Math.max(b.down, time);
+    let f = this.falls.get(key);
+    if (!f) {
+      const h = this.avatars.get(key);
+      if (!h || !h.motion(GETUP_CLIP)) {
+        if (!b.lying) { b.lying = true; b.act = 'back'; b.pose = Pose.Sunbathe; b.y = this.sandFn(b.x, b.z) + 0.1; }
+        return;
+      }
+      f = new Fall(h, this.sandFn);
+      this.falls.set(key, f);
+    }
+    f.knock(vx, vy, vz, at);
+  }
+
+  /** a beach-goer's ragdoll: their spot follows the body; standing where they got up afterwards */
+  private updateBeachFall(j: number, b: BeachGoer, f: Fall, dt: number) {
+    if (b.down > 0) b.down -= dt;
+    const ph = f.update(dt, b.down <= 0);
+    b.rag = true;
+    if (f.rag && ph !== 'rising') { const a = f.rag.axis(); b.x = a.x; b.z = a.z; }
+    if (ph === 'done') {
+      this.falls.delete(BEACH_KEY + j);
+      b.x = f.stand.x; b.z = f.stand.z; b.y = f.stand.y; b.ang = f.stand.yaw;
+      b.lying = false; b.act = 'stand'; b.idle = 'Idle_Loop'; b.pose = Pose.None; b.rag = false; b.down = 0;
+    }
+  }
+
+  /** the player's car hitting a beach-goer (cars can drive onto the sand) */
+  private carBeach(j: number, c: CarBox) {
+    const b = this.beach[j];
+    if (c.speed < 4 || Math.abs(b.y - c.y) > 1.6) return;
+    const sh = Math.sin(c.h), ch = Math.cos(c.h), dx = b.x - c.x, dz = b.z - c.z;
+    const lx = dx * ch - dz * sh, lz = dx * sh + dz * ch;
+    if (Math.abs(lx) > c.hx + 0.35 || Math.abs(lz) > c.hz + 0.35) return;
+    if (b.down > 0 && this.falls.has(BEACH_KEY + j)) return; // already thrown: no push every frame
+    const v = c.speed, side = lx >= 0 ? 1 : -1;
+    const ux = c.vx / v + ch * side * 0.35, uz = c.vz / v - sh * side * 0.35, ul = Math.hypot(ux, uz) || 1;
+    // someone lying on the ground goes under the car rather than being thrown up off it
+    this.knockBeach(j, (ux / ul) * Math.min(14, v * 0.8), b.lying ? 0.5 : Math.min(3.5, v * 0.18), (uz / ul) * Math.min(14, v * 0.8), b.lying ? 0.2 : 0.55, 3.5);
   }
 
   /** push a skinned body's ragdoll (starting the fall if `start` and the person has a body near) */
@@ -330,6 +380,34 @@ export class Life {
       const y = oy + dy * t;
       if (y < p.y || y > p.y + 1.8) continue;
       best = t; hit = i;
+    }
+    // beach-goers: lying (on the towel or knocked down) as a low sphere at the torso, sitting and
+    // standing as a cylinder
+    for (let j = 0; j < this.beach.length; j++) {
+      if (!this.on(j + 7919)) continue;
+      const b = this.beach[j];
+      const fx = ox - b.x, fz = oz - b.z;
+      const tc = -(fx * dx + fz * dz) / (a || 1);
+      if (tc < -1 || tc > best + 1) continue;
+      if (b.lying || b.rag) {
+        const cx = b.rag ? b.x : b.x - Math.sin(b.ang) * 0.8, cz = b.rag ? b.z : b.z - Math.cos(b.ang) * 0.8, cy = b.y + 0.15;
+        const gx = ox - cx, gy = oy - cy, gz = oz - cz;
+        const bb = gx * dx + gy * dy + gz * dz, c = gx * gx + gy * gy + gz * gz - 0.3;
+        const disc = bb * bb - c;
+        if (disc < 0) continue;
+        const t = -bb - Math.sqrt(disc);
+        if (t > 0 && t < best) { best = t; hit = BEACH_KEY + j; }
+        continue;
+      }
+      const R = 0.3, top = b.act === 'sit' ? 1.25 : 1.8;
+      const bb = 2 * (fx * dx + fz * dz), c = fx * fx + fz * fz - R * R;
+      const disc = bb * bb - 4 * a * c;
+      if (disc < 0 || a < 1e-8) continue;
+      const t = (-bb - Math.sqrt(disc)) / (2 * a);
+      if (t < 0 || t > best) continue;
+      const y = oy + dy * t;
+      if (y < b.y || y > b.y + top) continue;
+      best = t; hit = BEACH_KEY + j;
     }
     return hit >= 0 ? { i: hit, t: best } : null;
   }
@@ -444,6 +522,11 @@ export class Life {
       const f = 9 * (1 - d / r) + 2;
       if (d < r) this.knock(i, dx / (d || 1), dz / (d || 1), f, undefined, -1, f * 0.6);
     });
+    this.beach.forEach((b, j) => {
+      if (!this.on(j + 7919)) return;
+      const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz), f = 9 * (1 - d / r) + 2;
+      if (d < r) this.knockBeach(j, (dx / (d || 1)) * f, f * 0.6, (dz / (d || 1)) * f, -1, COMBAT_CONFIG.pedKnockdown);
+    });
     this.panic(x, z, r * 5);
   }
 
@@ -549,7 +632,11 @@ export class Life {
     const h = this.avatars.get(i)!;
     this.avatars.delete(i);
     // a ragdoll leaving the detail range: the cheap body takes over, lying where this one lay
-    if (this.falls.delete(i) && i < BEACH_KEY) {
+    if (this.falls.delete(i) && i >= BEACH_KEY) {
+      // a beach-goer: lies where the body lies
+      const b = this.beach[i - BEACH_KEY];
+      b.rag = false; b.lying = true; b.act = 'back'; b.pose = Pose.Sunbathe; b.y = this.sandFn(b.x, b.z) + 0.1; b.down = 0;
+    } else if (i < BEACH_KEY && this.peds[i].rag) {
       const p = this.peds[i];
       p.rag = false;
       if (p.down <= 0) p.fall = 0;
@@ -1008,6 +1095,14 @@ export class Life {
       const b = this.beach[i];
       const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
       if (d2 > this.farDist * this.farDist) continue;
+      if (car && d2 < 196) this.carBeach(i, car);
+      const fl = this.falls.get(BEACH_KEY + i);
+      if (fl) {
+        this.updateBeachFall(i, b, fl, dt);
+        const h = this.avatars.get(BEACH_KEY + i);
+        if (h) { h.root.visible = true; h.inst.mesh.visible = !this.camInside(b.x, b.y, b.z, true); }
+        continue;
+      }
       const av = this.avatars.get(BEACH_KEY + i);
       if (av) { this.driveBeach(av, b, dt, d2, t); continue; }
       // the cheap crowd body (it lies back from the feet too, so along the towel; sitters stand)

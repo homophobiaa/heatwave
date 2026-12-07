@@ -369,7 +369,7 @@ export class Fall {
     if (!map) lieCache.set(h.kind, (map = new Map()));
     const hit = map.get(clip);
     if (hit) return hit;
-    const keep = { p: h.root.position.clone(), r: h.root.rotation.y };
+    const keep = { p: h.root.position.clone(), q: h.root.quaternion.clone() };
     h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0);
     let out: LieInfo = { px: 0, pz: 0, hx: 0, hz: 1 };
     h.withPose(clip, 0, () => {
@@ -380,7 +380,7 @@ export class Fall {
       const dx = hd.x - pel.x, dz = hd.z - pel.z, l = Math.hypot(dx, dz) || 1;
       out = { px: pel.x, pz: pel.z, hx: dx / l, hz: dz / l };
     });
-    h.root.position.copy(keep.p); h.root.rotation.set(0, keep.r, 0);
+    h.root.position.copy(keep.p); h.root.quaternion.copy(keep.q);
     h.root.updateMatrixWorld(true);
     map.set(clip, out);
     return out;
