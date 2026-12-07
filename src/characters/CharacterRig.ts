@@ -5,6 +5,14 @@ import { buildBodyParts, LODS, PIVOTS, PARENT, BONE_COUNT, Bone, Part, bit, type
 import { buildGun, buildReloadProp, MUZZLE } from '../weapons/GunModel';
 import { reloadPose, type ReloadPose } from '../weapons/reloadAnim';
 import { FOOT_CONFIG, MELEE_CONFIG, type WeaponId, type MeleeMove } from '../config';
+import { Human } from './Human';
+import type { People, PersonKind } from './people';
+
+/**
+ * Where a held gun sits on the skinned right hand, and the reload prop on the left: position (m)
+ * and rotation (rad, XYZ) in hand-bone space (+Y runs along the hand towards the fingers).
+ */
+export const GRIP = { r: { pos: [0.035, 0.09, 0.02], rot: [-Math.PI / 2, 0, Math.PI / 2] }, l: { pos: [-0.03, 0.09, 0.02], rot: [-Math.PI / 2, 0, -Math.PI / 2] } };
 
 /** the player's look: pink shirt, cream trousers, shades (the game's established outfit) */
 export const PLAYER_LOOK: Look = {
@@ -82,7 +90,22 @@ const strideRate = (v: number) => (TAU * v) / (1.3 + 0.25 * Math.max(0, v - 1.5)
  * jumping and landing.
  */
 export class CharacterVisual {
+  /** the realistic people, once loaded: every visual (player, staff) moves onto a skinned body */
+  static people: People | null = null;
+  /** ground height under a point, for foot placement (set by the game) */
+  static ground: ((x: number, z: number, y: number) => number) | null = null;
+  private static all = new Set<CharacterVisual>();
+  private static staffN = 0;
+  static adopt(people: People) {
+    CharacterVisual.people = people;
+    for (const v of CharacterVisual.all) v.upgrade();
+  }
   root = new THREE.Group();
+  /** the skinned body when the realistic people are loaded (the procedural one stays as a fallback) */
+  human: Human | null = null;
+  private isPlayer: boolean;
+  private wasAir = false;
+  private groundFn = (x: number, z: number) => CharacterVisual.ground!(x, z, this.root.position.y + 0.6);
   private bones: THREE.Group[] = [];
   /** target joint angles (x pitch, y yaw, z roll) for this frame */
   private E = Array.from({ length: BONE_COUNT }, () => new THREE.Vector3());
@@ -112,6 +135,7 @@ export class CharacterVisual {
   private props = new Map<WeaponId, THREE.Mesh>();
 
   constructor(look: Look = PLAYER_LOOK) {
+    this.isPlayer = look === PLAYER_LOOK;
     const parts = buildBodyParts(LODS[0], look);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
     for (let b = 0; b < BONE_COUNT; b++) {
@@ -144,6 +168,87 @@ export class CharacterVisual {
       this.bones[b].add(fist);
       this.fists.push({ fist, open: this.bones[b].children[0], c: 0, wait: 1 + Math.random() * 4, flex: 0, hold: 0 });
     }
+    CharacterVisual.all.add(this);
+    if (CharacterVisual.people) this.upgrade();
+  }
+
+  /** move onto a realistic skinned body (the player's own, or one of the townspeople for staff) */
+  private upgrade() {
+    const P = CharacterVisual.people;
+    if (!P || this.human) return;
+    let kind: PersonKind | null = this.isPlayer ? P.player : null;
+    if (!kind) kind = P.kinds[(CharacterVisual.staffN++ * 7) % P.kinds.length];
+    if (!kind) return;
+    const h = new Human(P, kind);
+    this.human = h;
+    this.bones[0].visible = false;
+    this.root.scale.setScalar(1);
+    this.root.add(h.root);
+    const set = (g: THREE.Group, bone: string, G: { pos: number[]; rot: number[] }) => {
+      h.bone(bone).add(g);
+      g.position.fromArray(G.pos);
+      g.rotation.set(G.rot[0], G.rot[1], G.rot[2]);
+    };
+    set(this.hand, 'hand_r', GRIP.r);
+    set(this.offHand, 'hand_l', GRIP.l);
+    h.update(0);
+  }
+
+  /** the skinned body's frame: base motion (locomotion, jumps, climbing) and upper-body layers */
+  private animateHuman(dt: number, speed: number, airborne: boolean, vy: number, land: number, climb: number) {
+    const h = this.human!;
+    this.t += dt;
+    this.kick *= Math.exp(-dt * 14);
+    // base: climbing, jumping (take-off, air, landing), or the locomotion blend
+    if (climb >= 0) { h.play('ClimbUp_1m_RM', { rate: 0, fade: 0.12 }); h.scrub(climb); }
+    else if (airborne) {
+      if (!this.wasAir) {
+        const js = h.motion('Jump_Start');
+        if (vy > 1 && js) h.play('Jump_Start', { time: js.duration * 0.45, rate: 1.4, fade: 0.08, restart: true });
+        else h.play('Jump_Loop', { loop: true, fade: 0.3 });
+      } else if (h.playing === 'Jump_Start' && h.progress >= 1) h.play('Jump_Loop', { loop: true, fade: 0.25 });
+    } else if (this.wasAir) {
+      h.play('Jump_Land', { rate: 1.6, fade: 0.06, restart: true });
+    } else if (h.playing === 'Jump_Land') {
+      if (h.progress > 0.45 || speed > 1.5) h.setLoco(0.25);
+    } else if (h.playing) h.setLoco(0.25);
+    this.wasAir = airborne;
+    h.speed = speed;
+    h.crouch = this.crouch;
+    // upper body
+    const a = this.weapon ? this.aim : 0;
+    const rp = this.weapon && this.reload >= 0 ? reloadPose(this.weapon, this.reload, this.rp) : null;
+    const rw = rp ? rp.env : 0;
+    h.pitch = 0; h.legKick = 0;
+    if (this.weapon) {
+      h.overlay('Pistol_Idle_Loop', this.t, (1 - a) * (1 - rw), 'rightArm');
+      if (a > 0.01) {
+        h.overlay('Pistol_Aim_Neutral', 0, a, 'upper');
+        const p = this.aimPitch;
+        h.overlay(p > 0 ? 'Pistol_Aim_Up' : 'Pistol_Aim_Down', 0, a * Math.min(1, Math.abs(p) / 0.8), 'upper');
+        h.pitch = a * (p - THREE.MathUtils.clamp(p, -0.8, 0.8));
+      }
+      if (rp && rw > 0) { const m = h.motion('Pistol_Reload'); if (m) h.overlay('Pistol_Reload', this.reload * m.duration, rw, 'upper'); }
+    } else if (this.guard > 0.01) {
+      const g = h.motion('Punch_Enter');
+      if (g) h.overlay('Punch_Enter', g.duration, this.guard, 'upper');
+      if (this.fight && this.fightP >= 0) {
+        const M = MELEE_CONFIG.moves[this.fight], p = this.fightP;
+        if (this.fight === 'kick') {
+          // no kick in the library: the right leg swings up and snaps out (procedural)
+          h.legKick = p < M.a ? 0.5 * p / M.a : p < M.b ? 0.5 + 0.5 * (p - M.a) / (M.b - M.a) : Math.max(0, 1 - (p - M.b) / (1 - M.b));
+        } else {
+          const clip = this.fight === 'jab' ? 'Punch_Jab' : this.fight === 'cross' ? 'Punch_Cross' : 'Melee_Hook';
+          const m = h.motion(clip);
+          // the strike lands at the move's b point; the clips land theirs about 40% in
+          if (m) h.overlay(clip, (p < M.b ? (p / M.b) * 0.4 : 0.4 + ((p - M.b) / (1 - M.b)) * 0.6) * m.duration, 1, 'upper');
+        }
+      }
+    }
+    this.offHand.visible = !!rp && rp.carry && rw > 0.3;
+    h.kick = this.kick;
+    h.ground = CharacterVisual.ground && !airborne && climb < 0 ? this.groundFn : null;
+    h.update(dt);
   }
   /** c: 0 open .. 1 clenched, eased; the open hand's fingers draw in, then the fist takes over */
   private fists: { fist: THREE.Object3D; open: THREE.Object3D; c: number; wait: number; flex: number; hold: number }[] = [];
@@ -193,6 +298,7 @@ export class CharacterVisual {
   /** jump state for the animation: vertical speed while airborne, and a 0..1 landing squash */
   /** climb = 0..1 progress of climbing onto something, or -1 */
   animate(dt: number, speed: number, airborne: boolean, vy = 0, land = 0, climb = -1) {
+    if (this.human) return this.animateHuman(dt, speed, airborne, vy, land, climb);
     this.t += dt;
     const E = this.E;
     if (!airborne) this.cycle = (this.cycle + strideRate(speed) * dt) % (TAU * 64);

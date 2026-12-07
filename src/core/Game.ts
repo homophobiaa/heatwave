@@ -35,6 +35,8 @@ import { PerfStats, gpuLabel } from './Perf';
 import { PerfOverlay, fmt } from '../ui/PerfOverlay';
 import { Benchmark } from './Benchmark';
 import { OnFoot, type Obb } from '../player/OnFoot';
+import { People } from '../characters/people';
+import { CharacterVisual } from '../characters/CharacterRig';
 import type { ParkedCar } from '../world/World';
 import type { Col, BoxCol } from '../physics/Colliders';
 import { CarWorld, CarBody, carInertia, type Candidate } from '../physics/CarBodies';
@@ -139,6 +141,9 @@ export class Game {
 
   async load(progress: (p: number, m: string) => void) {
     this.syncPreset();
+    // the realistic people stream in while the world builds; without them the procedural bodies stay
+    const pq = this.qualitySpec().people;
+    const people = People.load({ ...pq, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
     await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);
     this.car = new VehiclePhysics(this.world.net, this.world.colliders);
@@ -193,6 +198,13 @@ export class Game {
       const el = $('hurt');
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
     };
+    progress(0.98, 'Meeting the locals');
+    const folk = await people;
+    if (folk) {
+      CharacterVisual.ground = (x, z, y) => Math.max(this.world.net.surfaceAt(x, z, y).h, this.world.venues.inside(x, z)?.y ?? -Infinity);
+      CharacterVisual.adopt(folk);
+      this.world.life.adoptPeople(folk);
+    }
     for (const p of this.world.parked) this.parkedByCol.set(p.col, p);
     this.spawn();
     this.applyQuality(false);
