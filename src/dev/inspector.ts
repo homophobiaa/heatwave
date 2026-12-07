@@ -5,6 +5,7 @@ import { CharacterVisual } from '../characters/CharacterRig';
 import { Human } from '../characters/Human';
 import type { WeaponId } from '../config';
 import { installAnimImport } from './animImport';
+import { Fall } from '../characters/Ragdoll';
 
 /**
  * Character inspector (dev only: http://localhost:5173/inspect.html; not part of the production
@@ -114,6 +115,17 @@ let human: Human | null = null;
 const root = new THREE.Group();
 scene.add(root);
 let heading = 0, clipT = 0, reloadT = -1;
+let fall: Fall | null = null, lyingT = 0;
+/** start a fall: a push of `speed` m/s from direction `from` (deg, 0 = from in front), at height `at` (m, -1 whole body) */
+function knock(from: number, speed: number, at: number, up = 0) {
+  if (!vis || !human) return;
+  if (!fall) fall = new Fall(human, (x, z) => groundH(x, z), vis.root);
+  const a = heading + (from * Math.PI) / 180 + Math.PI; // pushed away from where the blow comes from
+  const travel = heading + (S.dir * Math.PI) / 180;
+  fall.knock(Math.sin(a) * speed, up, Math.cos(a) * speed, at, Math.sin(travel) * S.speed, Math.cos(travel) * S.speed);
+  S.speed = 0; S.profile = [];
+  lyingT = 0;
+}
 const pos = new THREE.Vector3();
 
 function spawn() {
@@ -121,7 +133,7 @@ function spawn() {
   vis = new CharacterVisual(undefined, S.kind);
   human = vis.human;
   root.add(vis.root);
-  pos.set(0, 0, 0); heading = 0;
+  pos.set(0, 0, 0); heading = 0; fall = null;
   vis.setWeapon(S.weapon === 'none' ? null : S.weapon);
   if (skel) { scene.remove(skel); skel = null; }
   if (S.skeleton && human) { skel = new THREE.SkeletonHelper(human.inst.root); scene.add(skel); }
@@ -160,6 +172,14 @@ function slide() {
   return out;
 }
 
+/** what the camera follows: the pelvis (it leaves the root behind in falls and root-motion clips) */
+const _f = new THREE.Vector3();
+function focus() {
+  if (!human) return _f.set(0, 0.9, 0);
+  human.bone('pelvis').getWorldPosition(_f);
+  return _f;
+}
+
 // ---- stepping
 function step(dt: number) {
   if (!vis || !human) return;
@@ -170,7 +190,11 @@ function step(dt: number) {
     for (let i = 1; i < P.length; i++) if (S.profileT <= P[i][0]) { const a = P[i - 1], b = P[i]; v = a[1] + (b[1] - a[1]) * ((S.profileT - a[0]) / Math.max(1e-6, b[0] - a[0])); break; }
     S.speed = v;
   }
-  if (S.mode === 'loco') {
+  if (fall?.active) {
+    const ph = fall.update(dt, lyingT > 1.2);
+    if (ph === 'lying') lyingT += dt;
+    if (!fall.active) { pos.copy(vis.root.position); heading = vis.root.rotation.y; }
+  } else if (S.mode === 'loco' || S.mode === 'fall') {
     heading += S.turn * dt;
     const travel = heading + (S.dir * Math.PI) / 180;
     pos.x += Math.sin(travel) * S.speed * dt; pos.z += Math.cos(travel) * S.speed * dt;
@@ -242,8 +266,8 @@ function frame() {
   last = now;
   fps += (1 / Math.max(1e-3, dt) - fps) * 0.05;
   if (!S.paused) { const t0 = performance.now(); step(dt * S.timeScale); cpuMs += (performance.now() - t0 - cpuMs) * 0.1; }
-  if (vis && groundMesh) { const p = vis.root.position; groundMesh.position.set(Math.round(p.x / 8) * 8, 0, Math.round(p.z / 8) * 8); }
-  if (vis) { controls.target.lerp(_v.copy(vis.root.position).setY(vis.root.position.y + 1), 0.2); sun.target.position.copy(vis.root.position); }
+  if (vis && groundMesh) { const p = focus(); groundMesh.position.set(Math.round(p.x / 8) * 8, 0, Math.round(p.z / 8) * 8); }
+  if (vis) { const f = focus(); controls.target.lerp(_v.set(f.x, f.y + 0.1, f.z), 0.2); sun.target.position.copy(f); }
   controls.update();
   renderer.render(scene, camera);
   overlays();
@@ -302,7 +326,17 @@ function buildPanel() {
     toggle('loop', 'loop');
   } else if (S.mode === 'fall') {
     h3('Falls');
-    const d = document.createElement('div'); d.textContent = 'Falls and recoveries: see insp.fall() (wired when the fall system lands).'; panel.appendChild(d);
+    range('speed m/s', 0, 8, 0.05, S.speed, (v) => { S.speed = v; S.profile = []; });
+    range('direction', -180, 180, 5, S.dir, (v) => (S.dir = v));
+    panel.appendChild(document.createElement('br'));
+    button('shove front', () => knock(0, 3.5, 1.3));
+    button('shove back', () => knock(180, 3.5, 1.3));
+    button('shove left', () => knock(90, 3.5, 1.3));
+    button('shove right', () => knock(-90, 3.5, 1.3));
+    button('car hit', () => knock(0, 9, 0.5, 2));
+    button('car from side', () => knock(90, 9, 0.5, 2));
+    button('trip', () => knock(0, 2.5, 0.15));
+    button('drop 4 m', () => { if (vis) { vis.root.position.y += 4; vis.root.updateMatrixWorld(true); } knock(0, 0.3, -1); });
   }
   h3('Playback');
   range('time scale', 0.05, 2, 0.05, S.timeScale, (v) => (S.timeScale = v));
@@ -339,7 +373,7 @@ installAnimImport();
 
 (window as any).insp = {
   S, THREE, scene, camera, renderer, controls, Human,
-  get vis() { return vis; }, get human() { return human; }, get people() { return people; },
+  get vis() { return vis; }, get human() { return human; }, get people() { return people; }, get fall() { return fall; }, knock,
   set(o: Partial<typeof S>) { Object.assign(S, o); if ('kind' in o) spawn(); else buildPanel(); if ('ground' in o) buildGround(); if ('light' in o) LIGHTS[S.light](); },
   /** step n frames of 1/60 s (paused or not) */
   step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); overlays(); },
@@ -378,8 +412,8 @@ installAnimImport();
   },
   /** look at the character from yaw degrees (0 = in front), distance and height */
   view(yaw = 30, dist = 3.4, h = 1.0) {
-    const p = vis!.root.position, a = heading + (yaw * Math.PI) / 180;
-    camera.position.set(p.x + Math.sin(a) * dist, p.y + h + 0.3, p.z + Math.cos(a) * dist);
-    controls.target.set(p.x, p.y + h, p.z); controls.update();
+    const f = focus(), gy = groundH(f.x, f.z), a = heading + (yaw * Math.PI) / 180;
+    camera.position.set(f.x + Math.sin(a) * dist, gy + h + 0.3, f.z + Math.cos(a) * dist);
+    controls.target.set(f.x, gy + h * 0.6, f.z); controls.update();
   },
 };
