@@ -48,6 +48,19 @@ Set by the owner; each item ships in verified, playable commits. Details of each
 8. **Enterable buildings** (done: 13 venues of 9 kinds with doors, colliders, lights, staff, map entries; still open: upper floors and stairs, NPC customers walking in and out, indoor audio): physically walk into varied, furnished interiors around the map (shops and petrol stations, restaurants and cafés, hotel lobbies, houses, apartments, clubs and bars, warehouses, parking garages) with lighting, doors, collision and clear entrances; reuse components with variety; render and simulate only when needed; keep props and NPCs out of entrances.
 9. **Audio overhaul** (done: per-layout AudioWorklet engines, turbo/supercharger/electric layers, CC0 recorded banks with synthesised fallbacks, spatial traffic with Doppler, reverb per space, indoor occlusion, ambience and club music; still open: per-car recorded engines, pedestrian voices, separate transmission whine): the best achievable browser audio, fully autonomous (find, download, process recordings and/or synthesise). Distinct engines per car and configuration (I4, I6, V6, V8, V10, V12, electric; NA, turbo, supercharged), RPM and load layers with crossfades, intake/exhaust/mechanical, turbo spool and blow-off, pops, shifts, start-up and shut-down, transmission, tyres (roll, slip, drift, burnout), wind and road noise; upgrades change the sound. Spatial traffic with Doppler, inside-car/outdoor/indoor acoustics, reverb and occlusion, ocean, wind, city, pedestrians, surface footsteps, impacts by severity and material, scraping, glass, weapons, explosions, garage and dealer ambience; variation, mixing, prioritisation, voice limits, no clipping. Assets not cleared for redistribution stay out of Git, with procedural fallbacks so the repository plays on its own.
 
+## Planned: prebaked asset pipeline (owner-approved, not started)
+
+The owner wants to move from generating expensive assets at runtime to an optimised, prebaked pipeline, done in a future session on the owner's more powerful PC with Blender. A larger download is fine if loading is fast, the game runs smoothly and it looks clearly better. Weaker PCs currently take about a minute to load and the page looks frozen. Measured baseline and design notes are in [ARCHITECTURE](ARCHITECTURE.md#performance-baseline-and-the-prebake-plan).
+
+Goals, in the owner's order:
+1. **Realistic cars made in Blender** (autonomously). Cars are among the weakest-looking parts of the game. Each car becomes a GLB with LODs, named parts for the opening panels, wheels, lights and glass, and the slots the garage mods use.
+2. **Prebake expensive procedural models**: buildings, vegetation, street furniture, venue interiors and other reusable geometry, exported as GLB/glTF with LODs, shared materials, baked detail and compressed textures (KTX2/Basis, Draco or meshopt).
+3. **Precompute static world data** where it pays: terrain, road meshes, collision data, the base map.
+4. **World streaming**: load only nearby regions and the assets they use.
+5. **Keep what is dynamic**: physics, customisation, deformation, destruction and procedural placement stay at runtime.
+
+Migration order (by measured load cost): car bodies first (already about 70% of loading), then people atlases (memory), then buildings and props, then the road and terrain meshes, then streaming. Each step must leave a playable game, with the procedural path kept as a fallback until its baked replacement is verified.
+
 ## Near-term priorities
 
 1. **Work through the owner's queue above**, one verified, playable checkpoint at a time.

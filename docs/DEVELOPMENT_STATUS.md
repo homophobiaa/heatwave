@@ -25,7 +25,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >
 > **Next steps (in order):**
 > 1. Owner decision pending: keep the 1.5 m/s walk, or add a jog tier.
-> 2. Load time: ~13 of ~18 s is generating car bodies (parked ~9.7 s, hero ~3.6 s). Suggested: bake them at build time into binary files (or cache in IndexedDB). Proposed to the owner, not started.
+> 2. Load time: car bodies were ~13 of ~18 s. Now cached in IndexedDB (`carCache.ts`): warm load 17.6 → 6.3 s on the dev PC; the first visit after each update is still slow. Next: the prebake pipeline (ROADMAP, ARCHITECTURE "Performance baseline"), auto-picking a preset on weak hardware, and moving car builds off the main thread.
 > 3. Beach-goers still use the shader crowd only.
 > 4. Vehicle enter/exit animation: `Game.toggleVehicle` is still a teleport (`Sitting_Enter`, `Driving_Loop` clips exist).
 > 5. Check the first-person view, the reload sequence (`GRIP.l`), crouch and jump with the skinned player; night lighting on skin.

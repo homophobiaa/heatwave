@@ -168,12 +168,38 @@ Nothing external. Geometry, textures (canvas-generated sign atlases and frond te
 
 `geo` ← `RoadNetwork` ← (`RoadMesh`, `Buildings`, `Props`, `Detail`, `Life`, `Traffic`, `VehiclePhysics`, `OnFoot`, `WorldMap`). `Colliders` is shared by buildings, props, vehicles, camera and the on-foot player. `World` composes the world and owns the parked-car registry; `Game` owns everything with per-frame behaviour. `Environment` depends on `Sky` and `Terrain` (water uniforms). `Traffic` imports `mergeGeos` from `World`.
 
+## Performance baseline and the prebake plan
+
+Measured on 2026-12-07 in the dev server (Chrome, fast desktop, Ultra), from `window.__loadLog` (stage timestamps) and `window.__carCache` (cache hits):
+
+| Stage | Cold load | Warm load (car cache) |
+| --- | --- | --- |
+| World up to parked cars (roads, terrain, venues, buildings, props, vegetation) | 1.9–2.3 s | 2.7 s |
+| Parked car models (21 models, two LODs each) | 9.3–9.7 s | 0.5 s |
+| Remaining authored cars for traffic and dealers ("Polishing chrome") | 3.6–4.0 s | 0.2 s |
+| Map, traffic, people, settings | 0.7 s | 0.8 s |
+| Shader compile and GPU upload | 2.4 s | 2.0 s |
+| **Total** | **17.6–18.7 s** | **6.3 s** |
+
+- Each authored car takes about 200 ms (near LOD, ~1.4 MB of geometry) plus 65 ms (far LOD, ~0.4 MB) to build. 62 builds in all, about 65 MB.
+- `src/vehicles/carCache.ts` keeps finished builds in IndexedDB per commit, so only the first visit after an update pays for them (off in dev unless localStorage `heatwave.carCache` is '1'). The lofted `BodyShape` is not cached; the detailed player car rebuilds it on demand (`bodyOf`).
+- Not measured yet: weak hardware (the owner reports about a minute), per-frame CPU/GPU splits in play (use F3 and `hbench()`), memory. People atlases on Ultra are about 430 MB uncompressed (see DEVELOPMENT_STATUS).
+
+**Prebake plan (see ROADMAP).** What to bake, by measured cost:
+1. Cars: Blender-authored GLBs replace `buildAuthored`. Keep the layer split (body, glass, trim, chrome, lights), the panel pivots (`splitPanels`), engine bays, exhaust outlets and a `BodyShape`-like description for cabin fitting and the garage aero parts, or those systems break. Parked and traffic cars use the far LOD. Garage mods stay runtime meshes attached to named sockets.
+2. Textures: KTX2/Basis for the people atlases and ground layers (memory, upload time).
+3. Buildings, props, vegetation and venue interiors: export each generator's output per type as GLB with LODs; keep procedural placement. Interiors are only needed near their venue, so they can load on demand.
+4. Roads, terrain, colliders and the base map: deterministic from seeds, so they can be precomputed into binary files at build time.
+5. Streaming by region once assets are files: load the near ring first, the rest in the background.
+
+Risks: Blender output must keep metres, +Z forward and the pivot conventions above; Draco/meshopt decoders add wasm workers; IndexedDB space can be evicted (always keep a fallback); the benchmark must still produce identical worlds.
+
 ## Known technical limitations
 
 - No unit or integration tests beyond `htest()`; CI runs typecheck and build only.
 - One handling model for all cars; collision box uses the supercar's dimensions.
 - Pedestrians do not react to the walker except through gunfire.
-- Single JS bundle (about 752 kB, 214 kB gzipped); world generation and the map base render at startup block the main thread for a few seconds (not profiled precisely).
+- Single JS bundle (about 1.37 MB, 431 kB gzipped); startup runs on the main thread in `await tick()` slices, so the page repaints between steps but each car model blocks for ~0.3 s on a fast desktop (longer on weak PCs).
 - Collision is 2.5D (boxes and circles with height ranges); no true 3D mesh collision.
 - Billboard and highway-sign faces are single-sided and look blank from behind.
 - Performance has only been measured in a throttled preview browser, not across hardware.

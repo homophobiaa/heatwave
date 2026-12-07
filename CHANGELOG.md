@@ -10,6 +10,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Guns sit properly in the hand with the fingers wrapped round the grip, at a realistic size; hands close into fists when you put your guard up.
 - People only off screen are no longer animated, which keeps crowds cheap.
 
+### Faster loading
+- Car bodies are saved in the browser after the first visit, so loading again is much quicker (about 18 s down to 6 s on a fast PC).
+
 ### The Velvet Peach
 - A strip club near the beach: a pole stage with a runway, mirrored wall and stage lights, chairs round the rail, a neon bar, sofas, and a curtained private booth at the back. Its music carries through the walls like the nightclub's.
 - Three dancers work the stage, swaying, dancing, turning and circling the poles, and one waits by the booth. Soft tissue moves on springs, so chests and hips jiggle with every move.
