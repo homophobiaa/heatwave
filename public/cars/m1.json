@@ -47,11 +47,11 @@
   {
    "body": 90000,
    "glass": 2016,
-   "trim": 24642,
+   "trim": 24702,
    "chrome": 16000,
    "lights": 10208,
-   "interior": 15400,
-   "wheel": 15998
+   "interior": 15392,
+   "wheel": 15999
   },
   {
    "body": 16000,
@@ -59,21 +59,21 @@
    "trim": 4999,
    "chrome": 2222,
    "lights": 1000,
-   "wheel": 1399
+   "wheel": 1398
   },
   {
    "body": 2400,
    "glass": 259,
-   "trim": 797,
-   "chrome": 2222,
+   "trim": 795,
+   "chrome": 150,
    "lights": 200,
    "wheel": 112
   }
  ],
  "trisTotal": [
-  222258,
-  31017,
-  6326
+  222314,
+  31013,
+  4252
  ],
  "hasInterior": true,
  "credit": {

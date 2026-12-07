@@ -20,6 +20,7 @@ shader, the light shader, damage and colours:
     paint glass trim chrome interior                 body layers (trim/interior keep a flat colour)
     head tail indicator reverse                      lamps, colour coded for the light shader
     tyre rim disc                                    the wheel (one is kept, centred, axle along X)
+    caliper                                          brake caliper of that wheel: its own mesh, which does not spin
     swheel                                           steering wheel (own mesh, pivot in the manifest)
     drop
 
@@ -38,14 +39,14 @@ OUT = os.path.join(ROOT, 'public', 'cars')
 
 BODY_LAYERS = ['body', 'glass', 'trim', 'chrome', 'lights', 'interior', 'swheel']
 ROLE_LAYER = {'paint': 'body', 'glass': 'glass', 'trim': 'trim', 'chrome': 'chrome', 'interior': 'interior', 'swheel': 'swheel',
-              'head': 'lights', 'tail': 'lights', 'indicator': 'lights', 'reverse': 'lights',
-              'tyre': 'wheel', 'rim': 'wheel', 'disc': 'wheel'}
+              'head': 'lights', 'lamp': 'lights', 'tail': 'lights', 'indicator': 'lights', 'reverse': 'lights',
+              'tyre': 'wheel', 'rim': 'wheel', 'disc': 'wheel', 'caliper': 'wheel'}
 # the light shaders tell lamps apart by (linear) vertex colour: see CarVisual.lightMat and Traffic
 LAMP = {'head': (1, 1, 1), 'indicator': (1, 0.6, 0), 'tail': (1, 0, 0), 'reverse': (0, 0.4, 0)}
-FLAT = {'tyre': (0.012, 0.012, 0.014), 'rim': (0.33, 0.34, 0.36), 'disc': (0.2, 0.2, 0.21), 'chrome': (1, 1, 1)}
+FLAT = {'paint': (1, 1, 1), 'tyre': (0.012, 0.012, 0.014), 'rim': (0.33, 0.34, 0.36), 'disc': (0.2, 0.2, 0.21), 'chrome': (1, 1, 1)}
 # triangle budgets per level of detail; interior and steering wheel exist only at lod 0
 BUDGET = [
-    {'body': 90000, 'glass': 8000, 'trim': 50000, 'chrome': 16000, 'lights': 12000, 'interior': 40000, 'swheel': 3000, 'wheel': 16000},
+    {'body': 90000, 'glass': 8000, 'trim': 50000, 'chrome': 16000, 'lights': 12000, 'interior': 40000, 'swheel': 6000, 'wheel': 16000},
     {'body': 16000, 'glass': 1200, 'trim': 5000, 'chrome': 1500, 'lights': 1000, 'wheel': 1400},
     {'body': 2400, 'glass': 260, 'trim': 600, 'chrome': 150, 'lights': 200, 'wheel': 160},
 ]
@@ -53,7 +54,7 @@ BUDGET = [
 MIN_PIECE = [0, 0.07, 0.22]
 
 GUESS = [
-    (r'glass|window|windshield|windscreen', 'glass'), (r'tire|tyre|rubber', 'tyre'), (r'caliper', 'drop'),
+    (r'glass|window|windshield|windscreen', 'glass'), (r'tire|tyre|rubber', 'tyre'), (r'call?iper', 'caliper'),
     (r'brake|disc|rotor', 'disc'), (r'rim|wheel|alloy', 'rim'), (r'chrome', 'chrome'),
     (r'head.?light|drl', 'head'), (r'tail.?light|brake.?light', 'tail'), (r'indicator|turn.?signal|blinker', 'indicator'),
     (r'reverse', 'reverse'), (r'interior|seat|dash|leather|carpet|cabin', 'interior'),
@@ -113,7 +114,59 @@ def hexcol(s):
 
 class Chunk:
     """triangles of one source object and material: corner positions, corner normals, a role"""
-    __slots__ = ('name', 'P', 'N', 'role', 'col', 'part', 'opts')
+    __slots__ = ('name', 'P', 'N', 'C', 'role', 'part', 'opts')
+
+    def take(self, sel3):
+        k = Chunk()
+        k.name, k.role, k.part, k.opts = self.name, self.role, self.part, self.opts
+        k.P, k.N, k.C = self.P[sel3], self.N[sel3], self.C[sel3]
+        return k
+
+
+_images = {}
+
+
+def base_texture(m):
+    """the image behind a material's base colour, as float pixels (h, w, 3) in linear rgb, or None"""
+    if m is None or not m.use_nodes:
+        return None
+    for n in m.node_tree.nodes:
+        if n.type == 'BSDF_PRINCIPLED' and n.inputs['Base Color'].is_linked:
+            src = n.inputs['Base Color'].links[0].from_node
+            hops = 0
+            while src.type != 'TEX_IMAGE' and hops < 4:
+                nxt = [i for i in src.inputs if i.is_linked and i.name in ('Color', 'Color1', 'A', 'Base Color', 'Image')]
+                if not nxt:
+                    return None
+                src = nxt[0].links[0].from_node
+                hops += 1
+            img = src.image if src.type == 'TEX_IMAGE' else None
+            if img is None or not img.size[0]:
+                return None
+            if img.name not in _images:
+                w, h = img.size
+                px = np.empty(w * h * 4, np.float32)
+                img.pixels.foreach_get(px)
+                px = px.reshape(h, w, 4)[:, :, :3]
+                if img.colorspace_settings.name == 'sRGB':
+                    px = np.where(px <= 0.04045, px / 12.92, ((px + 0.055) / 1.055) ** 2.4)
+                # a small copy is enough: colours end up on vertices
+                step = max(1, max(w, h) // 512)
+                _images[img.name] = px[::step, ::step].astype(np.float32)
+            return _images[img.name]
+    return None
+
+
+def mat_props(m):
+    """alpha and emission strength of a material (1 and 0 when unknown)"""
+    if m is None or not m.use_nodes:
+        return 1.0, 0.0
+    for n in m.node_tree.nodes:
+        if n.type == 'BSDF_PRINCIPLED':
+            a = n.inputs['Alpha']
+            e = n.inputs.get('Emission Strength')
+            return (1.0 if a.is_linked else float(a.default_value)), (float(e.default_value) if e and not e.is_linked else 0.0)
+    return 1.0, 0.0
 
 
 def gather(recipe):
@@ -142,6 +195,10 @@ def gather(recipe):
         tl = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('loops', tl)
         tm = np.empty(nt, np.int32); me.loop_triangles.foreach_get('material_index', tm)
         cn = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+        UV = None
+        if me.uv_layers.active:
+            uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', uv)
+            UV = uv.reshape(-1, 2)[tl]
         R = M[:3, :3]
         P = co[tv] @ R.T + c
         N = cn[tl].astype(np.float64) @ np.linalg.inv(R)
@@ -150,7 +207,8 @@ def gather(recipe):
         mats = [s.material for s in ob.material_slots] or [None]
         for mi in np.unique(tm):
             m = mats[mi] if mi < len(mats) else None
-            name = f'{ob.name}|{m.name if m else ""}'
+            # glTF exports often keep the telling name on the parent node, so rules see that too
+            name = f'{ob.parent.name + "/" if ob.parent else ""}{ob.name}|{m.name if m else ""}'
             sel = np.repeat(tm == mi, 3)
             p, n = P[sel].reshape(-1, 3, 3), N[sel].reshape(-1, 3, 3)
             if flip:
@@ -163,11 +221,18 @@ def gather(recipe):
                     if rx.search(name):
                         role, opts = r, o
                         break
+            alpha, emit = mat_props(m)
+            flat = mat_colour(m)
             if role is None:
                 for rx, r in GUESS:
                     if re.search(rx, name, re.I):
                         role = r
                         break
+            if role is None and emit > 0.3:
+                # a glowing material is a lamp: its colour says which
+                role = 'head' if flat[1] > 0.6 and flat[2] > 0.5 else 'indicator' if flat[1] > 0.25 else 'tail'
+            if role is None and alpha < 0.9:
+                role = 'glass'
             role = role or 'trim'
             seen.setdefault(name, [role, 0])[1] += len(p)
             if role == 'drop':
@@ -175,7 +240,21 @@ def gather(recipe):
             ch = Chunk()
             ch.name, ch.P, ch.N, ch.role, ch.opts = name, p.reshape(-1, 3), n.reshape(-1, 3), role, opts
             ch.part = opts.get('part', '')
-            ch.col = hexcol(opts['color']) if 'color' in opts else LAMP.get(role) or FLAT.get(role) or mat_colour(m)
+            fixed = hexcol(opts['color']) if 'color' in opts else LAMP.get(role) or (FLAT.get(role) if role in ('paint', 'tyre', 'chrome') else None)
+            tex = None if fixed else base_texture(m)
+            if tex is not None and UV is not None:
+                uvc = UV[sel].reshape(-1, 3, 2)
+                if flip:
+                    uvc = uvc[:, ::-1]
+                uvc = uvc.reshape(-1, 2)
+                h, w = tex.shape[:2]
+                ix = np.clip((np.mod(uvc[:, 0], 1) * w).astype(int), 0, w - 1)
+                iy = np.clip((np.mod(uvc[:, 1], 1) * h).astype(int), 0, h - 1)
+                ch.C = tex[iy, ix].astype(np.float64) * np.array(flat if max(flat) <= 1 else (1, 1, 1))
+                if 'gain' in opts:
+                    ch.C = np.clip(ch.C * opts['gain'], 0, 1)
+            else:
+                ch.C = np.tile(np.array(fixed or flat, float), (len(ch.P), 1))
             chunks.append(ch)
         ob.to_mesh_clear()
     for name, (role, n) in sorted(seen.items()):
@@ -190,7 +269,25 @@ def to_game_space(chunks, recipe):
     for c in chunks:
         c.P = c.P @ R.T
         c.N = c.N @ R.T
-    paint = np.concatenate([c.P for c in chunks if c.role == 'paint'])
+    # a 'lamp' is whichever lamp its end of the car has: head at the front, tail at the back
+    out = []
+    for c in chunks:
+        if c.role != 'lamp':
+            out.append(c)
+            continue
+        zs = np.concatenate([k.P[:, 2] for k in chunks])
+        z = c.P.reshape(-1, 3, 3).mean(axis=1)[:, 2] - (zs.max() + zs.min()) / 2
+        mid = np.abs(z) < (zs.max() - zs.min()) * 0.2  # side repeaters and cabin lights are not lamps
+        for sel, role in ((~mid & (z > 0), 'head'), (~mid & (z < 0), 'tail'), (mid, 'trim')):
+            if sel.any():
+                k = c.take(np.repeat(sel, 3))
+                k.role = role
+                if role != 'trim':
+                    k.C = np.tile(np.array(LAMP[role], float), (len(k.P), 1))
+                out.append(k)
+    chunks[:] = out
+    # the length is the painted body's, plus any piece a rule marks {"extent": true} (an unpainted bumper lip)
+    paint = np.concatenate([c.P for c in chunks if c.role == 'paint' or c.opts.get('extent')])
     s = recipe['length'] / (paint[:, 2].max() - paint[:, 2].min())
     wheels = [c for c in chunks if ROLE_LAYER[c.role] == 'wheel']
     if not wheels:
@@ -202,8 +299,44 @@ def to_game_space(chunks, recipe):
     return s
 
 
+def adopt_wheel_parts(chunks):
+    """pieces that sit wholly inside a tyre's cylinder (rims, hubs, discs that share a material with the
+    body) become part of the wheel; needs the tyres to have a role already"""
+    tyres = [c for c in chunks if c.role == 'tyre']
+    if not tyres:
+        return
+    T = np.concatenate([c.P for c in tyres])
+    zmid = (T[:, 2].max() + T[:, 2].min()) / 2
+    cyl = []
+    for fx in (1, -1):
+        for fz in (1, -1):
+            t = T[((T[:, 0] > 0) == (fx > 0)) & ((T[:, 2] > zmid) == (fz > 0))]
+            lo, hi = t.min(axis=0), t.max(axis=0)
+            cyl.append(((lo + hi) / 2, ((hi[1] - lo[1]) + (hi[2] - lo[2])) / 4, (hi[0] - lo[0]) / 2))
+    out = []
+    for c in chunks:
+        if ROLE_LAYER[c.role] == 'wheel' or c.role in LAMP or c.opts.get('keep'):
+            out.append(c)
+            continue
+        tc = c.P.reshape(-1, 3, 3).mean(axis=1)
+        inside = np.zeros(len(tc), bool)
+        for ctr, r, hw in cyl:
+            inside |= (np.abs(tc[:, 0] - ctr[0]) < hw + 0.03) & (np.hypot(tc[:, 1] - ctr[1], tc[:, 2] - ctr[2]) < r * 0.93)
+        if inside.all():
+            c.role = 'rim'
+            out.append(c)
+        elif inside.mean() > 0.02 and c.role != 'paint':
+            a, b = c.take(np.repeat(inside, 3)), c.take(np.repeat(~inside, 3))
+            a.role = 'rim'
+            out += [a, b]
+        else:
+            out.append(c)
+    chunks[:] = out
+
+
 def split_wheels(chunks):
     """the four wheels by quadrant; keeps the front +X one, centred, and measures them all"""
+    adopt_wheel_parts(chunks)
     wheels = [c for c in chunks if ROLE_LAYER[c.role] == 'wheel']
     rest = [c for c in chunks if ROLE_LAYER[c.role] != 'wheel']
     tyre = np.concatenate([c.P for c in wheels if c.role == 'tyre'] or [c.P for c in wheels])
@@ -216,10 +349,8 @@ def split_wheels(chunks):
             for fz in (1, -1):
                 sel = ((tc[:, 0] > 0) == (fx > 0)) & ((tc[:, 2] > zmid) == (fz > 0))
                 if sel.any():
-                    k = Chunk()
-                    k.name, k.role, k.col, k.part, k.opts = c.name, c.role, c.col, '', c.opts
-                    s3 = np.repeat(sel, 3)
-                    k.P, k.N = c.P[s3], c.N[s3]
+                    k = c.take(np.repeat(sel, 3))
+                    k.part = ''
                     quad.setdefault((fx, fz), []).append(k)
     if len(quad) != 4:
         raise SystemExit(f'expected wheels in four quadrants, found {sorted(quad)}')
@@ -264,8 +395,9 @@ def liners(info, dims):
     y, hl = dims['sill'] + 0.035, dims['length'] / 2 - 0.22
     quad((-hw, y, -hl), (hw, y, -hl), (hw, y, hl), (-hw, y, hl), (0, -1, 0))
     c = Chunk()
-    c.name, c.role, c.col, c.part, c.opts = 'liners', 'trim', (0.004, 0.004, 0.005), '', {}
+    c.name, c.role, c.part, c.opts = 'liners', 'trim', '', {}
     c.P, c.N = np.array(tris, float), np.array(nors, float)
+    c.C = np.tile(np.array((0.004, 0.004, 0.005)), (len(c.P), 1))
     return c
 
 
@@ -348,18 +480,26 @@ def decimate(P, C, target, angle=38):
 
 def build_layer(chunks, budget, min_piece):
     """merge chunks into one corner soup (P, N, C) within a triangle budget"""
-    use = []
-    for c in chunks:
-        d = np.linalg.norm(c.P.max(axis=0) - c.P.min(axis=0))
-        if d >= min_piece or c.role in LAMP:
-            use.append(c)
-    if not use:
-        return None
-    P = np.concatenate([c.P for c in use])
-    N = np.concatenate([c.N for c in use])
-    C = np.concatenate([np.tile(np.array(c.col, float), (len(c.P), 1)) for c in use])
-    if len(P) // 3 > budget:
-        P, N, C = decimate(P, C, budget)
+    for attempt in range(6):
+        use = []
+        for c in chunks:
+            d = np.linalg.norm(c.P.max(axis=0) - c.P.min(axis=0))
+            if d >= min_piece or (c.role in LAMP and attempt == 0):
+                use.append(c)
+        if not use:
+            return None
+        parts = []
+        for c in use:
+            # a rule's {"max": n} thins one over-detailed piece before it can eat the layer's budget
+            cap = c.opts.get('max')
+            parts.append(decimate(c.P, c.C, cap) if cap and len(c.P) // 3 > cap else (c.P, c.N, c.C))
+        P, N, C = (np.concatenate([q[i] for q in parts]) for i in range(3))
+        if len(P) // 3 > budget:
+            P, N, C = decimate(P, C, budget)
+        # loose islands put a floor under decimation: far away, leave out ever larger pieces instead
+        if len(P) // 3 <= budget * 1.5 or min_piece <= 0:
+            break
+        min_piece *= 1.5
     return P, N, C
 
 
@@ -424,7 +564,10 @@ def measure(rest, info):
     glass = np.concatenate(glass) if glass else paint[paint[:, 1] > np.percentile(paint[:, 1], 80)]
     r3 = lambda v: round(float(v), 3)
     top = paint[:, 1].max()
-    L = paint[:, 2].max() - paint[:, 2].min()
+    cab = glass[glass[:, 1] > top * 0.6]  # lamp covers are glass too, and sit lower
+    glass = cab if len(cab) > 30 else glass
+    ext = np.concatenate([c.P[:, 2] for c in rest if c.role == 'paint' or c.opts.get('extent')])
+    L = ext.max() - ext.min()
     low = paint[paint[:, 1] < top * 0.62]  # under the mirrors
     width = 2 * np.percentile(np.abs(low[:, 0]), 99.8)
 
@@ -491,6 +634,9 @@ def build(cid):
     scale = to_game_space(chunks, recipe)
     rest, wheel, info = split_wheels(chunks)
     dims = measure(rest, info)
+    for c in rest:
+        if c.role in LAMP:
+            log(f'  lamp {c.role:9} z {c.P[:, 2].min():6.2f}..{c.P[:, 2].max():5.2f}  {c.name}')
     if recipe.get('liners', True):
         rest.append(liners(info, dims))
     sw = steering(rest)
@@ -518,11 +664,27 @@ def build(cid):
                 name = f'{part + "." if part else ""}{layer}_lod{lod}'
                 meshes.append((name, P, n8, c8, idx))
                 tris[lod][name.split('_lod')[0]] = int(len(idx) // 3)
-        soup = far_wheel(dims['wheelR'], min(dims['tyreWidth'], dims['tyreWidthRear'])) if lod == 2 else build_layer(wheel, BUDGET[lod]['wheel'], MIN_PIECE[lod] * 0.4)
+        cal = [c for c in wheel if c.role == 'caliper']
+        if cal and lod == 0:
+            P, n8, c8, idx = index(*build_layer(cal, 2500, 0))
+            meshes.append(('caliper_lod0', P, n8, c8, idx))
+            tris[0]['caliper'] = int(len(idx) // 3)
+        spun = [c for c in wheel if c.role != 'caliper']
+        if lod == 2:
+            soup = far_wheel(dims['wheelR'], min(dims['tyreWidth'], dims['tyreWidthRear']))
+        else:
+            # the tyre keeps its own share, or a busy rim would take the budget and leave it lopsided
+            tyre, metal = [c for c in spun if c.role == 'tyre'], [c for c in spun if c.role != 'tyre']
+            n, mp = BUDGET[lod]['wheel'], MIN_PIECE[lod] * 0.4
+            if tyre and metal:
+                a, b = build_layer(tyre, int(n * 0.35), 0), build_layer(metal, int(n * 0.65), mp)
+                soup = tuple(np.concatenate([a[i], b[i]]) for i in range(3)) if b else a
+            else:
+                soup = build_layer(spun, n, mp)
         P, n8, c8, idx = index(*soup)
         meshes.append((f'wheel_lod{lod}', P, n8, c8, idx))
         tris[lod]['wheel'] = int(len(idx) // 3)
-    total = [sum(v for k, v in t.items() if k != 'wheel') + 4 * t['wheel'] for t in tris]
+    total = [sum(v for k, v in t.items() if k not in ('wheel', 'caliper')) + 4 * (t['wheel'] + t.get('caliper', 0)) for t in tris]
     manifest = {'id': cid, 'version': 1, 'dims': dims, 'scale': round(scale, 5), 'lamps': lamps(rest), 'steering': sw,
                 'parts': [p for p in parts if p], 'tris': tris, 'trisTotal': total,
                 'hasInterior': any(c.role == 'interior' for c in rest), 'credit': recipe.get('credit', {})}

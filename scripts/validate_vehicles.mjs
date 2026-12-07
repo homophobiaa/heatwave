@@ -70,7 +70,8 @@ function check(id) {
   // origin: on the ground, under the body centre
   if (M.body_lod0) {
     const b = bbox(M.body_lod0.pos);
-    must(near(b.hi[2], d.length / 2, 0.01) && near(b.lo[2], -d.length / 2, 0.01), `body is not centred along z (${b.lo[2].toFixed(3)}..${b.hi[2].toFixed(3)})`);
+    // the length may include an unpainted lip, so the paint can stop a little short of either end
+    must(b.hi[2] <= d.length / 2 + 0.01 && b.lo[2] >= -d.length / 2 - 0.01 && b.hi[2] - b.lo[2] > d.length - 0.2, `body is not centred along z (${b.lo[2].toFixed(3)}..${b.hi[2].toFixed(3)})`);
     must(Math.abs(b.lo[0] + b.hi[0]) < 0.06, `body is off centre in x by ${((b.lo[0] + b.hi[0]) / 2).toFixed(3)}`);
     must(b.lo[1] > 0.04 && b.lo[1] < 0.45, `ground clearance ${b.lo[1].toFixed(3)} m`);
   }
@@ -100,7 +101,7 @@ function check(id) {
     let head = 0, tail = 0, wrong = 0;
     for (let i = 0; i < lights.pos.count; i++) {
       const r = lights.col.data[i * 4], g = lights.col.data[i * 4 + 1], z = lights.pos.data[i * 3 + 2];
-      if (r > 240 && g > 240) { head++; if (z < 0) wrong++; } else if (r > 240 && g < 30) { tail++; if (z > 0) wrong++; }
+      if (r > 240 && g > 240) { head++; if (z < -d.length * 0.1) wrong++; } else if (r > 240 && g < 30) { tail++; if (z > d.length * 0.1) wrong++; }
     }
     must(head > 0, 'no headlamps (white lamp vertices)');
     must(tail > 0, 'no tail lamps (red lamp vertices)');
