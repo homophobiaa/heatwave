@@ -50,6 +50,10 @@ const RELAX = 0.7;
 
 /** blend-space points: idle, walk, jog, sprint */
 const LOCO = ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
+/** clips during which the mouth moves */
+const TALKING = new Set(['Idle_Talking_Loop', 'Sitting_Talking_Loop', 'Idle_TalkingPhone_Loop']);
+/** seconds between blinks (min + random), and how far the jaw drops while talking (0..1) */
+const BLINK_MIN = 2, BLINK_VAR = 4, MOUTH_OPEN = 0.75;
 
 export class Human {
   /** dev: the posture pass on/off */
@@ -83,6 +87,14 @@ export class Human {
   private bindQ: Float32Array;
   /** procedural: spine pitch (rad, + up), arm kick (rad), head yaw (rad) */
   pitch = 0; kick = 0; lookYaw = 0;
+  /** 0..1 how much the mouth moves as if speaking (talking idles add their own) */
+  talk = 0;
+  /** resting smile 0..1 (each person gets their own) */
+  smile = Math.random() * 0.35;
+  private blinkIn = 1 + Math.random() * 4;
+  private blinkT = -1;
+  private talkT = Math.random() * 10;
+  private face: { inf: number[]; l: number; r: number; m: number; s: number } | null = null;
   /** walking backwards: the stepping clips run in reverse, so the feet keep pace going back */
   back = false;
   /**
@@ -329,6 +341,7 @@ export class Human {
     if (this.lift) pel.position.y += this.lift / sc;
     if (this.dip) pel.position.y -= this.dip / sc;
     this.swayT += dt * this.swayRate;
+    this.expressions(dt);
     this.relaxHands();
     this.procedural();
     // feet need world positions; without them the renderer updates the matrices before drawing
@@ -431,6 +444,40 @@ export class Human {
       if (nk) { nk.updateMatrixWorld(true); this.turn(nk, up, this.lookYaw * 0.4); }
       if (hd) { hd.updateMatrixWorld(true); this.turn(hd, up, this.lookYaw * 0.6); }
     }
+  }
+
+  /**
+   * The face (morph targets baked from MakeHuman's expression units): blinks every few seconds
+   * (sometimes twice), a mouth that moves in syllables while talking, and a resting smile.
+   */
+  private expressions(dt: number) {
+    if (this.face === null) {
+      const m = this.inst.mesh, d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
+      if (!d || !inf || d.blink_l === undefined) { this.face = { inf: [], l: -1, r: -1, m: -1, s: -1 }; return; }
+      this.face = { inf, l: d.blink_l, r: d.blink_r, m: d.mouth ?? -1, s: d.smile ?? -1 };
+    }
+    const f = this.face;
+    if (f.l < 0) return;
+    // blink: 60 ms down, 90 ms up
+    this.blinkIn -= dt;
+    if (this.blinkIn <= 0) { this.blinkT = 0; this.blinkIn = Math.random() < 0.15 ? 0.25 : BLINK_MIN + Math.random() * BLINK_VAR; }
+    let b = 0;
+    if (this.blinkT >= 0) {
+      this.blinkT += dt;
+      b = this.blinkT < 0.06 ? this.blinkT / 0.06 : Math.max(0, 1 - (this.blinkT - 0.06) / 0.09);
+      if (this.blinkT > 0.15) this.blinkT = -1;
+    }
+    f.inf[f.l] = f.inf[f.r] = b;
+    // talking: syllables (two beating rates) with pauses between phrases
+    const talking = Math.max(this.talk, TALKING.has(this.playing ?? '') || (this.loco && TALKING.has(this.idle) && this.speed < 0.3) ? 1 : 0);
+    let mo = 0;
+    if (talking > 0) {
+      this.talkT += dt;
+      const t = this.talkT, phrase = Math.sin(t * 0.9) > -0.35 ? 1 : 0;
+      mo = talking * phrase * Math.max(0, 0.5 * Math.sin(t * 13) + 0.35 * Math.sin(t * 7.3 + 1) + 0.1) * MOUTH_OPEN;
+    }
+    if (f.m >= 0) f.inf[f.m] += (mo - f.inf[f.m]) * (1 - Math.exp(-dt * 25));
+    if (f.s >= 0) f.inf[f.s] = this.smile;
   }
 
   /** turn the spine back towards upright (see UPRIGHT_*) */
