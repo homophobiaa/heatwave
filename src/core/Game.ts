@@ -181,7 +181,7 @@ export class Game {
     this.chase = new ChaseCamera(this.camera, this.world.colliders);
     progress(0.76, 'Drawing the map');
     await paint();
-    const base = createBaseMap(this.world.net, this.world.colliders);
+    const base = await createBaseMap(this.world.net, this.world.colliders, paint);
     this.minimap = new Minimap($('minimap') as HTMLCanvasElement, base);
     this.router = new Router(this.world.net);
     this.bigmap = new BigMap(base, this.world.net, districtAt);

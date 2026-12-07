@@ -110,12 +110,14 @@ export class Props {
     return this.hits.some((h) => h.tag === 'reserved');
   }
 
-  build() {
+  /** `pause` lets the loading screen repaint between streets */
+  async build(pause: () => Promise<void> = async () => {}) {
     const net = this.net, r = this.rng;
     const lamps: Inst[] = [], palmsStreet: { x: number; z: number; s: number }[] = [];
     const benches: Inst[] = [], bins: Inst[] = [], hydrants: Inst[] = [], meters: Inst[] = [];
     const hwLamps: Inst[] = [];
     for (const e of net.edges) {
+      await pause();
       const k = KINDS[e.kind];
       const tA = net.nodes[e.a].trim + 6, tB = net.nodes[e.b].trim + 6;
       if (e.length - tA - tB < 4) continue;

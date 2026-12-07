@@ -7,7 +7,7 @@ export interface BaseMap { canvas: HTMLCanvasElement; scale: number }
 export interface Pt { x: number; z: number }
 
 /** Renders the detailed paper map once: land use, water depth, buildings, roads, bridges */
-export function createBaseMap(net: RoadNetwork, col: StaticColliders): BaseMap {
+export async function createBaseMap(net: RoadNetwork, col: StaticColliders, pause: () => Promise<void> = async () => {}): Promise<BaseMap> {
   const N = 4096;
   const scale = N / (WORLD_HALF * 2);
   const canvas = document.createElement('canvas');
@@ -15,7 +15,8 @@ export function createBaseMap(net: RoadNetwork, col: StaticColliders): BaseMap {
   const g = canvas.getContext('2d')!;
   const R = 1024;
   const img = g.createImageData(R, R);
-  for (let j = 0; j < R; j++)
+  for (let j = 0; j < R; j++) {
+    if (j % 64 === 0) await pause();
     for (let i = 0; i < R; i++) {
       const x = -WORLD_HALF + ((i + 0.5) / R) * WORLD_HALF * 2;
       const z = -WORLD_HALF + ((j + 0.5) / R) * WORLD_HALF * 2;
@@ -34,6 +35,8 @@ export function createBaseMap(net: RoadNetwork, col: StaticColliders): BaseMap {
       const k = (j * R + i) * 4;
       img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
     }
+  }
+  await pause();
   const tmp = document.createElement('canvas');
   tmp.width = tmp.height = R;
   tmp.getContext('2d')!.putImageData(img, 0, 0);

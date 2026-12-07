@@ -118,12 +118,12 @@ export class World {
     progress(0.24, 'Raising Art Deco hotels');
     await tick();
     const bs = new BuildingSystem(this.net, this.colliders, spots);
-    bs.generate();
+    await bs.generate(tick);
     this.buildingCount = bs.count;
     this.group.add(bs.group);
     progress(0.38, 'Lighting neon');
     await tick();
-    this.props.build();
+    await this.props.build(tick);
     this.group.add(this.props.group);
     progress(0.44, 'Planting palms and trees');
     await tick();

@@ -110,9 +110,11 @@ export class BuildingSystem {
     this.fbox(b, x, y, z, sx, sy, sz, ang, color, null, faces);
   }
 
-  generate() {
+  /** lay out every lot; `pause` lets the loading screen repaint between streets */
+  async generate(pause: () => Promise<void> = async () => {}) {
     const net = this.net;
     for (const e of net.edges) {
+      await pause();
       const k = KINDS[e.kind];
       if (e.elevated) continue;
       const tA = net.nodes[e.a].trim + 4, tB = net.nodes[e.b].trim + 4;
@@ -140,6 +142,7 @@ export class BuildingSystem {
         }
       }
     }
+    await pause();
     this.finish();
   }
 
