@@ -92,7 +92,6 @@ export const CAR_CONFIG = {
   powerBrakeRearGrip: 0.3, // rear lateral grip while throttle + brake spin the rear wheels
   powerBrakeYaw: 1.9, // rad/s the tail swings at full lock during a low-speed power-brake
   powerBrakeSpinUp: 1.3, // s for a power-brake to build up from a gentle swing to full donut speed
-  donutSteerWobble: 0.55, // rad the front wheels swing back towards centre/opposite lock in a donut (visual only)
   powerBrakeCreep: 2.2, // m/s forward creep at full lock during a power-brake
   powerBrakePivotSpeed: 9, // m/s above which the power-brake is pure tyre physics (no pivot assist)
 

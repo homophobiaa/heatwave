@@ -61,8 +61,7 @@ export class VehiclePhysics {
   braking = false;
   powerBrake = false; // throttle + brake held together
   private pbTime = 0; // seconds the power-brake has been held
-  steerVisual = 0; // front wheel angle shown on the model (steer plus a driver's corrections in a donut)
-  private steerWobble = 0;
+  steerVisual = 0; // front wheel angle shown on the model
   landed = 0;
   /**
    * Parked and immobilised (tuning bay, showroom): no tyre, drive, brake or slope forces act,
@@ -538,15 +537,7 @@ export class VehiclePhysics {
     }
 
     // ---------- wheels ----------
-    // visual only: in a donut the driver now and then eases off the lock / catches the slide
-    let wob = 0;
-    if (pb) {
-      const t = this.pbTime;
-      const burst = Math.sin(t * 1.9) + 0.6 * Math.sin(t * 4.3 + 1) - 0.5; // irregular, positive now and then
-      wob = -Math.sign(this.steer || inp.steer) * C.donutSteerWobble * pbRamp * Math.max(0, burst);
-    }
-    this.steerWobble = moveTowards(this.steerWobble, wob, dt * 2.5);
-    this.steerVisual = clamp(this.steer + this.steerWobble, -0.75, 0.75);
+    this.steerVisual = this.steer;
     const fwdSpin = this.vLong / C.wheelRadius;
     const spinBoost = this.wheelspinAmt * 40 * Math.sign(this.throttle) * (this.gear === 0 ? -1 : 1);
     const lock = hb && onGround ? 0 : 1;
