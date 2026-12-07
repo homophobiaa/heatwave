@@ -99,6 +99,25 @@ const STRAFE_TWIST = 1.2, STRAFE_FLIP = 0.17;
 const TURN_STEP_MIN = 1.2, TURN_STEP_GAIN = 0.35, TURN_STEP_MAX = 0.9;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** where the support hand's wrist goes on each gun (gun space: +Z barrel, +Y up, metres before scaling) */
+const SUPPORT: Record<WeaponId, THREE.Vector3> = {
+  pistol: new THREE.Vector3(-0.01, -0.01, -0.04),
+  smg: new THREE.Vector3(0.01, -0.02, 0.2),
+  shotgun: new THREE.Vector3(0.01, -0.01, 0.34),
+  rpg: new THREE.Vector3(0, -0.03, 0.32),
+};
+/** how far the support hand's fingers close round the gun when aiming (0..1) */
+const SUPPORT_CURL = 0.65;
+/** a shouldered long gun's grip hand: this far ahead of the shoulder along the aim, below and in (m) */
+const SHOULDER = { fwd: 0.3, down: 0.1, inward: 0.05 };
+/** at rest the gun hand sits low in front (ahead of, below and in from the shoulder, m), muzzle pitched down (rad) */
+const LOW_READY = { fwd: 0.3, down: 0.42, inward: 0.12, pitch: -0.6 };
+/** the guns sit rolled a quarter turn in the skinned hand, so the palm wraps the grip */
+const GRIP_ROLL = Math.PI / 2;
+const _hgF = new THREE.Vector3(), _hgA = new THREE.Vector3(), _hgB = new THREE.Vector3(), _hgD = new THREE.Vector3(), _hgE = new THREE.Vector3();
+const _hgC2 = new THREE.Vector3();
+const _hgQ = new THREE.Quaternion(), _hgC = new THREE.Quaternion(), _hgR = new THREE.Quaternion(), _hgR2 = new THREE.Quaternion(), _hgI = new THREE.Quaternion();
+
 export class CharacterVisual {
   /** the realistic people, once loaded: every visual (player, staff) moves onto a skinned body */
   static people: People | null = null;
@@ -189,6 +208,7 @@ export class CharacterVisual {
     let kind: PersonKind | null = this.isPlayer ? P.player : null;
     if (!kind) kind = P.kinds[(CharacterVisual.staffN++ * 7) % P.kinds.length];
     if (!kind) return;
+    this.guns.forEach((g) => (g.rotation.z = GRIP_ROLL));
     const h = new Human(P, kind);
     this.human = h;
     this.bones[0].visible = false;
@@ -297,16 +317,70 @@ export class CharacterVisual {
     // the clips keep hands open: close the gun hand around the grip, and both into fists on guard
     const fist = Math.min(1, this.guard * 1.15);
     h.curlR = this.weapon ? 1 : fist;
-    h.curlL = this.weapon ? (rp && rp.carry && rw > 0.3 ? 0.55 : 0) : fist;
+    // aiming, the support hand closes round the grip or foregrip it holds
+    h.curlL = this.weapon ? (rp && rp.carry && rw > 0.3 ? 0.55 : SUPPORT_CURL * a) : fist;
     h.ground = CharacterVisual.ground && !airborne && climb < 0 ? this.groundFn : null;
     h.update(dt);
+    if (this.weapon && rw < 0.98) this.holdGun(h, a, 1 - rw);
+  }
+
+  /**
+   * Aiming, after the clips: the gun hand turns so the barrel lies along the aim (heading, pitch and
+   * recoil) with the gun upright, whatever the retargeted clip left; then the other hand reaches for
+   * its support point on the gun (round the grip for the pistol, under the barrel for the others).
+   * w blends it in with the aim.
+   */
+  private holdGun(h: Human, a: number, w: number) {
+    const gun = this.guns.get(this.weapon!);
+    const hand = h.bone('hand_r');
+    if (!gun || !hand) return;
+    this.root.updateMatrixWorld(true);
+    // aim: along the aim with recoil; at rest: low ready, the muzzle down in front
+    const p = THREE.MathUtils.lerp(LOW_READY.pitch, this.aimPitch + this.kick * 0.5, a), yaw = this.root.rotation.y;
+    const F = _hgF.set(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p));
+    // where the gun hand's wrist goes: low ready at rest; aiming, long guns come back into the
+    // shoulder and the pistol stays where the clip holds it at arm's length
+    const long = this.weapon !== 'pistol';
+    if (long || a < 0.999) {
+      const sh = h.bone('upperarm_r').getWorldPosition(_hgB);
+      const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const now = hand.getWorldPosition(_hgD);
+      const aimT = long ? _hgE.copy(sh).addScaledVector(F, SHOULDER.fwd).add(_hgA.set(rx * SHOULDER.inward, -SHOULDER.down, rz * SHOULDER.inward)) : _hgE.copy(now);
+      const restT = _hgA.copy(sh).add(_hgC2.set(fx * LOW_READY.fwd + rx * LOW_READY.inward, -LOW_READY.down, fz * LOW_READY.fwd + rz * LOW_READY.inward));
+      const t = restT.lerp(aimT, a);
+      h.reachArm('r', now.lerp(t, w));
+    }
+    const qg = gun.getWorldQuaternion(_hgQ);
+    const cur = _hgA.set(0, 0, 1).applyQuaternion(qg);
+    const C = _hgC.setFromUnitVectors(cur, F);
+    // roll the gun upright about the barrel
+    const up = _hgB.set(0, 1, 0).applyQuaternion(qg).applyQuaternion(C);
+    up.addScaledVector(F, -up.dot(F)).normalize();
+    const want = _hgD.set(0, 1, 0).addScaledVector(F, -F.y).normalize();
+    const roll = Math.atan2(_hgE.crossVectors(up, want).dot(F), up.dot(want));
+    C.premultiply(_hgR.setFromAxisAngle(F, roll));
+    C.slerp(_hgI, 1 - w);
+    // hand world rotation -> C * it, back into the hand's parent space
+    const qh = hand.getWorldQuaternion(_hgR2);
+    hand.parent!.getWorldQuaternion(_hgQ);
+    hand.quaternion.copy(_hgQ.invert().multiply(C.multiply(qh)));
+    hand.updateMatrixWorld(true);
+    if (a < 0.02) return;
+    // support hand
+    const sp = SUPPORT[this.weapon!];
+    gun.updateMatrixWorld(true);
+    const t = _hgA.copy(sp).applyMatrix4(gun.matrixWorld);
+    const lh = h.bone('hand_l');
+    if (!lh) return;
+    const now = lh.getWorldPosition(_hgB);
+    h.reachArm('l', now.lerp(t, w * a));
   }
   /** c: 0 open .. 1 clenched, eased; the open hand's fingers draw in, then the fist takes over */
   private fists: { fist: THREE.Object3D; open: THREE.Object3D; c: number; wait: number; flex: number; hold: number }[] = [];
 
   setWeapon(id: WeaponId | null) {
     this.weapon = id;
-    if (id && !this.guns.has(id)) { const g = buildGun(id); this.guns.set(id, g); this.hand.add(g); }
+    if (id && !this.guns.has(id)) { const g = buildGun(id); if (this.human) g.rotation.z = GRIP_ROLL; this.guns.set(id, g); this.hand.add(g); }
     this.guns.forEach((g, k) => (g.visible = k === id));
     if (id && !this.props.has(id)) { const m = buildReloadProp(id); this.props.set(id, m); this.offHand.add(m); }
     this.props.forEach((m, k) => (m.visible = k === id));

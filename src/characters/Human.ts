@@ -620,6 +620,14 @@ export class Human {
     }
   }
 
+  /** put an arm's wrist (the hand bone) at a world point, keeping the hand's world rotation */
+  reachArm(side: 'l' | 'r', target: THREE.Vector3) {
+    const a = this.bone(`upperarm_${side}`), b = this.bone(`lowerarm_${side}`), c = this.bone(`hand_${side}`);
+    if (!a || !b || !c) return;
+    a.updateMatrixWorld(true);
+    this.twoBone(a, b, c, target);
+  }
+
   private twoBone(a: THREE.Bone, b: THREE.Bone, c: THREE.Bone, target: THREE.Vector3) {
     const footQ = c.getWorldQuaternion(_fq);
     const pa = a.getWorldPosition(_pa), pb = b.getWorldPosition(_pb), pc = c.getWorldPosition(_pc);
