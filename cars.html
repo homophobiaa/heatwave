@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>HEATWAVE · vehicle inspector</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font: 12px/1.35 system-ui, sans-serif; color: #eee; }
+      canvas { display: block; }
+      #panel { position: fixed; top: 0; left: 0; bottom: 0; width: 270px; overflow-y: auto; background: rgba(12, 10, 20, 0.88); padding: 8px 10px; box-sizing: border-box; }
+      #panel h3 { margin: 10px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #ff7ac6; }
+      #panel label { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+      #panel label span { width: 78px; flex: none; color: #bbb; }
+      #panel select, #panel input[type=range] { flex: 1; min-width: 0; }
+      #panel button { margin: 2px 2px 2px 0; background: #2b2340; color: #eee; border: 1px solid #4b3d70; border-radius: 3px; padding: 3px 7px; cursor: pointer; }
+      #panel button.on { background: #ff4fa8; border-color: #ff7ac6; }
+      #stats { position: fixed; top: 6px; right: 8px; background: rgba(0, 0, 0, 0.6); padding: 6px 8px; white-space: pre; font: 11px/1.3 ui-monospace, monospace; }
+      #hint { position: fixed; bottom: 6px; right: 8px; color: #999; }
+    </style>
+  </head>
+  <body>
+    <div id="panel"></div>
+    <div id="stats"></div>
+    <div id="hint">drag: orbit · right-drag: pan · wheel: zoom</div>
+    <script type="module" src="/src/dev/carInspector.ts"></script>
+  </body>
+</html>

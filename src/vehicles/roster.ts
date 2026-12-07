@@ -150,7 +150,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'a340', make: 'AMW', model: '340xi', class: 'executive', price: 62000,
     blurb: 'The everyday executive express: turbo straight six, all-wheel drive and quick on any road.',
-    shape: body('sedan', 4.71, 1.83, 1.44, 2.85, 0.34, { tail: 0.97, deck: 1.0, nose: 0.76, hood: 0.93, belt: 0.99, cabinFront: 1.005, cabinRear: -1.505, windshield: 0.88, fastback: 0.7, style: { front: 'kidney', head: 'slim', rear: 'split', brightTrim: false, exhaust: 2, kidney: 1.2 } }),
+    shape: body('sedan', 4.71, 1.83, 1.44, 2.85, 0.34, { baked: 'g20', tail: 0.97, deck: 1.0, nose: 0.76, hood: 0.93, belt: 0.99, cabinFront: 1.005, cabinRear: -1.505, windshield: 0.88, fastback: 0.7, style: { front: 'kidney', head: 'slim', rear: 'split', brightTrim: false, exhaust: 2, kidney: 1.2 } }),
     spec: { mass: 1745, frontWeight: 0.52, cgHeight: 0.5, powerKw: 285, torqueNm: 500, curve: 'turbo', idleRpm: 700, redline: 7000, gears: [5.25, 3.36, 2.17, 1.72, 1.32, 1.0, 0.82, 0.64], finalDrive: 2.81, shiftTime: 0.15, drive: 'AWD', frontShare: 0.35, topSpeed: 250, mu: 1.06, brakeG: 1.02, steer: 0.6, downforce: 0.4, roll: 1.1, drift: 0.5, tc: 0.65 },
     audio: eng(6, 'I', 'turbo', 700, 7000),
     traffic: { weight: 3, districts: { downtown: 1.4, marina: 1.3, residential: 1.1 }, paints: [...LUXURY, 0x1d4fa0, 0xe8e8ea], customChance: 0.08 },
@@ -158,7 +158,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'r3comp', make: 'AMW', model: 'R3 Competition', class: 'sports', price: 88000,
     blurb: 'Tall kidneys, wide arches and a twin-turbo six. Rear drive, and it does not apologise.',
-    shape: body('sedan', 4.794, 1.903, 1.418, 2.857, 0.34, { frontAxle: 1.537, rearAxle: -1.32, track: 1.62, tail: 0.97, deck: 1.0, nose: 0.76, hood: 0.94, belt: 1.0, cabinFront: 0.55, cabinRear: -1.84, windshield: 0.95, fastback: 0.62, flare: 0.05, scoop: true,
+    shape: body('sedan', 4.794, 1.903, 1.418, 2.857, 0.34, { baked: 'g80', frontAxle: 1.537, rearAxle: -1.32, track: 1.62, tail: 0.97, deck: 1.0, nose: 0.76, hood: 0.94, belt: 1.0, cabinFront: 0.55, cabinRear: -1.84, windshield: 0.95, fastback: 0.62, flare: 0.05, scoop: true,
       model: 'g80', wheel: { style: 9, rimR: 0.2413, width: 0.28, color: 0x45484e },
       style: { front: 'kidney', head: 'slim', rear: 'split', brightTrim: false, exhaust: 2, kidney: 2.4, splitter: true, diffuser: true, spoiler: 2 } }),
     spec: { mass: 1730, frontWeight: 0.52, cgHeight: 0.5, powerKw: 375, torqueNm: 650, curve: 'turbo', idleRpm: 750, redline: 7200, gears: AT8, finalDrive: 3.15, shiftTime: 0.12, drive: 'RWD', topSpeed: 290, mu: 1.15, brakeG: 1.1, steer: 0.6, downforce: 0.6, roll: 0.95, drift: 0.85, tc: 0.45 },
@@ -273,7 +273,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'jarl', make: 'Kvist', model: 'Jarl', class: 'hyper', price: 2800000,
     blurb: 'A Swedish hypercar with a nine-speed gearbox, a giant wing and about 1,300 horsepower.',
-    shape: body('mid', 4.61, 2.03, 1.21, 2.7, 0.355, { frontAxle: 1.325, rearAxle: -1.375, track: 1.68, model: 'jesko', wheel: { style: 8, rimR: 0.2667, width: 0.32, color: 0x22252a }, cabinFront: 1.0, cabinRear: -1.0, windshield: 1.05, fastback: 1.2, nose: 0.48, hood: 0.78, deck: 0.98, tail: 0.98, roofWidth: 0.52, frontTaper: 0.24, rearTaper: 0.08, flare: 0.05, style: { front: 'intake', head: 'slim', rear: 'bar', exhaust: 3, spoiler: 5, louvres: true } }),
+    shape: body('mid', 4.61, 2.03, 1.21, 2.7, 0.355, { baked: 'jesko', frontAxle: 1.325, rearAxle: -1.375, track: 1.68, model: 'jesko', wheel: { style: 8, rimR: 0.2667, width: 0.32, color: 0x22252a }, cabinFront: 1.0, cabinRear: -1.0, windshield: 1.05, fastback: 1.2, nose: 0.48, hood: 0.78, deck: 0.98, tail: 0.98, roofWidth: 0.52, frontTaper: 0.24, rearTaper: 0.08, flare: 0.05, style: { front: 'intake', head: 'slim', rear: 'bar', exhaust: 3, spoiler: 5, louvres: true } }),
     spec: { mass: 1420, frontWeight: 0.42, cgHeight: 0.42, powerKw: 955, torqueNm: 1000, curve: 'turbo', idleRpm: 1000, redline: 8500, gears: [3.0, 2.4, 1.95, 1.6, 1.35, 1.15, 0.98, 0.84, 0.72], finalDrive: 3.3, shiftTime: 0.05, drive: 'RWD', topSpeed: 410, mu: 1.3, brakeG: 1.35, steer: 0.6, downforce: 2.5, roll: 0.7, drift: 0.6, tc: 0.6 },
     audio: eng(8, 'V', 'twin-turbo', 1000, 8500),
     traffic: { weight: 0.04, districts: { beach: 3, marina: 3 }, paints: [WHITE, 0x2a2d33, 0xff6a00, 0x1d6fd8, 0xd9d9d9] },
@@ -325,7 +325,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'pulse', make: 'Hanseo', model: 'Pulse 5 N', class: 'electric', price: 67000,
     blurb: 'A pixel-lit electric hot hatch with fake gearshifts, a drift mode and a lot of attitude.',
-    shape: body('hatch', 4.715, 1.94, 1.585, 3.0, 0.363, { frontAxle: 1.4675, rearAxle: -1.5325, track: 1.645, model: 'ioniq5n', wheel: { style: 5, rimR: 0.2667, width: 0.29, color: 0x2b2d31 }, cabinFront: 0.85, cabinRear: -2.2, windshield: 0.9, fastback: 0.4, hood: 1.0, nose: 0.8, belt: 1.03, deck: 1.06, tail: 1.04, squareness: 0.18, frontTaper: 0.1, rearTaper: 0.03, flare: 0.04, style: { front: 'blank', head: 'strip', rear: 'bar', exhaust: 0, spoiler: 2, splitter: true, diffuser: true, skirts: true } }),
+    shape: body('hatch', 4.715, 1.94, 1.585, 3.0, 0.363, { baked: 'ioniq5n', frontAxle: 1.4675, rearAxle: -1.5325, track: 1.645, model: 'ioniq5n', wheel: { style: 5, rimR: 0.2667, width: 0.29, color: 0x2b2d31 }, cabinFront: 0.85, cabinRear: -2.2, windshield: 0.9, fastback: 0.4, hood: 1.0, nose: 0.8, belt: 1.03, deck: 1.06, tail: 1.04, squareness: 0.18, frontTaper: 0.1, rearTaper: 0.03, flare: 0.04, style: { front: 'blank', head: 'strip', rear: 'bar', exhaust: 0, spoiler: 2, splitter: true, diffuser: true, skirts: true } }),
     spec: { mass: 2200, frontWeight: 0.52, cgHeight: 0.52, powerKw: 478, torqueNm: 770, curve: 'electric', idleRpm: 0, redline: 21000, gears: [1], finalDrive: 10.6, shiftTime: 0, drive: 'AWD', frontShare: 0.4, topSpeed: 260, mu: 1.1, brakeG: 1.08, steer: 0.6, downforce: 0.5, roll: 1.05, drift: 0.75, tc: 0.5 },
     audio: ev(21000),
     traffic: { weight: 0.8, districts: { downtown: 1.5, residential: 1.1 }, paints: [0x6f8fa8, WHITE, BLACK, 0x9aa0a6, YELLOW, 0x3a4f2a], customChance: 0.1 },

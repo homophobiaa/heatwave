@@ -42,7 +42,7 @@ ROLE_LAYER = {'paint': 'body', 'glass': 'glass', 'trim': 'trim', 'chrome': 'chro
               'tyre': 'wheel', 'rim': 'wheel', 'disc': 'wheel'}
 # the light shaders tell lamps apart by (linear) vertex colour: see CarVisual.lightMat and Traffic
 LAMP = {'head': (1, 1, 1), 'indicator': (1, 0.6, 0), 'tail': (1, 0, 0), 'reverse': (0, 0.4, 0)}
-FLAT = {'tyre': (0.012, 0.012, 0.014), 'rim': (0.55, 0.57, 0.6), 'disc': (0.2, 0.2, 0.21), 'chrome': (1, 1, 1)}
+FLAT = {'tyre': (0.012, 0.012, 0.014), 'rim': (0.33, 0.34, 0.36), 'disc': (0.2, 0.2, 0.21), 'chrome': (1, 1, 1)}
 # triangle budgets per level of detail; interior and steering wheel exist only at lod 0
 BUDGET = [
     {'body': 90000, 'glass': 8000, 'trim': 50000, 'chrome': 16000, 'lights': 12000, 'interior': 40000, 'swheel': 3000, 'wheel': 16000},
@@ -269,6 +269,34 @@ def liners(info, dims):
     return c
 
 
+def far_wheel(r, w, rim=0.66):
+    """the wheel far away: a plain drum with a rim-coloured face (a decimated spoked wheel is only shards)"""
+    P, N, C = [], [], []
+    seg, hw, rr = 14, w / 2, r * rim
+    tyre, face = FLAT['tyre'], FLAT['rim']
+
+    def tri(a, b, c, n, col):
+        P.extend((a, b, c)); N.extend((n, n, n)); C.extend((col, col, col))
+
+    for i in range(seg):
+        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        c0, s0, c1, s1 = math.cos(a0), math.sin(a0), math.cos(a1), math.sin(a1)
+        am = (a0 + a1) / 2
+        n = (0, math.cos(am), math.sin(am))
+        # tread
+        tri((-hw, r * c0, r * s0), (hw, r * c1, r * s1), (hw, r * c0, r * s0), n, tyre)
+        tri((-hw, r * c0, r * s0), (-hw, r * c1, r * s1), (hw, r * c1, r * s1), n, tyre)
+        for sx in (1, -1):
+            x = sx * hw
+            ring = [(x, r * c0, r * s0), (x, r * c1, r * s1), (x, rr * c1, rr * s1), (x, rr * c0, rr * s0)]
+            disc = [(x, rr * c0, rr * s0), (x, rr * c1, rr * s1), (x, 0, 0)]
+            if sx < 0:
+                ring, disc = ring[::-1], disc[::-1]
+            tri(ring[0], ring[2], ring[1], (sx, 0, 0), tyre); tri(ring[0], ring[3], ring[2], (sx, 0, 0), tyre)
+            tri(disc[0], disc[2], disc[1], (sx, 0, 0), face if sx > 0 else tyre)
+    return np.array(P, float), np.array(N, float), np.array(C, float)
+
+
 def weld(P, C):
     """corner soup -> unique positions and faces (for decimation)"""
     q = np.round(P / 2e-4).astype(np.int64)
@@ -479,7 +507,7 @@ def build(cid):
             for layer in BODY_LAYERS:
                 if layer not in BUDGET[lod]:
                     continue
-                cs = [c for c in rest if ROLE_LAYER[c.role] == layer and (c.part == part or lod > 0)]
+                cs = [c for c in rest if ROLE_LAYER[c.role] == layer and (c.part == part or lod > 0) and not (lod == 2 and c.name == 'liners')]
                 if not cs:
                     continue
                 share = BUDGET[lod][layer] if not part else max(600, BUDGET[lod][layer] // 6)
@@ -490,7 +518,8 @@ def build(cid):
                 name = f'{part + "." if part else ""}{layer}_lod{lod}'
                 meshes.append((name, P, n8, c8, idx))
                 tris[lod][name.split('_lod')[0]] = int(len(idx) // 3)
-        P, n8, c8, idx = index(*build_layer(wheel, BUDGET[lod]['wheel'], MIN_PIECE[lod] * 0.4))
+        soup = far_wheel(dims['wheelR'], min(dims['tyreWidth'], dims['tyreWidthRear'])) if lod == 2 else build_layer(wheel, BUDGET[lod]['wheel'], MIN_PIECE[lod] * 0.4)
+        P, n8, c8, idx = index(*soup)
         meshes.append((f'wheel_lod{lod}', P, n8, c8, idx))
         tris[lod]['wheel'] = int(len(idx) // 3)
     total = [sum(v for k, v in t.items() if k != 'wheel') + 4 * t['wheel'] for t in tris]

@@ -13,7 +13,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "validate:cars": "node scripts/validate_vehicles.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",

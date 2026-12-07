@@ -434,7 +434,7 @@ export class CarVisual {
         void main(){
           vec3 c;
           if (vC.r > 0.9 && vC.g > 0.9) c = uHeadCol * (0.9 + uHead * 4.0);
-          else if (vC.r > 0.9 && vC.g > 0.3) c = vec3(1.0, 0.45, 0.05) * (0.7 + uHead * 0.6);
+          else if (vC.r > 0.9 && vC.g > 0.15) c = vec3(1.0, 0.45, 0.05) * (0.7 + uHead * 0.6);
           else if (vC.r > 0.5) c = vec3(1.0, 0.04, 0.03) * ((0.9 + uHead * 0.8) * (1.0 - 0.72 * uSmoke) + uBrake * (5.0 - 1.5 * uSmoke));
           else c = vec3(1.0) * (0.25 + uRev * 5.0);
           gl_FragColor = vec4(c, 1.0);
