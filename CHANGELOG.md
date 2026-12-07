@@ -5,6 +5,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 ## Unreleased
 
 ### Real people
+- People fall like bodies now: a car, punch, shot or blast throws them into a ragdoll tumble that follows the hit. They lie where they land, then get up face-up or face-down depending on how they ended up, and walk back to where they were going.
+- The player can be knocked over too: by a long drop (about 4.5 m) or an explosion close by. You get up from where you land.
+- Motion-captured side steps, backward walking and running, and get-ups (CMU and 100STYLE). Feet no longer skate when running, sprinting or strafing.
 - People stand up straight: no more curved backs, pushed-out chests or arms held behind; hands rest open instead of clenched; clothes no longer poke through each other; skin and clothes no longer look faceted under indoor light.
 - The beach is full of real people: sunbathers on towels, people in striped beach chairs, and groups standing and chatting by the water.
 - Aiming while moving sideways or backwards now strafes and backpedals properly instead of sliding, and turning on the spot takes steps.

@@ -107,6 +107,10 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 
 **The loading screen shows work continuously; load time itself is unchanged.** (Owner: it looked frozen.) Compositor-driven spinner and shimmer, ~75 progress updates, per-model reporting in the slow car steps, `compileAsync`. Most of the ~18 s is generating car bodies (parked cars ~9.7 s, hero bodies ~3.6 s); baking them at build time is the suggested next step, not done yet.
 
+**Falls use a light Verlet ragdoll, then a motion-captured get-up chosen by how the body lies.** (Agent, for the owner's Phase 2 brief.) 17 points with a rigid torso and joint limits, written in the project rather than adding a physics engine, simulate only while a body is moving; the get-up is aligned to the body's pelvis and head direction and cross-faded in. Rejected: the CMU fall takes (a stunt dive and a rug-pull, nothing like being hit) and a full rigid-body library (weight and integration cost for a few bodies at a time). Known limit: the ragdoll collides with the ground only.
+
+**More motion capture comes from CMU and 100STYLE, imported in the browser.** (Agent.) Quaternius has no side steps, backward movement or face-down get-ups. CMU (free incl. commercial use, not resellable) gives the get-ups; 100STYLE (CC BY 4.0) gives clean single-actor side, backward and forward cycles. Each source is retargeted into the canonical format by `src/dev/animImport.ts`, with loops found automatically. Diagonal moves pick the nearest quadrant and twist the legs, because blending two actors' cycles slid up to 1.7 m/s.
+
 ## Strip club
 
 **Dancers are the existing bikini body made topless at load, not a new offline build.** (Owner asked for a GTA-style strip club with topless dancers, jiggle physics and a first-person lap dance.) Blender is not available on every machine, and the body already has textured skin under the bikini top: the top's triangles are dropped and the few holes cut under the cups are fanned closed. Repainting the atlas was tried and rejected: the atlas is fine, the patches were holes. Nudity is a setting (`gp.nudity`, on by default) so it can be turned off.

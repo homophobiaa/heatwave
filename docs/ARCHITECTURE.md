@@ -31,6 +31,7 @@ src/characters/
   Body.ts                  procedural body: bones, pivots, outfit parts (mask bits), three LODs
   Crowd.ts                 shader-skinned instanced crowd (gait + poses in GLSL), looks and palettes
   CharacterRig.ts          posable player body (bone hierarchy, gait, jump, aim, held gun)
+  Ragdoll.ts               Verlet ragdoll falls and the get-up that matches how the body lies
 src/weapons/
   Weapons.ts               weapon state, firing, hitscan against peds/traffic/colliders/ground
   WeaponFX.ts              pooled particles (additive + alpha), tracers, shared flash light
@@ -100,7 +101,8 @@ docs/                      design, architecture, decisions, roadmap, status, cre
 ## Characters
 
 - **Realistic people** (`src/characters/people.ts`, `Human.ts`, `retarget.ts`): `People.load` fetches `public/chars/` (one skinned glb and atlas set per person plus `anims.bin`) while the world builds, and returns null on any failure so the procedural bodies stay. `Human` poses one person per frame: a locomotion blend (idle, walk, jog, sprint, crouch; phase-locked, played at the speed-matched rate) or a single clip, cross-fades, masked overlays (aim, reload, punches), procedural spine pitch, recoil, head look, a leg kick, finger curl (`curlL`/`curlR`), and a foot pass: ground IK for kerbs plus foot locking (planted feet held with two-bone IK). `CharacterVisual.adopt` moves the player and staff onto `Human`; `Life` gives the nearest `crowd.nearMax` walkers a pooled `Human` and poses only those inside the camera frustum (set by `Game` each frame), with foot locking within 18 m.
-- Dev tools: `ftest()` (foot slide in m/s for the player and nearby pedestrians), `window.lab` (`src/dev/charLab.ts`, character renders and animation library export).
+- Dev tools: `ftest()` (foot slide in m/s for the player and nearby pedestrians), `window.lab` (`src/dev/charLab.ts`, character renders and animation library export), `window.anims` (`src/dev/animImport.ts`, motion-capture import from `mocapList.ts`), and the character inspector at `/inspect.html` (`src/dev/inspector.ts`, dev server only).
+- **Falls** (`Ragdoll.ts`): `Fall` owns a `Ragdoll` while a skinned body is down and then plays the get-up, rebasing the body (`Human.rebase`) onto where the clip ends. `Life` keeps one per knocked walker (the walker's spot follows the pelvis), and `OnFoot` one for the player (host: the visual root).
 
 - `Body.ts` builds one body out of tubes, blobs and boxes, every vertex tagged with a bone, a colour slot (skin, top, bottom, shoes, hair, accent) and an optional outfit part. Each look is a bit mask of parts plus packed colours, build and height, so every outfit shares one geometry per LOD.
 - `Crowd` draws pedestrians and beach-goers in three `InstancedMesh` LODs (near, medium, far; counts per quality preset in `QUALITY_PRESETS.crowd`). Per-instance attributes carry the look and animation state (gait phase, stand/walk/run blend, held pose, head yaw); the vertex shader hides masked parts, colours the slots, and poses the bones with forward kinematics. A matching depth material keeps shadows in step. `Life` only feeds positions and state each frame.

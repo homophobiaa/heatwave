@@ -8,6 +8,34 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+> **CHARACTER OVERHAUL PHASE 2 (fourth session, 2026-12-07; owner's brief "Character Overhaul: Phase 2 — Completion & Polish"). Progress log; keep it current.**
+>
+> **Done (committed and pushed; typecheck and build pass; checked in rendered frames and scripted runs, not played by hand):**
+> - **Motion capture added:** CMU get-ups (face up, face down, side), two falls and a stumble; 100STYLE "Neutral" backward walk and run, side steps and side runs (left is a mirror of right), plus a mocap forward walk and idle. Licences and credit text are in [ASSET_CREDITS](ASSET_CREDITS.md). They are imported in the browser by `src/dev/animImport.ts` (`anims.build()`) from the cut list in `src/dev/mocapList.ts`; `anims.bin` now holds 62 clips (1.2 MB). The import also repairs one-shot clips whose last frame had wrapped to the first.
+> - **Foot sliding, measured** in the inspector with the ftest method (a foot counts as planted when its ball is within 2.5 cm of its lowest point; slide is its mean horizontal speed while planted):
+>   - Root cause: the foot-lock sentinel bug that let feet skate whenever the contact height went negative.
+>   - Straight-line movement at any speed (1.5-6.8 m/s): 0-0.025 m/s, from 0.2-0.28 walking and 2+ sprinting.
+>   - Aiming while moving off-axis: suite mean 0.113. The remaining weak spot is about 70° off-axis at 1.5 m/s (0.26-0.38).
+>   - In game, `ftest()`: walk 0.01, sprint 0.26/0.
+>   - Directional steps choose the nearest of four mocap quadrants and twist the legs by the remainder.
+> - **Ragdoll falls** (`src/characters/Ragdoll.ts`, `RAGDOLL_CONFIG`):
+>   - The body is a Verlet ragdoll of 17 points with a rigid torso, forward-only knees, hip and fold limits, and soft "tone" springs; knees buckle on impact.
+>   - Once it lies still, the matching CMU get-up (face up or face down) starts from where and how it lies.
+>   - Checked in strips: shoves from front, back and side, car hit, side car hit, trip, and drops.
+>   - Cost, measured in the inspector: 0.03 ms a frame to simulate one body, 0.18 ms including posing the bones; bodies at rest skip both.
+> - **Pedestrians:** walkers with a skinned body fall as ragdolls from car hits, punches, shots and blasts. They get up where they land and walk back to the path. Cheap crowd bodies keep the rod topple. `ctest()` passes (7 rams, 12 approaches, no jumps or pass-through).
+> - **Player:** landing faster than 17 m/s (about a 4.5 m drop) or standing near an explosion knocks the player over. They lie for 1.1 s, get up, and take control again. No shooting, fighting or entering cars while down; none of it in water.
+> - **Dev character inspector** (`/inspect.html`, dev only):
+>   - Body: kind, locomotion speed and direction, clip player, falls.
+>   - Face: expression sliders.
+>   - Weapons: pose, aim, fire and reload.
+>   - Views: ground types, lighting presets, and overlays (skeleton, capsule, foot contacts and trail).
+>   - Tools: stats, pause and step, contact strips.
+>
+> **Partial / workarounds:** the CMU `Fall_*` takes are a stunt dive and a rug-pull, so falls use the ragdoll instead. Ragdolls collide only with the ground: props, cars and walls are passed through. The 100STYLE backward walk keeps its actor's lowered head.
+>
+> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; walk styles per NPC; body and clothing diversity (MPFB morphs); teeth, expressions and eye gaze; beach-goers being knockable; walker-to-walker avoidance; sphere-cast camera collision; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
+
 > **CHARACTER OVERHAUL (third session, 2026-12-07; owner's brief "Comprehensive Character System Overhaul"). Progress log; keep it current.** Plan in order: audit -> anatomy/rig/normals/posture -> locomotion -> falls and combat -> camera and clipping -> legacy migration -> faces and secondary motion -> diversity and clothing -> optimise and validate.
 >
 > **Done (committed, pushed; typecheck and build pass; checked in rendered frames, not played by hand):**
