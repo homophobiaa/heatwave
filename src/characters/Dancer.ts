@@ -76,6 +76,15 @@ function fillHoles(g: THREE.BufferGeometry, keep: number[], inChest: (i: number)
     arr.set(at.array.subarray(0, n0 * at.itemSize));
     out.setAttribute(name, new THREE.BufferAttribute(arr, at.itemSize, at.normalized));
   }
+  // the face morphs carry over; the new centre vertices (on the chest) do not move with them
+  for (const name of Object.keys(g.morphAttributes)) {
+    out.morphAttributes[name] = g.morphAttributes[name].map((at) => {
+      const arr = new (at.array.constructor as any)((n0 + add) * at.itemSize);
+      arr.set((at.array as Float32Array).subarray(0, n0 * at.itemSize));
+      return new THREE.BufferAttribute(arr, at.itemSize, at.normalized);
+    });
+  }
+  out.morphTargetsRelative = g.morphTargetsRelative;
   const P = out.attributes.position, N = out.attributes.normal, U = out.attributes.uv;
   const idx = keep.slice();
   loops.forEach((loop, li) => {
