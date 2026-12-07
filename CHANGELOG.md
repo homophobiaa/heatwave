@@ -7,6 +7,8 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 ### Real cars
 - Cars can now be real 3D models instead of shapes drawn in code. The first one is the AMW R1 Coupé: proper panels, lights with projector lenses, a modelled cabin and real alloy wheels. It drives, crashes, dents, parks and shows up in traffic like every other car.
 - A build script turns a car model into the game's format with three levels of detail, and a checker makes sure it is the right size, sits on the ground and has its wheels on straight.
+- Four hero cars are real models now: the AMW R3 Competition, the AMW A340, the Kvist Jarl and the Hanseo Pulse N. Each has its true proportions, modelled lights, wheels and brakes, and a real cabin you sit in from the cockpit view. These four are for private use only and are not part of the public repository; without the files the game shows the older drawn-in-code bodies.
+- The player's car casts a lighter shadow mesh, which saves about a quarter of its drawing cost.
 - A vehicle inspector page for development: look at any car from any side, under any light, with its lights, steering, collision box and levels of detail.
 
 ### Real people
