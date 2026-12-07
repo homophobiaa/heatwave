@@ -23,7 +23,9 @@ const BLADE_VS = /* glsl */ `
   uniform float uGroundOn;
   uniform vec4 uPush0; uniform vec4 uPush1; // xyz position, w radius
   uniform float uBladeH; uniform float uBladeW;
-  varying vec3 vBladeCol; varying float vTip; varying float vFade;
+  // centroid: with MSAA a blade thinner than a pixel is shaded at the pixel centre, outside the
+  // triangle, where plain interpolation extrapolates the colour far past its range (white sparkles)
+  centroid varying vec3 vBladeCol; centroid varying float vTip; varying float vFade;
 `;
 
 function bladeGeometry(segs = 4) {
@@ -186,18 +188,20 @@ export class GrassField {
         .replace('#include <begin_vertex>', `vec3 transformed = wp;`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-          varying vec3 vBladeCol; varying float vTip; varying float vFade;`)
+          centroid varying vec3 vBladeCol; centroid varying float vTip; varying float vFade;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          diffuseColor.rgb = vBladeCol;`)
+          diffuseColor.rgb = clamp(vBladeCol, 0.0, 1.0);`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           normal = normalize(vNormal); // both faces of a blade share the mostly-up normal`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           // light passing through the thin tips
-          totalEmissiveRadiance += vBladeCol * 0.05 * vTip;`)
+          totalEmissiveRadiance += clamp(vBladeCol, 0.0, 1.0) * 0.05 * clamp(vTip, 0.0, 1.0);`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           // thin blades are often under a pixel: sun glints on them flicker as sparkles, so keep them matte
+          // (the sky reflection too: blade normals point up, so far away the view grazes them and
+          // Fresnel pushed it to near-white on single tip pixels)
           reflectedLight.directSpecular *= 0.0;
-          reflectedLight.indirectSpecular *= 0.15;`);
+          reflectedLight.indirectSpecular *= 0.0;`);
     };
     const mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;

@@ -59,6 +59,14 @@ export function createTerrain() {
                 grass = gLayer(p, 3.1, 0.0, dist);
                 float worn = smoothstep(0.52, 0.78, fbm(p * 0.035 + 4.0) + (n2 - 0.5) * 0.25);
                 if (worn > 0.0) grass = gHeightMix(grass, gLayer(p, 4.2, 1.0, dist), worn * 0.85, 3.0);
+                // the scans hold thin white straws: once a pixel covers more than a few texels they
+                // are thinner than a pixel and pop in and out as the view moves (the lawn sparkles).
+                // Compress those highlights as the footprint grows; up close they stay as scanned.
+                float foot = max(length(gDx), length(gDy));
+                float tame = smoothstep(0.004, 0.02, foot);
+                float gl = dot(grass.c, vec3(0.2126, 0.7152, 0.0722));
+                float cap = 0.16;
+                if (gl > cap && tame > 0.0) grass.c *= mix(1.0, (cap + (gl - cap) * 0.3) / gl, tame);
                 grass.c *= mix(vec3(0.92, 1.12, 0.78), vec3(1.08, 1.04, 0.86), smoothstep(0.3, 0.75, n1)) * (0.9 + 0.2 * n2);
               }
               if (urbF > 0.0) {
