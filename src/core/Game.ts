@@ -54,6 +54,8 @@ import { prebuildCars, carBuildStats } from '../vehicles/carBuilds';
 interface LooseCar { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col; st: CarState; /** seconds burnt out */ wreck?: number }
 type CarTarget = { kind: 'own' } | { kind: 'parked'; p: ParkedCar } | { kind: 'abandoned'; i: number } | { kind: 'traffic'; c: NonNullable<ReturnType<Traffic['nearest']>>['car'] };
 
+/** the chase camera closer than this (m) to the on-foot player's axis hides the body (it would show its insides) */
+const PLAYER_CAM_HIDE = 0.38;
 const $ = (id: string) => document.getElementById(id)!;
 
 /** a car as an on-foot obstacle: the hood and deck at mid height, the roof over the cabin */
@@ -1283,6 +1285,13 @@ export class Game {
     this.lifeView.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.lifeFrustum.setFromProjectionMatrix(this.lifeView);
     this.world.life.frustum = this.lifeFrustum;
+    this.world.life.cam = this.camera.position;
+    // the chase camera pulled in against a wall can end up inside the player: hide the body then
+    const ph = this.foot.visual.human;
+    if (ph) {
+      const cp = this.camera.position, f = this.foot;
+      ph.inst.mesh.visible = !(this.onFoot && Math.hypot(cp.x - f.x, cp.z - f.z) < PLAYER_CAM_HIDE && cp.y > f.y - 0.1 && cp.y < f.y + 1.95);
+    }
     this.world.life.update(dt, P.x, P.z, carBox, GLOBAL_UNIFORMS.uTime.value);
     perf.mark('pedestrians');
 

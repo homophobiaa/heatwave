@@ -56,6 +56,8 @@ interface BeachGoer {
 /** beach-goers get skinned bodies under keys from here up (walkers use their own index) */
 const BEACH_KEY = 1 << 20;
 /** beach chair seat height (m); the sitter's hips rest on it */
+/** the camera closer than this (m) to a standing person's axis hides them, instead of showing their insides */
+const CAM_HIDE_R = 0.42;
 /** a walker and the on-foot player keep BUMP_R (m) apart; a sidestep eases back at BUMP_RETURN (1/s) */
 const BUMP_R = 0.6, BUMP_RETURN = 1.2;
 /** people glance at the player within GLANCE_DIST (m) and GLANCE_CONE (rad either side), turning the head up to GLANCE_TURN */
@@ -583,6 +585,7 @@ export class Life {
     const vis = !this.frustum || this.frustum.intersectsSphere(this.sph.set(this.tmpV.set(x, p.y + 0.9, z), 2.2));
     h.root.visible = vis;
     if (!vis) return;
+    h.inst.mesh.visible = !this.camInside(x, p.y, z, down);
     h.ground = d2 < 14 * 14 && !down ? this.groundFn : null;
     // planted feet only show up close; further out skip the foot pass (it costs a skeleton update)
     h.footLock = d2 < 18 * 18 && !down;
@@ -609,6 +612,14 @@ export class Life {
   }
   private px = 0;
   private pz = 0;
+  /** the camera's position (set by the game each frame): a body it is inside is not drawn */
+  cam: THREE.Vector3 | null = null;
+  private camInside(x: number, y: number, z: number, lying: boolean) {
+    const c = this.cam;
+    if (!c) return false;
+    // standing: a body-sized cylinder; lying: a low box round where the torso is
+    return lying ? Math.hypot(c.x - x, c.z - z) < 1.9 && c.y - y < 0.5 : Math.hypot(c.x - x, c.z - z) < CAM_HIDE_R && c.y > y - 0.1 && c.y < y + 1.95;
+  }
 
   /**
    * Keep a walker out of the on-foot player's body: the overlap goes into a sideways step that
@@ -667,6 +678,7 @@ export class Life {
     const vis = !this.frustum || this.frustum.intersectsSphere(this.sph.set(this.tmpV.set(b.x, y + 0.5, b.z), 2.2));
     h.root.visible = vis;
     if (!vis) return;
+    h.inst.mesh.visible = !this.camInside(b.x, b.y, b.z, b.lying);
     h.footLock = false;
     h.resetFeet();
     h.ground = !b.lying && b.act !== 'sit' && d2 < 14 * 14 ? this.sandFn : null;
