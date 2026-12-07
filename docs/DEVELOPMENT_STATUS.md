@@ -8,6 +8,17 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+> **VEHICLE OVERHAUL (2026-12-07; owner's brief "Vehicle System Overhaul: Foundation + First Premium Car Set"). Progress log; keep it current.**
+>
+> **Done (committed and pushed; typecheck, build, `htest`, `ctest`, `itest` and `npm run validate:cars` pass; checked in rendered frames and scripted driving, not played by hand):**
+> - **Baked car pipeline:** `scripts/build_vehicles.py` + recipes in `scripts/vehicles/`, runtime in `src/vehicles/baked.ts`, checks in `scripts/validate_vehicles.mjs`, inspector at `cars.html`. Described in [ARCHITECTURE](ARCHITECTURE.md) ("Baked car bodies"); the decision and its limits are in [DECISIONS](DECISIONS.md).
+> - **Benchmark car:** AMW R1 Coupé (`r1m`), from the CC0 Blender benchmark coupe. Measured in the in-app browser: file 4.3 MB, loads in about 140 ms; 222k / 31k / 6k triangles at the three levels; as the player's car it adds about 417k triangles a frame (colour and shadow passes) to a 3.5M-triangle frame on High. 0-60 mph 4.6 s in `htest`.
+> - The four hero cars name their baked bodies (`g80`, `g20`, `jesko`, `ioniq5n`) and use them as soon as the files exist; until then they keep their procedural bodies.
+>
+> **Blocked on the owner:** source meshes for the four hero cars. Suitable models are on Sketchfab, but downloading needs a signed-in account and the agent may not sign in or create one. Once the browser pane is signed in to sketchfab.com the agent can fetch them, write the four recipes and build.
+>
+> **Still to do:** the four hero bodies; opening panels, engine bays and garage body kits on baked cars; staggered wheels; a driver figure in the seat; indicators that blink; a cheaper shadow mesh for the player's car; hide garage aero options that do nothing on a baked car. Any body from a source that cannot be redistributed stays out of Git (the repository is public).
+>
 > **CHARACTER OVERHAUL PHASE 2 (fourth session, 2026-12-07; owner's brief "Character Overhaul: Phase 2 — Completion & Polish"). Progress log; keep it current.**
 >
 > **Done (committed and pushed; typecheck and build pass; checked in rendered frames and scripted runs, not played by hand):**

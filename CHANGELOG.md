@@ -4,6 +4,11 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Real cars
+- Cars can now be real 3D models instead of shapes drawn in code. The first one is the AMW R1 Coupé: proper panels, lights with projector lenses, a modelled cabin and real alloy wheels. It drives, crashes, dents, parks and shows up in traffic like every other car.
+- A build script turns a car model into the game's format with three levels of detail, and a checker makes sure it is the right size, sits on the ground and has its wheels on straight.
+- A vehicle inspector page for development: look at any car from any side, under any light, with its lights, steering, collision box and levels of detail.
+
 ### Real people
 - Faces show feeling: people look scared when they run or get knocked down, angry when they fight, and startled when they are hit; the player frowns when fighting or aiming. Mouths have teeth, a tongue and a dark inside, and eyes look back at you when you come near.
 - People fall like bodies now: a car, punch, shot or blast throws them into a ragdoll tumble that follows the hit. They lie where they land, then get up face-up or face-down depending on how they ended up, and walk back to where they were going.
