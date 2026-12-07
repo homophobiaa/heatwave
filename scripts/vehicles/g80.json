@@ -68,8 +68,15 @@
    "indicator"
   ],
   [
-   "Mirror(Driver|Pass)_mirrors|ref_vnutir|chrome_fonari|radikchrome",
+   "Mirror(Driver|Pass)_mirrors|ref_vnutir|chrome_fonari",
    "chrome"
+  ],
+  [
+   "radik",
+   "trim",
+   {
+    "color": "#1c1c1f"
+   }
   ],
   [
    "vixloppp",

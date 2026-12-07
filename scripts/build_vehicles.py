@@ -47,7 +47,7 @@ FLAT = {'paint': (1, 1, 1), 'tyre': (0.012, 0.012, 0.014), 'rim': (0.33, 0.34, 0
 # triangle budgets per level of detail; interior and steering wheel exist only at lod 0
 BUDGET = [
     {'body': 90000, 'glass': 8000, 'trim': 50000, 'chrome': 16000, 'lights': 12000, 'interior': 40000, 'swheel': 6000, 'wheel': 16000},
-    {'body': 16000, 'glass': 1200, 'trim': 5000, 'chrome': 1500, 'lights': 1000, 'wheel': 1400},
+    {'body': 16000, 'glass': 1200, 'trim': 6000, 'chrome': 1500, 'lights': 1000, 'wheel': 2600},
     {'body': 2400, 'glass': 260, 'trim': 600, 'chrome': 150, 'lights': 200, 'wheel': 160},
 ]
 # source pieces smaller than this (bounding diagonal, m) are left out of a level
@@ -478,29 +478,56 @@ def decimate(P, C, target, angle=38):
     return out
 
 
+def area(P):
+    t = P.reshape(-1, 3, 3)
+    return float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2)
+
+
 def build_layer(chunks, budget, min_piece):
-    """merge chunks into one corner soup (P, N, C) within a triangle budget"""
-    for attempt in range(6):
-        use = []
-        for c in chunks:
-            d = np.linalg.norm(c.P.max(axis=0) - c.P.min(axis=0))
-            if d >= min_piece or (c.role in LAMP and attempt == 0):
-                use.append(c)
-        if not use:
-            return None
-        parts = []
-        for c in use:
-            # a rule's {"max": n} thins one over-detailed piece before it can eat the layer's budget
+    """merge chunks into one corner soup (P, N, C) within a triangle budget.
+    Each piece is thinned on its own, to a share of the budget set by its surface area: a roof panel
+    keeps its shape however many triangles a headlamp's insides have, and colours do not bleed
+    between pieces."""
+    use = []
+    for c in chunks:
+        d = np.linalg.norm(c.P.max(axis=0) - c.P.min(axis=0))
+        if d >= min_piece or c.role in LAMP:
+            use.append((c, d))
+    if not use:
+        return None
+    total = sum(len(c.P) // 3 for c, _ in use)
+    parts = []
+    if total <= budget:
+        for c, _ in use:
             cap = c.opts.get('max')
             parts.append(decimate(c.P, c.C, cap) if cap and len(c.P) // 3 > cap else (c.P, c.N, c.C))
-        P, N, C = (np.concatenate([q[i] for q in parts]) for i in range(3))
-        if len(P) // 3 > budget:
-            P, N, C = decimate(P, C, budget)
-        # loose islands put a floor under decimation: far away, leave out ever larger pieces instead
-        if len(P) // 3 <= budget * 1.5 or min_piece <= 0:
-            break
-        min_piece *= 1.5
-    return P, N, C
+    else:
+        areas = [area(c.P) for c, _ in use]
+        # a piece's worth: its area, but no more than a flat sheet of its bounding size would have
+        # (folded-up detail like a grille mesh or a lamp's insides should not outweigh a door)
+        worth = [min(a, 2.5 * d * d) for a, (c, d) in zip(areas, use)]
+        left, wsum = budget, sum(worth) or 1.0
+        for (c, d), w in sorted(zip(use, worth), key=lambda x: -x[1]):
+            n = len(c.P) // 3
+            share = int(left * w / wsum) if wsum > 0 else 0
+            cap = c.opts.get('max')
+            if cap:
+                share = min(share, cap)
+            wsum -= w
+            if n <= share:
+                parts.append((c.P, c.N, c.C))
+                left -= n
+                continue
+            if share < 12:
+                if d < 0.5 and c.role not in LAMP:
+                    continue  # too small to be worth a handful of triangles here
+                share = 12
+            r = decimate(c.P, c.C, share)
+            parts.append(r)
+            left = max(0, left - len(r[0]) // 3)
+    if not parts:
+        return None
+    return tuple(np.concatenate([q[i] for q in parts]) for i in range(3))
 
 
 def index(P, N, C):
