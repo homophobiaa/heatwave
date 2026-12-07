@@ -79,7 +79,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.05, 1.45), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
     }
     // beach-goers (static, standing or lying)
     const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];

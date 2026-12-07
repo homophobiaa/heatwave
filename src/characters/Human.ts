@@ -18,7 +18,20 @@ export type BoneMask = 'upper' | 'arms' | 'rightArm' | 'leftArm' | 'head';
 interface Base { motion: Motion | null; time: number; rate: number; loop: boolean }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+// scratch for the procedural and IK passes (kept out of the per-frame path's allocations)
+const _rq = new THREE.Quaternion(), _fq = new THREE.Quaternion(), _lq = new THREE.Quaternion();
+const _pa = new THREE.Vector3(), _pb = new THREE.Vector3(), _pc = new THREE.Vector3(), _ax = new THREE.Vector3(), _to = new THREE.Vector3(), _tg = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Foot locking: while the animation has a foot down, that foot stays where it touched the ground
+ * (two-bone IK bends the leg to it) instead of sliding with the body. It lets go when the clip
+ * lifts the foot or the leg would have to stretch more than LOCK_REACH to stay there.
+ */
+const LOCK_CONTACT = 0.035; // m above that foot's own lowest point that still counts as down
+const LOCK_REACH = 0.3; // m the planted foot may lag its animated spot before it lets go
+const LOCK_RELEASE = 22; // 1/s: how fast a released foot returns to its animated spot
+
 
 /** blend-space points: idle, walk, jog, sprint */
 const LOCO = ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
@@ -56,6 +69,23 @@ export class Human {
   /** ground height under a point, for foot placement (null: no foot IK) */
   ground: ((x: number, z: number) => number) | null = null;
   private ikPelvis = 0;
+  /** plant feet while walking/running (callers turn it off for ragdolls, driving, climbing) */
+  footLock = true;
+  /**
+   * each foot's contact height above the root: the lowest the locomotion clips put it. Per foot,
+   * because a body's two feet need not touch down at the same height (shoes, rest pose).
+   */
+  private footH = [-1, -1];
+  private lockOn = [false, false];
+  private lockX = [0, 0]; private lockZ = [0, 0];
+  /** horizontal offset (world) applied to each foot: lock target minus animated spot */
+  private offX = [0, 0]; private offZ = [0, 0];
+
+
+  private legs: THREE.Bone[][] | null = null;
+  private locoMs: (Motion | null)[] | null = null;
+  private wts = [0, 0, 0, 0];
+  private pts = [0, 0, 0, 0];
 
   constructor(private people: People, kind: PersonKind) {
     this.kind = kind;
@@ -156,12 +186,13 @@ export class Human {
   /** the locomotion blend: idle → walk → jog → sprint by speed, crouched versions by `crouch` */
   private locomotion(dt: number, out: Float32Array, hips: THREE.Vector3, w: number) {
     const v = this.speed;
-    const ms = LOCO.map((n) => this.motion(n));
+    const ms = this.locoMs ?? (this.locoMs = LOCO.map((n) => this.motion(n)));
     const idle = this.motion(this.idle) ?? this.motion('Idle_Loop');
     this.idleT += dt;
     // weights along the blend space
-    const pts = [0, ...ms.map((m) => m?.speed ?? 1)];
-    const wts = [0, 0, 0, 0];
+    const pts = this.pts, wts = this.wts;
+    pts[0] = 0; for (let k = 0; k < 3; k++) pts[k + 1] = ms[k]?.speed ?? 1;
+    wts[0] = wts[1] = wts[2] = wts[3] = 0;
     if (v <= 0.05) wts[0] = 1;
     else if (v >= pts[3]) wts[3] = 1;
     else for (let k = 0; k < 3; k++) if (v <= pts[k + 1]) { const t = (v - pts[k]) / (pts[k + 1] - pts[k]); wts[k] = 1 - t; wts[k + 1] = t; break; }
@@ -232,7 +263,7 @@ export class Human {
     pel.position.copy(this.hips);
     this.procedural();
     this.inst.root.updateMatrixWorld(true);
-    if (this.ground) this.feet();
+    this.feet(dt);
   }
   private tmp = new Float32Array(0);
 
@@ -252,8 +283,9 @@ export class Human {
   }
 
   private procedural() {
+    if (!this.pitch && !this.kick && this.legKick <= 0 && !this.lookYaw) return;
     this.root.updateMatrixWorld(true);
-    const rq = this.root.getWorldQuaternion(new THREE.Quaternion());
+    const rq = this.root.getWorldQuaternion(_rq);
     const right = _v3.copy(X).applyQuaternion(rq);
     // aim pitch through the spine (split so the back bends, not just the neck); + is up
     if (this.pitch) {
@@ -281,44 +313,88 @@ export class Human {
     }
   }
 
+  /** forget planted feet (teleports, respawns, mode changes) */
+  resetFeet() {
+    this.lockOn[0] = this.lockOn[1] = false;
+    this.offX[0] = this.offX[1] = this.offZ[0] = this.offZ[1] = 0;
+  }
+
   /**
-   * Foot placement: each foot's ground (relative to the root) offsets that leg; the pelvis drops
-   * to the lower one and the higher leg bends to reach its ground (two-bone IK).
+   * Foot placement after the pose is written:
+   * - ground: each foot's ground (relative to the root) offsets that leg; the pelvis drops to the
+   *   lower one and the higher leg bends to reach its ground (only kerb-sized differences).
+   * - locking: a foot the animation has down stays where it touched (see LOCK_*), so walking at
+   *   speeds between the clips' own speeds, turning or blending does not make the feet skate.
+   * Both are solved together with one two-bone IK per leg.
    */
-  private feet() {
-    const g = this.ground!;
+  private feet(dt: number) {
+    const g = this.ground;
+    const legs = this.legs ?? (this.legs = [['thigh_l', 'calf_l', 'foot_l', 'ball_l'], ['thigh_r', 'calf_r', 'foot_r', 'ball_r']].map(([a, b, c, d]) => [this.bone(a), this.bone(b), this.bone(c), this.bone(d) ?? this.bone(c)]));
+    if (!legs[0][2] || !legs[1][2]) return;
     const rootY = this.root.getWorldPosition(_v).y;
-    const legs = [['thigh_l', 'calf_l', 'foot_l'], ['thigh_r', 'calf_r', 'foot_r']].map(([a, b, c]) => [this.bone(a), this.bone(b), this.bone(c)]);
+    if (this.loco) {
+      // the feet's contact height above the root: the lowest the locomotion clips put them,
+      // relaxing upward very slowly so one odd frame cannot spoil it
+      for (let i = 0; i < 2; i++) {
+        legs[i][3].getWorldPosition(_v2);
+        const h = _v2.y - rootY;
+        this.footH[i] = this.footH[i] < 0 ? h : Math.min(this.footH[i] + dt * 0.002, h);
+      }
+    }
+    const lockable = this.footLock && this.loco && this.speed > 0.12 && this.crouch < 0.5;
     const off = [0, 0];
-    legs.forEach(([, , f], i) => {
-      f.getWorldPosition(_v);
-      // ground under the foot, relative to the ground the root stands on. Only kerbs, steps and
-      // slopes: a bigger gap means the root stands on something the ground query does not see (a car
-      // roof, a floor indoors), so that foot is left alone
-      const d = g(_v.x, _v.z) - rootY;
-      off[i] = Math.abs(d) > 0.32 ? 0 : d;
-    });
+    let any = false;
+
+    for (let i = 0; i < 2; i++) {
+      // contact is judged at the ball of the foot (runners land on it, the ankle stays high)
+      const f = legs[i][3];
+      f.getWorldPosition(_v2);
+      if (g) {
+        // ground under the foot, relative to the ground the root stands on. Only kerbs, steps and
+        // slopes: a bigger gap means the root stands on something the ground query does not see (a
+        // car roof, a floor indoors), so that foot is left alone
+        const d = g(_v2.x, _v2.z) - rootY;
+        off[i] = Math.abs(d) > 0.32 ? 0 : d;
+      }
+      // planted: the animation has this foot down
+      const down = lockable && this.footH[i] >= 0 && _v2.y - rootY < this.footH[i] + LOCK_CONTACT;
+
+      if (down) {
+        if (!this.lockOn[i]) { this.lockOn[i] = true; this.lockX[i] = _v2.x + this.offX[i]; this.lockZ[i] = _v2.z + this.offZ[i]; }
+        const ox = this.lockX[i] - _v2.x, oz = this.lockZ[i] - _v2.z;
+        if (ox * ox + oz * oz > LOCK_REACH * LOCK_REACH) this.lockOn[i] = false; // stretched too far: let go
+        else { this.offX[i] = ox; this.offZ[i] = oz; }
+      } else this.lockOn[i] = false;
+      if (!this.lockOn[i]) {
+        const k = Math.exp(-dt * LOCK_RELEASE);
+        this.offX[i] *= k; this.offZ[i] *= k;
+      }
+      if (Math.abs(this.offX[i]) + Math.abs(this.offZ[i]) > 0.004 || Math.abs(off[i]) > 0.01) any = true;
+    }
     const drop = Math.min(0, off[0], off[1]);
     // ease the pelvis so steps on kerbs do not pop
     this.ikPelvis += (drop - this.ikPelvis) * 0.35;
-    if (Math.abs(this.ikPelvis) < 1e-4 && Math.abs(off[0]) < 0.01 && Math.abs(off[1]) < 0.01) return;
-    const pel = this.bone('pelvis');
-    pel.parent!.getWorldQuaternion(_q2);
-    const sc = pel.parent!.getWorldScale(_v2).y || 1;
-    pel.position.add(_v.set(0, this.ikPelvis / sc, 0).applyQuaternion(_q2.invert()));
-    this.inst.root.updateMatrixWorld(true);
-    legs.forEach(([th, ca, ft], i) => {
-      const lift = off[i] - this.ikPelvis;
-      if (Math.abs(lift) < 0.005) return;
-      ft.getWorldPosition(_v); // current foot
-      const target = _v.clone(); target.y += lift;
-      this.twoBone(th, ca, ft, target);
-    });
+    if (!any && Math.abs(this.ikPelvis) < 1e-4) return;
+    if (Math.abs(this.ikPelvis) >= 1e-4) {
+      const pel = this.bone('pelvis');
+      pel.parent!.getWorldQuaternion(_q2);
+      const sc = pel.parent!.getWorldScale(_v2).y || 1;
+      pel.position.add(_v.set(0, this.ikPelvis / sc, 0).applyQuaternion(_q2.invert()));
+      this.inst.root.updateMatrixWorld(true);
+    }
+    for (let i = 0; i < 2; i++) {
+      const [th, ca, ft] = legs[i];
+      const lift = off[i] - this.ikPelvis, ox = this.offX[i], oz = this.offZ[i];
+      if (Math.abs(lift) < 0.005 && Math.abs(ox) + Math.abs(oz) < 0.004) continue;
+      ft.getWorldPosition(_tg);
+      _tg.x += ox; _tg.y += lift; _tg.z += oz;
+      this.twoBone(th, ca, ft, _tg);
+    }
   }
 
   private twoBone(a: THREE.Bone, b: THREE.Bone, c: THREE.Bone, target: THREE.Vector3) {
-    const footQ = c.getWorldQuaternion(new THREE.Quaternion());
-    const pa = a.getWorldPosition(new THREE.Vector3()), pb = b.getWorldPosition(new THREE.Vector3()), pc = c.getWorldPosition(new THREE.Vector3());
+    const footQ = c.getWorldQuaternion(_fq);
+    const pa = a.getWorldPosition(_pa), pb = b.getWorldPosition(_pb), pc = c.getWorldPosition(_pc);
     const la = pa.distanceTo(pb), lb = pb.distanceTo(pc);
     const lt = Math.min(la + lb - 1e-3, Math.max(Math.abs(la - lb) + 1e-3, pa.distanceTo(target)));
     // knee: change the angle at b to make |a..c| = lt
@@ -326,16 +402,16 @@ export class Human {
     const angNow = Math.acos(THREE.MathUtils.clamp((la * la + lb * lb - cur * cur) / (2 * la * lb), -1, 1));
     const angWant = Math.acos(THREE.MathUtils.clamp((la * la + lb * lb - lt * lt) / (2 * la * lb), -1, 1));
     const ab = _v.copy(pb).sub(pa), bc = _v2.copy(pc).sub(pb);
-    const axis = new THREE.Vector3().crossVectors(ab, bc);
+    const axis = _ax.crossVectors(ab, bc);
     if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0).applyQuaternion(this.root.quaternion); else axis.normalize();
     this.turn(b, axis, angNow - angWant);
     b.updateMatrixWorld(true); c.updateMatrixWorld(true);
     // hip: swing the chain so the foot lands on the target
     c.getWorldPosition(pc);
-    const from = pc.sub(pa).normalize(), to = new THREE.Vector3().copy(target).sub(pa).normalize();
+    const from = pc.sub(pa).normalize(), to = _to.copy(target).sub(pa).normalize();
     _q.setFromUnitVectors(from, to);
     a.parent!.getWorldQuaternion(_q2);
-    const local = _q2.clone().invert().multiply(_q).multiply(_q2);
+    const local = _lq.copy(_q2).invert().multiply(_q).multiply(_q2);
     a.quaternion.premultiply(local);
     a.updateMatrixWorld(true);
     // keep the foot's world orientation from the animation

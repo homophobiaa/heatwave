@@ -148,7 +148,7 @@ export const TYRE_SMOKE = {
 
 /** On-foot movement and jumping. */
 export const FOOT_CONFIG = {
-  walkSpeed: 2.4, // m/s
+  walkSpeed: 1.5, // m/s: a real walking pace, inside the walk clip's range so the feet stay planted (2.4 slid; see DECISIONS)
   runSpeed: 6.8,
   aimSpeed: 2.2,
   jumpSpeed: 6.6, // m/s take-off; with the gravity below a ~0.9 m hop lasting ~0.5 s
