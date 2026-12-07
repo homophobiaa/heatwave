@@ -6,6 +6,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ### Real people
 - People fall like bodies now: a car, punch, shot or blast throws them into a ragdoll tumble that follows the hit. They lie where they land, then get up face-up or face-down depending on how they ended up, and walk back to where they were going.
+- The camera no longer slips inside walls when you back the player or the car up against a building; it pulls in instantly and eases back out.
 - People on the beach are no longer untouchable: shoot one, drive into a group or set off a blast and they go flying, then get back up.
 - Pedestrians no longer walk through each other: they drift aside and pass.
 - The player can be knocked over too: by a long drop (about 4.5 m) or an explosion close by. You get up from where you land.

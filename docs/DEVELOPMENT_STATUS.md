@@ -27,6 +27,13 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 > - **Player:** landing faster than 17 m/s (about a 4.5 m drop) or standing near an explosion knocks the player over. They lie for 1.1 s, get up, and take control again. No shooting, fighting or entering cars while down; none of it in water.
 > - **Beach-goers can be hit** (`Life.knockBeach`, `carBeach`, `hitTest`, `blast`): shots, the player's car and blasts knock sunbathers, sitters and standers over as ragdolls; they get up and then stand where they rose (far bodies just lie down). Checked in frames: a shot sunbather getting up on her towel, and a car driven into a standing group. Not covered: punches and kicks (melee only targets walkers), and panicking or fleeing (beach-goers have no movement).
 > - **Walkers avoid each other** (`Life.avoid`, `buildGrid`): a 2 m grid of the walkers within 70 m, rebuilt each frame; each walker checks the 3x3 cells around it, drifts aside from anyone ahead on its line (keeping right when dead on) and pushes apart on contact, at most 0.9 m off its path. Staged head-on meeting: closest 0.02 m without, 0.54 m with (frames checked). `Life.update` timing was 0.55-0.77 ms either way (noise; no measurable cost). `ctest()` passes.
+> - **Camera collision** (`ChaseCamera.reach`, `CAMERA_CONFIG.sphere`, `Colliders.raycast` `padY`):
+>   - Both cameras sweep a sphere from the target out (padded vertically too). A hit pulls the camera in at once; once clear it eases back out.
+>   - The on-foot shoulder offset is swept from the head first, and smoothing can never carry the camera through a wall.
+>   - Measured as frames with the camera inside a wall during a full-circle sweep beside a building:
+>     - on foot: 0 of 216, was 49
+>     - driving: 0 of 288, was 12
+>   - Hiding a body the camera is inside stays as the fallback. Cars, awnings and other non-collider meshes are not in the sweep.
 > - **Dev character inspector** (`/inspect.html`, dev only):
 >   - Body: kind, locomotion speed and direction, clip player, falls.
 >   - Face: expression sliders.
@@ -36,7 +43,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >
 > **Partial / workarounds:** the CMU `Fall_*` takes are a stunt dive and a rug-pull, so falls use the ragdoll instead. Ragdolls collide only with the ground: props, cars, walls and other bodies are passed through, so people knocked down together can overlap while they get up. The 100STYLE backward walk keeps its actor's lowered head.
 >
-> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; walk styles per NPC; body and clothing diversity (MPFB morphs); teeth, expressions and eye gaze; punches on beach-goers; sphere-cast camera collision; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
+> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; walk styles per NPC; body and clothing diversity (MPFB morphs); teeth, expressions and eye gaze; punches on beach-goers; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
 
 > **CHARACTER OVERHAUL (third session, 2026-12-07; owner's brief "Comprehensive Character System Overhaul"). Progress log; keep it current.** Plan in order: audit -> anatomy/rig/normals/posture -> locomotion -> falls and combat -> camera and clipping -> legacy migration -> faces and secondary motion -> diversity and clothing -> optimise and validate.
 >
