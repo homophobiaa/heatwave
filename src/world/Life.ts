@@ -7,6 +7,9 @@ import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { COMBAT_CONFIG, MELEE_CONFIG, RAGDOLL } from '../config';
 import { Crowd, Pose, packLook, randomLook, type CrowdLook } from '../characters/Crowd';
 import { Part, bit } from '../characters/Body';
+import { Human } from '../characters/Human';
+import type { People } from '../characters/people';
+import { PEOPLE_LOOKS, BEACH_PEOPLE } from '../characters/peopleLooks';
 
 interface Ped {
   e: RoadEdge; s: number; off: number; dir: number; speed: number; phase: number;
@@ -29,12 +32,14 @@ interface Ped {
   retT: number;
   /** appearance, held pose, gait phase (rad) and smoothed gait speed (0 stand, 1 walk, 2 run) */
   look: CrowdLook; pose: Pose; anim: number; gait: number;
+  /** which realistic person this is (index into People.kinds), -1 before they load */
+  kind: number;
 }
 
 /** the player's car as pedestrians see it: pose, half extents, velocity */
 export interface CarBox { x: number; y: number; z: number; h: number; hx: number; hz: number; vx: number; vz: number; speed: number }
 
-interface BeachGoer { x: number; y: number; z: number; ang: number; lying: boolean; look: CrowdLook; pose: Pose }
+interface BeachGoer { x: number; y: number; z: number; ang: number; lying: boolean; look: CrowdLook; pose: Pose; kind: number }
 
 const TAU = Math.PI * 2;
 /** gait phase speed for a ground speed: one stride cycle per ~1.3 m walking, longer strides running */
@@ -74,7 +79,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.1, 1.7), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
     }
     // beach-goers (static, standing or lying)
     const beach: { x: number; z: number; ang: number; lying: boolean }[] = [];
@@ -87,7 +92,7 @@ export class Life {
     for (const b of beach) {
       const y = Math.max(terrainHeight(b.x, b.z), -0.2);
       const lk = randomLook(r, true);
-      this.beach.push({ x: b.x, y: y + (b.lying ? 0.1 : 0), z: b.z, ang: b.ang, lying: b.lying, look: packLook(lk), pose: b.lying ? Pose.Sunbathe : r.pick([Pose.None, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.None]) });
+      this.beach.push({ x: b.x, y: y + (b.lying ? 0.1 : 0), z: b.z, ang: b.ang, lying: b.lying, look: packLook(lk), pose: b.lying ? Pose.Sunbathe : r.pick([Pose.None, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.None]), kind: -1 });
     }
     this.crowd = new Crowd(this.peds.length + this.beach.length);
     this.group.add(this.crowd.group);
@@ -342,8 +347,146 @@ export class Life {
     }
   }
 
+  /** the realistic people: who each walker is, their skinned bodies near the camera, pooled by person */
+  private people: People | null = null;
+  private avatars = new Map<number, Human>();
+  private pool = new Map<number, Human[]>();
+  /** how far behind the feet a fallen body's pelvis lies, per person (the get-up starts there) */
+  private lieShift = new Map<number, number>();
+  /** the camera's view, to skip posing people nobody can see */
+  frustum: THREE.Frustum | null = null;
+  private ikSurf: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
+  private wantNear: { i: number; d2: number }[] = [];
+
+  /**
+   * Give every walker a realistic body (matched to their sex; beach people get swimwear) and turn
+   * their cheap mid-distance look into that person's colours so the hand-over is seamless.
+   */
+  adoptPeople(people: People) {
+    this.people = people;
+    const r = new RNG(4242);
+    const K = people.kinds;
+    const female = K.map((k, i) => (k.female ? i : -1)).filter((i) => i >= 0), male = K.map((k, i) => (k.female ? -1 : i)).filter((i) => i >= 0);
+    const beach = K.map((k, i) => (BEACH_PEOPLE.has(k.id) ? i : -1)).filter((i) => i >= 0);
+    const lookOf = (k: number, extra = 0) => {
+      const L = PEOPLE_LOOKS[K[k].id];
+      return L ? packLook({ ...L, mask: L.mask | extra, height: K[k].height / 1.76 }) : null;
+    };
+    for (const p of this.peds) {
+      let pool = p.male ? male : female;
+      if (!pool.length) pool = male.length ? male : female;
+      p.kind = pool[Math.floor(r.next() * pool.length)];
+      const lk = lookOf(p.kind, p.pose === Pose.PhoneCall || p.pose === Pose.Texting ? bit(Part.Phone) : 0);
+      if (lk) p.look = lk;
+    }
+    for (const b of this.beach) {
+      if (!beach.length) break;
+      b.kind = beach[Math.floor(r.next() * beach.length)];
+      const lk = lookOf(b.kind);
+      if (lk) b.look = lk;
+    }
+  }
+
+  private avatar(i: number, kind: number) {
+    let h = this.avatars.get(i);
+    if (h) return h;
+    h = this.pool.get(kind)?.pop() ?? new Human(this.people!, this.people!.kinds[kind]);
+    this.avatars.set(i, h);
+    this.group.add(h.root);
+    return h;
+  }
+  private release(i: number) {
+    const h = this.avatars.get(i)!;
+    this.avatars.delete(i);
+    h.root.removeFromParent();
+    const k = this.people!.kinds.indexOf(h.kind);
+    if (!this.pool.has(k)) this.pool.set(k, []);
+    this.pool.get(k)!.push(h);
+  }
+
+  /** pick who gets a skinned body this frame: the nearest walkers within the detail range */
+  private chooseNear(px: number, pz: number) {
+    const W = this.wantNear;
+    W.length = 0;
+    if (!this.people) return;
+    const nd = this.crowd.nearDist, keep = nd * 1.15;
+    for (let i = 0; i < this.peds.length; i++) {
+      if (!this.on(i)) continue;
+      const p = this.peds[i];
+      const d2 = (p.x - px) ** 2 + (p.z - pz) ** 2;
+      // a little hysteresis: someone who has a body keeps it until a bit further out
+      if (d2 < nd * nd || (d2 < keep * keep && this.avatars.has(i))) W.push({ i, d2 });
+    }
+    W.sort((a, b) => a.d2 - b.d2);
+    if (W.length > this.crowd.nearMax) W.length = this.crowd.nearMax;
+    const want = new Set(W.map((w) => w.i));
+    for (const i of [...this.avatars.keys()]) if (!want.has(i)) this.release(i);
+    for (const w of W) this.avatar(w.i, this.peds[w.i].kind);
+  }
+
+  private static IDLES: Partial<Record<Pose, string>> = { [Pose.PhoneCall]: 'Idle_TalkingPhone_Loop', [Pose.Texting]: 'Idle_TalkingPhone_Loop', [Pose.ArmsCrossed]: 'Idle_FoldArms_Loop', [Pose.HandsOnHips]: 'Idle_Talking_Loop' };
+
+  /** pose a walker's skinned body from their state (the same state the crowd shader animates) */
+  private drive(i: number, h: Human, p: Ped, dt: number, v: number, d2: number, t: number) {
+    const down = p.down > 0 || p.fall > 0.02;
+    let x = p.x, z = p.z;
+    if (down) {
+      if (p.down > 0) {
+        // knocked over: the fall plays with the topple, then the body lies where it landed
+        h.play('Death01', { rate: 0, fade: 0.1 });
+        h.scrub(0.25 + 0.55 * p.fall + (p.fall >= 0.999 ? 0.2 : 0));
+      } else {
+        // getting up from where the pelvis lies
+        if (!this.lieShift.has(p.kind)) this.lieShift.set(p.kind, this.measureLie(h));
+        h.play('LayToIdle', { rate: 0, fade: 0.15 });
+        h.scrub(1 - p.fall);
+        const sh = this.lieShift.get(p.kind)! * p.fall;
+        x -= Math.sin(p.ang) * sh; z -= Math.cos(p.ang) * sh;
+      }
+    } else if (p.flee > 0 && p.hurt > 0) {
+      h.play('Hit_Knockback', { rate: 0, fade: 0.08 });
+      h.scrub(1 - p.hurt / MELEE_CONFIG.staggerTime);
+    } else if (p.flee > 0) {
+      // diving out of the way: a roll in the direction of the dive
+      const m = h.motion('Roll');
+      if (h.playing !== 'Roll') h.play('Roll', { rate: m ? m.duration / 0.9 : 1, fade: 0.08, restart: true });
+    } else {
+      h.setLoco(0.3);
+      h.speed = v;
+      h.idle = (p.standing && Life.IDLES[p.pose]) || 'Idle_Loop';
+      if (p.fight > 0) {
+        h.overlay('Punch_Enter', 10, 1, 'upper');
+        if (p.atk >= 0) { const m = h.motion(i & 1 ? 'Punch_Cross' : 'Punch_Jab'); if (m) h.overlay(m.name, p.atk * m.duration, 1, 'upper'); }
+      }
+    }
+    h.lookYaw = p.standing && !down && p.fight <= 0 ? Math.sin(t * 0.25 + p.phase) * 0.45 : 0;
+    h.root.position.set(x, p.y, z);
+    h.root.rotation.set(0, p.ang, 0);
+    // pose only people in view (padded: a body just off screen still casts its shadow in)
+    const vis = !this.frustum || this.frustum.intersectsSphere(this.sph.set(this.tmpV.set(x, p.y + 0.9, z), 2.2));
+    h.root.visible = vis;
+    if (!vis) return;
+    h.ground = d2 < 14 * 14 && !down ? this.groundFn : null;
+    h.update(dt);
+  }
+  private sph = new THREE.Sphere();
+  private tmpV = new THREE.Vector3();
+  private groundFn = (x: number, z: number) => this.net.surfaceAt(x, z, 1e9, this.ikSurf).h;
+
+  /** how far behind the feet a fallen body's pelvis is, compared with where the get-up starts */
+  private measureLie(h: Human) {
+    const pel = h.bone('pelvis');
+    const sx = h.root.position.x, sy = h.root.position.y, sz = h.root.position.z, sa = h.root.rotation.y;
+    h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0);
+    const at = (clip: string, p: number) => { h.play(clip, { rate: 0, fade: 0, restart: true }); h.scrub(p); h.update(0); return pel.getWorldPosition(this.tmpV).z; };
+    const d = at('LayToIdle', 0) - at('Death01', 1);
+    h.root.position.set(sx, sy, sz); h.root.rotation.y = sa;
+    return Math.max(0, Math.min(1.5, d));
+  }
+
   update(dt: number, px: number, pz: number, car: CarBox | null, t: number) {
     this.nearCount = 0;
+    this.chooseNear(px, pz);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     const pos = new THREE.Vector3();
     const crowd = this.crowd;
@@ -471,6 +614,8 @@ export class Life {
       const down = p.down > 0 || p.fall > 0.02;
       const pose = down ? Pose.Limp : p.fight > 0 && p.flee <= 0 ? Pose.Fight + 0.9 * Math.max(0, p.atk) : p.panic > 0 || p.flee > 0 ? Pose.None : p.pose;
       const lookYaw = p.standing && !down ? Math.sin(t * 0.25 + p.phase) * 0.45 : 0;
+      const av = this.avatars.get(i);
+      if (av) { this.drive(i, av, p, dt, v, d2, t); continue; }
       // lying or falling: the phase carries how limp the body is and the look the topple speed (flailing)
       crowd.add(p.look, Math.sqrt(d2), p.x, p.y + (tilt ? 0.11 * Math.sin(tilt) : 0), p.z, p.ang, tilt, down ? p.limp : p.anim, down ? 0 : p.gait, pose, down ? Math.max(-1, Math.min(1, p.tw / 6)) : lookYaw);
     }
