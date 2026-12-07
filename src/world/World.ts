@@ -6,7 +6,8 @@ import { createTerrain, createWater } from './Terrain';
 import { BuildingSystem, type Spots } from './Buildings';
 import { Props } from './Props';
 import { createPalms, createBushes } from './Vegetation';
-import { buildCarGeometry, placedWheel } from '../vehicles/CarModel';
+import { buildCarGeometry, placedWheel, isLeanCars } from '../vehicles/CarModel';
+import { allCarsReady, carReady } from '../vehicles/carBuilds';
 import { vehicle, VEHICLES } from '../vehicles/Vehicles';
 import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
 import { RNG } from '../utils/math';
@@ -155,11 +156,12 @@ export class World {
     this.venues.prebuildStaff();
     progress(0.67, 'Polishing chrome');
     await tick();
-    // authored car bodies take a moment to build: do it now rather than when one first drives by
+    // authored car bodies take a moment to build: have them all now rather than when one first
+    // drives by (the workers started on them at the beginning of the load; see carBuilds.ts)
+    await allCarsReady((f) => progress(0.67 + 0.04 * f, 'Polishing chrome'));
     const models = VEHICLES.filter((d) => d.shape.model);
     for (let i = 0; i < models.length; i++) {
-      for (const lod of [0, 1]) buildCarGeometry(models[i].shape, lod ? 0.55 : 0.85, { lod });
-      progress(0.67 + (0.04 * (i + 1)) / models.length, `Polishing chrome · ${models[i].make} ${models[i].model}`);
+      for (const lod of [0, 1]) buildCarGeometry(models[i].shape, lod ? 0.55 : 0.85, { lod }).wheel.dispose();
       await tick();
     }
   }
@@ -217,6 +219,7 @@ export class World {
       if (!list2.length) continue;
       const def = vehicle(name);
       report(si / shapes.length, `${def.make} ${def.model}`);
+      if (def.shape.model) await carReady(def.id, isLeanCars() ? [1] : [0, 1]);
       await tick();
       const S = def.shape;
       const cols: Col[] = [];

@@ -48,6 +48,7 @@ import { AUDIO_CONFIG, FOOT_CONFIG, TRACKS_CONFIG, DEFORM_CONFIG } from '../conf
 import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG, MELEE_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 import { loadCarCache, flushCarCache, carCacheStats } from '../vehicles/carCache';
+import { prebuildCars, carBuildStats } from '../vehicles/carBuilds';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
 interface LooseCar { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col; st: CarState; /** seconds burnt out */ wreck?: number }
@@ -163,6 +164,8 @@ export class Game {
     progress(0.01, 'Opening the garage');
     setLeanCars(settings.get('gfx.vehicles') === 'low');
     await loadCarCache();
+    // authored car bodies build in workers while the main thread lays out the world
+    prebuildCars();
     await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);
     progress(0.72, 'Fuelling up');
@@ -245,6 +248,7 @@ export class Game {
     await this.warmShaders((f) => progress(0.9 + 0.09 * f, f < 1 ? 'Compiling shaders' : 'Uploading to the GPU'));
     progress(1, 'Welcome to Leonida');
     (window as any).__carCache = carCacheStats;
+    (window as any).__carBuilds = carBuildStats;
     // save freshly built car bodies for the next visit once the world is up
     setTimeout(() => void flushCarCache(), 1500);
   }

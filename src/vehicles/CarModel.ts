@@ -118,6 +118,14 @@ export function authoredOutletsOf(S: CarShape, mods: CarMods): Outlet[] | undefi
   return authoredOutlets.get(`${S.model}:0:${aeroKey(mods)}`) ?? authoredOutlets.get(`${S.model}:1:${aeroKey(mods)}`);
 }
 
+/** build an authored car's stock layers from scratch, bypassing every cache (the car worker runs this) */
+export function buildAuthoredStock(S: CarShape, lod: number) {
+  let g: Omit<CarGeometry, 'wheel' | 'shape'> | undefined;
+  const outlets = collectOutlets(() => (g = buildAuthoredNow(S, lod, STOCK_MODS, `${S.model}:${lod}:`))).outlets;
+  authoredCache.delete(`${S.model}:${lod}:`);
+  return { layers: g! as unknown as Record<string, THREE.BufferGeometry>, outlets };
+}
+
 function buildAuthoredNow(S: CarShape, lod: number, mods: CarMods, key: string) {
   const ak = aeroKey(mods);
   let g: Omit<CarGeometry, 'wheel' | 'shape'>;
@@ -173,6 +181,7 @@ function authoredPanels(S: CarShape, mods: CarMods) {
  */
 let leanCars = false;
 export function setLeanCars(on: boolean) { leanCars = on; }
+export function isLeanCars() { return leanCars; }
 
 export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
   let lod = opts.lod ?? (detail >= 0.8 ? 0 : 1);

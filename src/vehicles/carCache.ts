@@ -24,8 +24,9 @@ type Entry = { layers: Record<string, Layer>; outlets: Outlet[] };
 
 const loaded = new Map<string, Entry>();
 const pending = new Map<string, Entry>();
+const fromWorker = new Set<string>();
 /** entries served from the cache this session, and how many were built fresh */
-export const carCacheStats = { hits: 0, built: 0, ms: 0 };
+export const carCacheStats = { hits: 0, built: 0, ms: 0, worker: 0 };
 
 function open(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
@@ -79,7 +80,7 @@ export function takeCached(key: string): { layers: Record<string, THREE.BufferGe
   const e = loaded.get(key);
   if (!e) return undefined;
   loaded.delete(key);
-  carCacheStats.hits++;
+  if (!fromWorker.delete(key)) carCacheStats.hits++;
   return { layers: Object.fromEntries(Object.entries(e.layers).map(([k, l]) => [k, toGeo(l)])), outlets: e.outlets };
 }
 
@@ -89,6 +90,21 @@ export function rememberBuilt(key: string, layers: Record<string, THREE.BufferGe
   if (!enabled()) return;
   pending.set(key, { layers: Object.fromEntries(Object.entries(layers).map(([k, g]) => [k, fromGeo(g)])), outlets });
 }
+
+/** whether a build of this key is already waiting (read from IndexedDB or delivered by a worker) */
+export function hasCached(key: string) { return loaded.has(key); }
+
+/** a build made off the main thread (in serialised form): served like a cache entry, saved for next visit */
+export function provideBuilt(key: string, e: Entry) {
+  if (loaded.has(key)) return;
+  loaded.set(key, e);
+  fromWorker.add(key);
+  carCacheStats.built++;
+  carCacheStats.worker++;
+  if (enabled()) pending.set(key, e);
+}
+
+export type CarCacheEntry = Entry;
 
 /** write fresh builds to IndexedDB (in the background; failures are ignored) */
 export async function flushCarCache() {
