@@ -34,6 +34,7 @@ export class Input {
     // mouse buttons are tracked like keys: Mouse0 (left), Mouse2 (right)
     canvas.addEventListener('mousedown', (e) => {
       const code = `Mouse${e.button}`;
+      if (e.button === 1) e.preventDefault(); // middle click (guard) must not start autoscroll
       if (!this.keys.has(code)) this.pressed.add(code);
       this.keys.add(code);
     });

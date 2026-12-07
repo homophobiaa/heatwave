@@ -31,7 +31,8 @@ export const ACTIONS: ActionDef[] = [
   // C, not Ctrl: Ctrl+W would close the browser tab while walking
   { id: 'crouch', label: 'Crouch', group: 'On foot', keys: ['KeyC'] },
   { id: 'shoot', label: 'Shoot', group: 'Weapons', keys: ['Mouse0'] },
-  { id: 'aim', label: 'Aim', group: 'Weapons', keys: ['Mouse2'] },
+  { id: 'aim', label: 'Aim / lock on (unarmed)', group: 'Weapons', keys: ['Mouse2'] },
+  { id: 'guard', label: 'Guard (unarmed)', group: 'Weapons', keys: ['Mouse1'] },
   { id: 'reload', label: 'Reload', group: 'Weapons', keys: ['KeyR'] },
   { id: 'kick', label: 'Kick (unarmed)', group: 'Weapons', keys: ['KeyQ'] },
   { id: 'unarmed', label: 'Unarmed', group: 'Weapons', keys: ['Digit1'] },

@@ -32,16 +32,42 @@ export class Melee {
   /** 0..1 through the current move, or -1 */
   get progress() { return this.move ? Math.min(1, this.t / MELEE_CONFIG.moves[this.move].dur) : -1; }
 
-  reset() { this.move = null; this.queued = null; this.face = null; this.guard = 0; this.sinceMove = 99; }
+  /** the person held in the lock-on (right mouse), or null */
+  locked: { x: number; z: number } | null = null;
+  /** 0..1 eased lock-on, for the camera zoom */
+  lockAmt = 0;
+  /** yaw from the walker to the locked person, or null */
+  lockYaw: number | null = null;
+
+  reset() { this.move = null; this.queued = null; this.face = null; this.guard = 0; this.sinceMove = 99; this.locked = null; this.lockYaw = null; this.lockAmt = 0; }
+
+  /** hold the lock-on: pick the person nearest the aim, then follow them while held */
+  private track(dt: number, hold: boolean, me: { x: number; z: number }, yaw: number) {
+    const C = MELEE_CONFIG;
+    if (!hold) this.locked = null;
+    else if (!this.locked) {
+      this.locked = this.life.meleeTarget(me.x, me.z, Math.sin(yaw), Math.cos(yaw), C.holdRange, C.holdArc, false);
+    } else {
+      // follow the same person: the nearest one close to where they were
+      const L = this.locked, d = Math.hypot(L.x - me.x, L.z - me.z);
+      const dx = (L.x - me.x) / (d || 1), dz = (L.z - me.z) / (d || 1);
+      this.locked = d > C.holdRange + 3 ? null : this.life.meleeTarget(me.x, me.z, dx, dz, d + 1.5, d > 1.5 ? 0.9 : -1, false);
+    }
+    this.lockYaw = this.locked ? Math.atan2(this.locked.x - me.x, this.locked.z - me.z) : null;
+    this.lockAmt += ((this.locked ? 1 : hold ? 0.35 : 0) - this.lockAmt) * Math.min(1, dt * 8);
+  }
 
   /**
    * Run one frame; returns how far to lunge this frame (metres along `face`).
    * `yaw` is where an attack goes when nobody is in front: the camera while guarding, else the heading.
    */
-  update(dt: number, inp: { punch: boolean; kick: boolean; guard: boolean }, me: { x: number; y: number; z: number }, yaw: number, obstacles: Obb[]) {
+  update(dt: number, inp: { punch: boolean; kick: boolean; guard: boolean; lock: boolean }, me: { x: number; y: number; z: number }, yaw: number, obstacles: Obb[]) {
     this.kick = 0; this.shake = 0;
     this.sinceMove += dt;
     const C = MELEE_CONFIG;
+    this.track(dt, inp.lock, me, yaw);
+    // attacks go at the locked person
+    if (this.lockYaw !== null) yaw = this.lockYaw;
     const next = COMBO[((this.move || this.sinceMove < C.comboWindow) ? this.combo + 1 : 0) % COMBO.length];
     const want: MeleeMove | null = inp.kick ? 'kick' : inp.punch ? next : null;
     if (want) {

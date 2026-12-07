@@ -266,7 +266,9 @@ export const MELEE_CONFIG = {
   /** soft lock-on: a person within this range and cone of the attack is turned to */
   lockRange: 3.0, lockArc: 0.3,
   /** fastest the lunge closes the gap to a locked target (m/s) */
-  closeSpeed: 6,
+  closeSpeed: 4.5,
+  /** held lock-on (right mouse / LT unarmed): range (m), cone (cos) of the pick, and camera zoom (0..1 of the aim zoom) */
+  holdRange: 12, holdArc: 0.5, holdZoom: 0.5,
   /** next punch must start within this long after the last to continue the combo (s) */
   comboWindow: 0.55,
   /** seconds the fists stay up after a fight move */
@@ -283,7 +285,7 @@ export const MELEE_CONFIG = {
     jab: { dur: 0.3, a: 0.3, b: 0.48, damage: 18, force: 2.2, lunge: 1.4, knock: false, kick: false },
     cross: { dur: 0.38, a: 0.34, b: 0.52, damage: 26, force: 2.8, lunge: 1.8, knock: false, kick: false },
     upper: { dur: 0.56, a: 0.4, b: 0.58, damage: 45, force: 5.5, lunge: 1.5, knock: true, kick: false },
-    kick: { dur: 0.64, a: 0.38, b: 0.56, damage: 40, force: 7, lunge: 1.1, knock: true, kick: true },
+    kick: { dur: 0.5, a: 0.28, b: 0.42, damage: 40, force: 7, lunge: 1.1, knock: true, kick: true },
   },
 };
 export type MeleeMove = keyof typeof MELEE_CONFIG.moves;

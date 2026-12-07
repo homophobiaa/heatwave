@@ -45,7 +45,7 @@ import { Melee } from '../weapons/Melee';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
 import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
 import { AUDIO_CONFIG, FOOT_CONFIG, TRACKS_CONFIG, DEFORM_CONFIG } from '../config';
-import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG, MELEE_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
@@ -1180,7 +1180,7 @@ export class Game {
       this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);
       const aiming = this.weapons.aiming, M = this.melee;
       const fighting = M.move !== null;
-      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming && !fighting, jump: jump && !fighting, aim: aiming, crouch, face: M.face ?? (this.chase.footFP || (M.guard > 0.5 && !M.move && this.input.act('aim')) ? this.chase.footYaw : null) }, this.chase.footYaw, obstacles);
+      this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming && !fighting, jump: jump && !fighting, aim: aiming, crouch, face: M.face ?? M.lockYaw ?? (this.chase.footFP || (M.guard > 0.5 && !M.move && this.input.act('guard')) ? this.chase.footYaw : null) }, this.chase.footYaw, obstacles);
     }
 
     perf.mark('player');
@@ -1238,7 +1238,7 @@ export class Game {
     perf.mark('effects');
     this.firstPerson(dt);
     if (this.started && this.onFoot && this.fpFoot) this.chase.updateFootFP(dt, { x: this.foot.x, y: this.foot.y - 0.5 * this.foot.crouchW, z: this.foot.z, speed: this.foot.speed, grounded: !this.foot.airborne }, this.weapons.aim);
-    else if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y - 0.38 * this.foot.crouchW, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, this.weapons.aim);
+    else if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y - 0.38 * this.foot.crouchW, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, Math.max(this.weapons.aim, this.melee.lockAmt * MELEE_CONFIG.holdZoom));
     else if (this.started && this.fpCar) this.chase.updateCockpit(dt, this.car, this.visual.body, this.visual.eye);
     else if (this.started) this.chase.update(dt, this.car);
     if (!this.fpCar && !this.fpFoot) this.chase.thirdPerson();
@@ -1420,8 +1420,16 @@ export class Game {
     // fists and feet when unarmed
     const M = this.melee;
     if (!W.current && this.started) {
-      const guard = inp.act('aim') || lt;
-      const lunge = M.update(dt, { punch: inp.actHit('shoot') || rtHit, kick: inp.actHit('kick') || pad(1), guard }, this.foot, guard ? this.chase.footYaw : this.foot.heading, obstacles);
+      // right mouse / LT locks on to a person (and zooms a little); the fists go up on their own key
+      const lock = inp.act('aim') || lt;
+      const guard = inp.act('guard') || !!gp?.buttons[11]?.pressed;
+      const lunge = M.update(dt, { punch: inp.actHit('shoot') || rtHit, kick: inp.actHit('kick') || pad(1), guard, lock }, this.foot, guard || lock ? this.chase.footYaw : this.foot.heading, obstacles);
+      if (M.lockYaw !== null) {
+        // swing the camera round behind the shoulder onto the locked person
+        let d = M.lockYaw - this.chase.footYaw;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        this.chase.footYaw += d * Math.min(1, dt * 7);
+      }
       if (lunge && M.face !== null) this.foot.nudge(Math.sin(M.face) * lunge, Math.cos(M.face) * lunge);
       if (M.kick || M.shake) { this.chase.recoil(M.kick, M.shake); inp.rumble(M.shake * 0.8, M.shake, 90); }
     } else if (M.guard > 0 || M.move) M.reset();
@@ -1511,7 +1519,7 @@ export class Game {
     const k = (...ids: string[]) => ids.map((id) => keyLabel(keysOf(id).find(Boolean) ?? '').toUpperCase()).join('/');
     const h = (keys: string, what: string) => `<b>${keys}</b> ${what}`;
     $('hint').innerHTML = (foot
-      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump/climb'), h(k('crouch'), 'crouch'), h(`${k('unarmed')}–${k('weapon4')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim/guard'), h(k('shoot'), 'shoot/punch'), h(k('kick'), 'kick'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
+      ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump/climb'), h(k('crouch'), 'crouch'), h(`${k('unarmed')}–${k('weapon4')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim/lock on'), h(k('guard'), 'guard'), h(k('shoot'), 'shoot/punch'), h(k('kick'), 'kick'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
       : [h(k('accelerate', 'brake'), 'drive'), h(k('steerLeft', 'steerRight'), 'steer'), h(k('handbrake'), 'handbrake'), h(k('camera'), 'camera'), h(k('lookBack'), 'look back'), h(k('enterExit'), 'exit car'), h(k('map'), 'map'), h(k('horn'), 'horn'), h(k('lights'), 'lights'), h(k('timeOfDay'), 'time of day'), h(k('reset'), 'reset'), h('ESC', 'menu')]
     ).join(' &nbsp; ');
     $('hint').classList.remove('gone');
@@ -1548,6 +1556,18 @@ export class Game {
     const rl = $('weapon-reload');
     rl.classList.toggle('show', W.reloading > 0);
     if (id && W.reloading > 0) (rl.firstElementChild as HTMLElement).style.width = `${(1 - W.reloading / WEAPON_CONFIG[id].reload) * 100}%`;
+    // unarmed lock-on marker over the locked person's head
+    const lm = $('lockmark'), L = this.melee.locked;
+    let shown = false;
+    if (L && !id && this.onFoot) {
+      const v = this._lockV.set(L.x, this.foot.y + 2.05, L.z).project(this.camera);
+      if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) {
+        shown = true;
+        lm.style.left = `${((v.x + 1) / 2) * innerWidth}px`;
+        lm.style.top = `${((1 - v.y) / 2) * innerHeight}px`;
+      }
+    }
+    lm.classList.toggle('hidden', !shown);
     // crosshair: gap shows the current spread
     const x = $('xhair');
     x.classList.toggle('hidden', !id);
@@ -1559,6 +1579,7 @@ export class Game {
     }
   }
 
+  private _lockV = new THREE.Vector3();
   /** global signal phase per node */
   signalPhase = (node: number) => {
     const t = (this.signalClock + node * 3.7) % 32;
