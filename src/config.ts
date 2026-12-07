@@ -205,7 +205,7 @@ export const CAMERA_CONFIG = {
     { name: 'Standard', distance: 6.4, height: 1.95, lookHeight: 1.05 },
     { name: 'Far', distance: 9.5, height: 2.9, lookHeight: 1.2 },
     { name: 'Close', distance: 4.6, height: 1.45, lookHeight: 0.95 },
-    { name: 'Bumper', distance: -0.4, height: 0.95, lookHeight: 0.95 },
+    { name: 'Bumper', distance: -0.4, height: 0.62, lookHeight: 0.62 },
     // first person from the driver's seat (placed from the car's own cabin, see FirstPerson.ts)
     { name: 'Cockpit', distance: 0, height: 0, lookHeight: 0 },
   ],

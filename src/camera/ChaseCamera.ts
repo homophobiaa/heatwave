@@ -6,6 +6,8 @@ import type { StaticColliders } from '../physics/Colliders';
 
 export class ChaseCamera {
   mode = 0;
+  /** half the driven car's length (m): where the bumper camera sits */
+  nose = 2.2;
   yaw = 0;
   private yawVel = 0;
   private pos = new THREE.Vector3();
@@ -196,8 +198,10 @@ export class ChaseCamera {
       car.iz - fz * horiz,
     );
     if (bumper) {
-      desired.set(car.ix + Math.sin(car.ih) * 0.6, car.iy + m.height, car.iz + Math.cos(car.ih) * 0.6);
-      if (this.lookBack) desired.set(car.ix - Math.sin(car.ih) * 2.5, car.iy + m.height + 0.2, car.iz - Math.cos(car.ih) * 2.5);
+      // on the very nose of the car (it used to sit 0.6 m ahead of the middle, which is inside the dashboard)
+      const n = this.nose + 0.06;
+      desired.set(car.ix + Math.sin(car.ih) * n, car.iy + m.height, car.iz + Math.cos(car.ih) * n);
+      if (this.lookBack) desired.set(car.ix - Math.sin(car.ih) * (n + 0.2), car.iy + m.height + 0.2, car.iz - Math.cos(car.ih) * (n + 0.2));
     }
     // collision: sweep the camera's sphere out from the car; pulled in at once, eased back out
     if (!bumper) {
