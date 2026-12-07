@@ -8,20 +8,30 @@ import type { Game } from '../core/Game';
 export function worldTest(game: Game, n = 12) {
   const g = game as any;
   if (!game.started) game.start();
+  // pedestrians only react to the car the player is driving (on foot the game hands them no car),
+  // so a run started on foot would push an empty car through them: get in first
+  if (g.onFoot) {
+    g.foot.place(g.car.x + Math.cos(g.car.heading) * 1.8, g.car.z - Math.sin(g.car.heading) * 1.8, g.car.heading, g.car.y);
+    g.toggleVehicle();
+    if (g.onFoot) return { pass: false, rams: 0, approaches: 0, knocked: 0, fail: ['could not get into a car; run ctest() from the car'] };
+  }
   const frames = (k: number) => { for (let i = 0; i < k; i++) game.frame(1 / 60); };
   const drive = (throttle: number, brake = 0) => (g.input.drive = () => ({ throttle, brake, steer: 0, handbrake: false }));
   const fail: string[] = [];
 
-  // ---- ramming parked cars: one hit promotes exactly one car, never a second copy ----
-  const parked = (g.world.parked as any[]).filter((p, i) => !p.taken && i % 37 === 0).slice(0, n);
+  // ---- ramming parked cars: every parked car hit becomes exactly one loose car, never a second copy ----
+  // (a ram can shunt the target into its neighbour, so count promotions against newly taken cars)
+  const all = g.world.parked as any[];
+  const parked = all.filter((p, i) => !p.taken && i % 37 === 0).slice(0, n);
   let rams = 0;
   for (const p of parked) {
-    const before = new Set(g.abandoned);
+    const before = new Set(g.abandoned), takenBefore = all.filter((q) => q.taken).length;
     g.car.place(p.x - Math.sin(p.ang) * 7, p.z - Math.cos(p.ang) * 7, p.ang);
     g.chase.snap(g.car);
     drive(1); frames(70); drive(0, 1); frames(90);
     const added = (g.abandoned as any[]).filter((a) => !before.has(a));
-    if (added.length > 1) fail.push(`parked car at ${p.x.toFixed(0)},${p.z.toFixed(0)} became ${added.length} cars`);
+    const taken = all.filter((q) => q.taken).length - takenBefore;
+    if (added.length !== taken) fail.push(`ramming the parked car at ${p.x.toFixed(0)},${p.z.toFixed(0)} took ${taken} cars but added ${added.length}`);
     if (p.taken) rams++;
   }
 
