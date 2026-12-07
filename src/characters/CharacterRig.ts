@@ -95,6 +95,8 @@ const strideRate = (v: number) => (TAU * v) / (1.3 + 0.25 * Math.max(0, v - 1.5)
  */
 /** how far the legs turn from the chest when strafing (rad), and the hysteresis round the side */
 const STRAFE_TWIST = 1.2, STRAFE_FLIP = 0.17;
+/** turning on the spot faster than TURN_STEP_MIN (rad/s) steps the feet, at GAIN m/s per rad/s up to MAX m/s */
+const TURN_STEP_MIN = 1.2, TURN_STEP_GAIN = 0.35, TURN_STEP_MAX = 0.9;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class CharacterVisual {
@@ -227,6 +229,8 @@ export class CharacterVisual {
   }
   private twist = 0;
   private backing = false;
+  private lastYaw = 0;
+  private turnRate = 0;
 
   /** the skinned body's frame: base motion (locomotion, jumps, climbing) and upper-body layers */
   private animateHuman(dt: number, speed: number, airborne: boolean, vy: number, land: number, climb: number, dir: number) {
@@ -248,7 +252,12 @@ export class CharacterVisual {
       if (h.progress > 0.45 || speed > 1.5) h.setLoco(0.25);
     } else if (h.playing) h.setLoco(0.25);
     this.wasAir = airborne;
-    h.speed = speed;
+    // turning on the spot: step round instead of pivoting on planted feet
+    const yaw = this.root.rotation.y, turn = dt > 0 ? Math.min(6, Math.abs(wrap(yaw - this.lastYaw)) / dt) : 0; // capped: a teleport is not a turn
+    this.lastYaw = yaw;
+    this.turnRate += (turn - this.turnRate) * (1 - Math.exp(-dt * 8));
+    const shuffle = airborne || climb >= 0 ? 0 : clamp((this.turnRate - TURN_STEP_MIN) * TURN_STEP_GAIN, 0, TURN_STEP_MAX);
+    h.speed = Math.max(speed, shuffle);
     h.crouch = this.crouch;
     // upper body
     const a = this.weapon ? this.aim : 0;
