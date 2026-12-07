@@ -223,7 +223,7 @@ export class Life {
    * The person a fight move from (x, z) facing (dx, dz) would go for: nearest within range in the
    * cone; lying people only if low (a kick). Returns their position, or null.
    */
-  meleeTarget(x: number, z: number, dx: number, dz: number, range: number, arc: number, low: boolean) {
+  meleeTarget(x: number, z: number, dx: number, dz: number, range: number, arc: number, low: boolean, ok?: (x: number, z: number) => boolean) {
     let best = range, at: { x: number; z: number } | null = null;
     for (let i = 0; i < this.peds.length; i++) {
       if (!this.on(i)) continue;
@@ -234,6 +234,7 @@ export class Life {
       const c = lying ? this.torso(p) : p;
       const ox = c.x - x, oz = c.z - z, d = Math.hypot(ox, oz);
       if (d >= best || (d > 0.4 && (ox * dx + oz * dz) / d < arc)) continue;
+      if (ok && !ok(c.x, c.z)) continue;
       best = d; at = { x: c.x, z: c.z };
     }
     return at;

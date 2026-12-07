@@ -41,17 +41,26 @@ export class Melee {
 
   reset() { this.move = null; this.queued = null; this.face = null; this.guard = 0; this.sinceMove = 99; this.locked = null; this.lockYaw = null; this.lockAmt = 0; }
 
-  /** hold the lock-on: pick the person nearest the aim, then follow them while held */
-  private track(dt: number, hold: boolean, me: { x: number; z: number }, yaw: number) {
+  /** seconds the locked person has been out of sight */
+  private hidden = 0;
+
+  /** hold the lock-on: pick the visible person nearest the aim, then follow them while held */
+  private track(dt: number, hold: boolean, me: { x: number; y: number; z: number }, yaw: number) {
     const C = MELEE_CONFIG;
+    // eye to chest, past walls and buildings
+    const seen = (x: number, z: number) => this.weapons.sees(me.x, me.y + 1.5, me.z, x, me.y + 1.2, z);
     if (!hold) this.locked = null;
     else if (!this.locked) {
-      this.locked = this.life.meleeTarget(me.x, me.z, Math.sin(yaw), Math.cos(yaw), C.holdRange, C.holdArc, false);
+      this.locked = this.life.meleeTarget(me.x, me.z, Math.sin(yaw), Math.cos(yaw), C.holdRange, C.holdArc, false, seen);
+      this.hidden = 0;
     } else {
       // follow the same person: the nearest one close to where they were
       const L = this.locked, d = Math.hypot(L.x - me.x, L.z - me.z);
       const dx = (L.x - me.x) / (d || 1), dz = (L.z - me.z) / (d || 1);
       this.locked = d > C.holdRange + 3 ? null : this.life.meleeTarget(me.x, me.z, dx, dz, d + 1.5, d > 1.5 ? 0.9 : -1, false);
+      // a pole or palm passing between is fine; behind a wall for a moment lets go
+      this.hidden = this.locked && !seen(this.locked.x, this.locked.z) ? this.hidden + dt : 0;
+      if (this.hidden > C.holdLost) this.locked = null;
     }
     this.lockYaw = this.locked ? Math.atan2(this.locked.x - me.x, this.locked.z - me.z) : null;
     this.lockAmt += ((this.locked ? 1 : hold ? 0.35 : 0) - this.lockAmt) * Math.min(1, dt * 8);

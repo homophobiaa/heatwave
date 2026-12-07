@@ -269,6 +269,8 @@ export const MELEE_CONFIG = {
   closeSpeed: 4.5,
   /** held lock-on (right mouse / LT unarmed): range (m), cone (cos) of the pick, and camera zoom (0..1 of the aim zoom) */
   holdRange: 12, holdArc: 0.5, holdZoom: 0.5,
+  /** the lock lets go after the person has been out of sight (behind a wall) this long (s) */
+  holdLost: 0.4,
   /** next punch must start within this long after the last to continue the combo (s) */
   comboWindow: 0.55,
   /** seconds the fists stay up after a fight move */

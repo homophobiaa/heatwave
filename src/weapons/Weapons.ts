@@ -231,6 +231,9 @@ export class Weapons {
   }
 
   /** a fist or a foot against cars and walls: dents the car it lands on; returns what was hit */
+  /** true when nothing static (walls, buildings) stands between two points */
+  sees(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) { return this.col.raycast(x0, y0, z0, x1, y1, z1, 0) >= 0.999; }
+
   meleeTrace(o: THREE.Vector3, d: THREE.Vector3, reach: number, obstacles: Obb[], damage: number): 'metal' | 'wall' | null {
     const hit = this.trace(o, d, reach, obstacles);
     if (hit.kind === 'metal') {
