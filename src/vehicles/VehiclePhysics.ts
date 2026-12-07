@@ -359,6 +359,9 @@ export class VehiclePhysics {
     this.pbTime = pb ? this.pbTime + dt : 0;
     const pbU = clamp(this.pbTime / C.powerBrakeSpinUp, 0, 1);
     const pbRamp = pbU * pbU * (3 - 2 * pbU);
+    // a donut held past the spin-up keeps winding up a little faster
+    const pbHold = clamp((this.pbTime - C.powerBrakeSpinUp) / C.donutBuildTime, 0, 1);
+    const pbYaw = C.powerBrakeYaw * (1 + C.donutBuild * pbHold * (2 - pbHold));
     // wheelspin: excess drive beyond traction
     const spinExcess = Math.max(0, Math.abs(driveF) - maxTraction);
     this.wheelspinAmt = onGround ? (pb ? 1 : clamp(spinExcess / (maxTraction * 0.6 + 1), 0, 1)) : 0;
@@ -438,7 +441,7 @@ export class VehiclePhysics {
     // brake opposes motion
     if (absV > 0.1) Fx -= Math.sign(this.vLong) * brakeF;
     // power-brake: settle towards a slow creep (faster with more lock, as in a burnout donut)
-    if (pb) Fx += (C.powerBrakeCreep * Math.abs(inp.steer) - this.vLong) * m * 1.6;
+    if (pb) Fx += (C.powerBrakeCreep * (pbYaw / C.powerBrakeYaw) * Math.abs(inp.steer) - this.vLong) * m * 1.6;
     if (hb && absV > 0.1) Fx -= Math.sign(this.vLong) * C.handbrakeForce * 0.6;
     // drag & rolling
     Fx -= this.vLong * absV * C.drag + this.vLong * (C.rolling + extraDrag * 60);
@@ -481,15 +484,15 @@ export class VehiclePhysics {
     // (pivot there: the front axle's lateral velocity stays ~0 while the rear slides)
     // at any speed, the rotation builds up with the spin-up instead of snapping round
     if (pb) {
-      const lim = C.powerBrakeYaw * (0.25 + 0.75 * pbRamp) + 0.15;
+      const lim = pbYaw * (0.25 + 0.75 * pbRamp) + 0.15;
       if (Math.abs(this.yawRate) > lim) this.yawRate += (Math.sign(this.yawRate) * lim - this.yawRate) * Math.min(1, dt * 8);
     }
     const pbW = pb ? clamp(1 - speed / C.powerBrakePivotSpeed, 0, 1) : 0;
     if (pbW > 0) {
-      const tYaw = inp.steer * C.powerBrakeYaw * pbRamp;
+      const tYaw = inp.steer * pbYaw * pbRamp;
       this.yawRate += (tYaw - this.yawRate) * Math.min(1, dt * 3 * pbW);
       // the front axle rolls slowly along its steered wheels while the tail swings round
-      const vF = C.powerBrakeCreep * Math.abs(inp.steer) * (0.3 + 0.7 * pbRamp);
+      const vF = C.powerBrakeCreep * (pbYaw / C.powerBrakeYaw) * Math.abs(inp.steer) * (0.3 + 0.7 * pbRamp);
       const s = this.steer;
       const fx2 = Math.sin(this.heading), fz2 = Math.cos(this.heading);
       const vLongNow = this.vx * fx2 + this.vz * fz2;
