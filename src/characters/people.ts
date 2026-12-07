@@ -85,7 +85,7 @@ function maskAlpha(sh: { fragmentShader: string }) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', '#ifdef USE_ALPHAMAP\n diffuseColor.a *= texture2D( alphaMap, vAlphaMapUv ).r;\n#endif');
 }
 
-function personMaterial(map: THREE.Texture, normalMap: THREE.Texture, mask: THREE.Texture) {
+export function personMaterial(map: THREE.Texture, normalMap: THREE.Texture, mask: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: mask, alphaMap: mask, roughness: 1, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
   m.alphaToCoverage = true;
   m.onBeforeCompile = (sh) => {

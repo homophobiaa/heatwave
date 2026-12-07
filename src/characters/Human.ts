@@ -32,6 +32,16 @@ const LOCK_CONTACT = 0.035; // m above that foot's own lowest point that still c
 const LOCK_REACH = 0.3; // m the planted foot may lag its animated spot before it lets go
 const LOCK_RELEASE = 22; // 1/s: how fast a released foot returns to its animated spot
 
+/**
+ * Posture: the animation library stands people hunched (idle: chest ~11 degrees ahead of the hips,
+ * knees bent ~27). The spine is turned back towards upright, and the hips raised a little with the
+ * leg IK keeping the feet where the clip put them, which straightens the knees. Both fade out with
+ * speed, since running does lean and bend.
+ */
+const UPRIGHT_KEEP = 2 * Math.PI / 180; // rad of forward lean left in
+const UPRIGHT_TAKE = 0.85; // share of the rest taken out
+const STRAIGHTEN = 0.024; // m the hips rise when standing
+
 
 /** blend-space points: idle, walk, jog, sprint */
 const LOCO = ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
@@ -77,12 +87,23 @@ export class Human {
   /** plant feet while walking/running (callers turn it off for ragdolls, driving, climbing) */
   footLock = true;
   /**
+   * dancing: both feet stay where they are (wherever the hips go) while `anchor` is on; `dip`
+   * lowers the hips (m) and `sway` (0..1) rolls them in a circle at `swayRate` (cycles/s), the
+   * chest held steadier above them
+   */
+  anchor = false; dip = 0; sway = 0; swayRate = 0.5;
+  private swayT = 0;
+  /** this frame's hip rise for posture (m); the feet are held down by that much */
+  private lift = 0;
+  /**
    * each foot's contact height above the root: the lowest the locomotion clips put it. Per foot,
    * because a body's two feet need not touch down at the same height (shoes, rest pose).
    */
   private footH = [-1, -1];
   private lockOn = [false, false];
-  private lockX = [0, 0]; private lockZ = [0, 0];
+  private lockX = [0, 0]; private lockZ = [0, 0]; private lockY = [0, 0];
+  /** anchored feet: how far each must rise to stay at its locked height */
+  private upY = [0, 0];
   /** horizontal offset (world) applied to each foot: lock target minus animated spot */
   private offX = [0, 0]; private offZ = [0, 0];
 
@@ -266,6 +287,13 @@ export class Human {
     for (let i = 0; i < this.nb; i++) B[i].quaternion.fromArray(P, i * 4);
     const pel = B[this.bi.get('pelvis')!];
     pel.position.copy(this.hips);
+    // stand straighter: only where the foot pass runs to keep the feet down
+    const moving = Math.min(1, this.speed / 3);
+    this.lift = (this.ground || this.footLock) && this.loco ? STRAIGHTEN * (1 - 0.7 * moving) * (1 - this.crouch) : 0;
+    const sc = this.inst.root.getWorldScale(_v).y || 1;
+    if (this.lift) pel.position.y += this.lift / sc;
+    if (this.dip) pel.position.y -= this.dip / sc;
+    this.swayT += dt * this.swayRate;
     this.procedural();
     // feet need world positions; without them the renderer updates the matrices before drawing
     if (this.ground || this.footLock) {
@@ -291,10 +319,11 @@ export class Human {
   }
 
   private procedural() {
-    if (!this.pitch && !this.kick && this.legKick <= 0 && !this.lookYaw && this.curlL < 0.01 && this.curlR < 0.01) return;
     this.root.updateMatrixWorld(true);
     const rq = this.root.getWorldQuaternion(_rq);
     const right = _v3.copy(X).applyQuaternion(rq);
+    this.posture(rq, right);
+    if (!this.pitch && !this.kick && this.legKick <= 0 && !this.lookYaw && this.curlL < 0.01 && this.curlR < 0.01 && this.sway < 0.01) return;
     // aim pitch through the spine (split so the back bends, not just the neck); + is up
     if (this.pitch) {
       for (const [n, k] of [['spine_01', 0.25], ['spine_02', 0.35], ['spine_03', 0.4]] as const) {
@@ -302,6 +331,25 @@ export class Human {
         b.updateMatrixWorld(true);
         this.turn(b, right, -this.pitch * k);
       }
+    }
+    if (this.sway >= 0.01) {
+      // a hip circle: the pelvis rolls and tilts a quarter turn apart; the spine takes most of it back
+      const a = this.sway, ph = this.swayT * Math.PI * 2;
+      const fwd = _ax.set(0, 0, 1).applyQuaternion(rq), up = _to.set(0, 1, 0).applyQuaternion(rq);
+      const roll = 0.2 * a * Math.sin(ph), tilt = 0.12 * a * Math.cos(ph), yaw = 0.12 * a * Math.sin(ph * 0.5);
+      const pel = this.bone('pelvis');
+      pel.updateMatrixWorld(true);
+      this.turn(pel, fwd, roll); this.turn(pel, right, tilt); this.turn(pel, up, yaw);
+      for (const [n, k] of [['spine_01', -0.45], ['spine_02', -0.3], ['spine_03', -0.15]] as const) {
+        const b = this.bone(n); b.updateMatrixWorld(true);
+        this.turn(b, fwd, roll * k); this.turn(b, right, tilt * k * 0.8); this.turn(b, up, yaw * k);
+      }
+      // arms loose and a little out, swinging against the hips
+      for (const [n, sgn] of [['upperarm_l', 1], ['upperarm_r', -1]] as const) {
+        const b = this.bone(n); b.updateMatrixWorld(true);
+        this.turn(b, fwd, sgn * a * (0.1 + 0.06 * Math.sin(ph + sgn)));
+      }
+      const hd = this.bone('head'); hd.updateMatrixWorld(true); this.turn(hd, fwd, -roll * 0.5);
     }
     if (this.kick) {
       for (const n of ['upperarm_r', 'upperarm_l']) { const b = this.bone(n); if (b) { b.updateMatrixWorld(true); this.turn(b, right, -this.kick * (n.endsWith('r') ? 1 : 0.7)); } }
@@ -320,6 +368,26 @@ export class Human {
       const nk = this.bone('neck_01'), hd = this.bone('head');
       if (nk) { nk.updateMatrixWorld(true); this.turn(nk, up, this.lookYaw * 0.4); }
       if (hd) { hd.updateMatrixWorld(true); this.turn(hd, up, this.lookYaw * 0.6); }
+    }
+  }
+
+  /** turn the spine back towards upright (see UPRIGHT_*) while standing and walking */
+  private posture(rq: THREE.Quaternion, right: THREE.Vector3) {
+    if (!this.loco) return;
+    const k = UPRIGHT_TAKE * (1 - Math.min(1, this.speed / 4)) * (1 - this.crouch);
+    if (k < 0.02) return;
+    const pel = this.bone('pelvis'), nk = this.bone('neck_01');
+    if (!pel || !nk) return;
+    const fwd = _ax.set(0, 0, 1).applyQuaternion(rq);
+    pel.getWorldPosition(_pa); nk.getWorldPosition(_pb);
+    _pb.sub(_pa);
+    const lean = Math.atan2(_pb.dot(fwd), _pb.y);
+    if (lean <= UPRIGHT_KEEP) return;
+    const fix = (lean - UPRIGHT_KEEP) * k;
+    for (const [n, w] of [['spine_01', 0.4], ['spine_02', 0.35], ['spine_03', 0.25]] as const) {
+      const b = this.bone(n); if (!b) continue;
+      b.updateMatrixWorld(true);
+      this.turn(b, right, -fix * w);
     }
   }
 
@@ -376,7 +444,8 @@ export class Human {
         this.footH[i] = this.footH[i] < 0 ? h : Math.min(this.footH[i] + dt * 0.002, h);
       }
     }
-    const lockable = this.footLock && this.loco && this.speed > 0.12 && this.crouch < 0.5;
+    const anchored = this.anchor;
+    const lockable = anchored || (this.footLock && this.loco && this.speed > 0.12 && this.crouch < 0.5);
     const off = [0, 0];
     let any = false;
 
@@ -392,19 +461,21 @@ export class Human {
         off[i] = Math.abs(d) > 0.32 ? 0 : d;
       }
       // planted: the animation has this foot down
-      const down = lockable && this.footH[i] >= 0 && _v2.y - rootY < this.footH[i] + LOCK_CONTACT;
+      const down = anchored || (lockable && this.footH[i] >= 0 && _v2.y - rootY < this.footH[i] + LOCK_CONTACT);
 
       if (down) {
-        if (!this.lockOn[i]) { this.lockOn[i] = true; this.lockX[i] = _v2.x + this.offX[i]; this.lockZ[i] = _v2.z + this.offZ[i]; }
+        if (!this.lockOn[i]) { this.lockOn[i] = true; this.lockX[i] = _v2.x + this.offX[i]; this.lockZ[i] = _v2.z + this.offZ[i]; this.lockY[i] = _v2.y + (anchored ? this.dip - this.lift : 0); }
+        this.upY[i] = anchored ? this.lockY[i] - _v2.y : 0;
         const ox = this.lockX[i] - _v2.x, oz = this.lockZ[i] - _v2.z;
-        if (ox * ox + oz * oz > LOCK_REACH * LOCK_REACH) this.lockOn[i] = false; // stretched too far: let go
+        const reach = anchored ? 0.8 : LOCK_REACH;
+        if (ox * ox + oz * oz > reach * reach) this.lockOn[i] = false; // stretched too far: let go
         else { this.offX[i] = ox; this.offZ[i] = oz; }
-      } else this.lockOn[i] = false;
+      } else { this.lockOn[i] = false; this.upY[i] = 0; }
       if (!this.lockOn[i]) {
         const k = Math.exp(-dt * LOCK_RELEASE);
         this.offX[i] *= k; this.offZ[i] *= k;
       }
-      if (Math.abs(this.offX[i]) + Math.abs(this.offZ[i]) > 0.004 || Math.abs(off[i]) > 0.01) any = true;
+      if (Math.abs(this.offX[i]) + Math.abs(this.offZ[i]) > 0.004 || Math.abs(off[i]) > 0.01 || anchored || this.lift > 0.002) any = true;
     }
     const drop = Math.min(0, off[0], off[1]);
     // ease the pelvis so steps on kerbs do not pop
@@ -419,7 +490,7 @@ export class Human {
     }
     for (let i = 0; i < 2; i++) {
       const [th, ca, ft] = legs[i];
-      const lift = off[i] - this.ikPelvis, ox = this.offX[i], oz = this.offZ[i];
+      const lift = anchored ? this.upY[i] : off[i] - this.ikPelvis - this.lift, ox = this.offX[i], oz = this.offZ[i];
       if (Math.abs(lift) < 0.005 && Math.abs(ox) + Math.abs(oz) < 0.004) continue;
       ft.getWorldPosition(_tg);
       _tg.x += ox; _tg.y += lift; _tg.z += oz;
