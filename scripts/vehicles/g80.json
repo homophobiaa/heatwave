@@ -1,0 +1,171 @@
+{
+ "source": "g80b/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.794,
+ "drop": "badge|_logo|compot|competition|rear_code|glassin_|glass_hl_glass|HUD|pidsvitknomera|[0-9]_glass_fonari|Engine|S58|nulowyk|HangersHood|BlueWashCap|kapotbakli|TrunkOpen|RearTrunk|NetsTrunk|TrunkSecondary|trunk_seat|ChromeHangersRear",
+ "rules": [
+  [
+   "Plane_0(14|17|18|19|21|24|25|26|34)_001",
+   "swheel",
+   {
+    "color": "#141416"
+   }
+  ],
+  [
+   "Plane_020_001",
+   "swheel",
+   {
+    "color": "#7a0c0c"
+   }
+  ],
+  [
+   "mat_237_41$|parktroniki",
+   "paint"
+  ],
+  [
+   "glass_f_|glass_rear_r|glass_windn",
+   "glass"
+  ],
+  [
+   "red_glass_fonari|stop_glass|REARLIGHTS|glass_brake_top",
+   "tail"
+  ],
+  [
+   "katafot",
+   "trim",
+   {
+    "color": "#6a0808"
+   }
+  ],
+  [
+   "LED_._white|lowhighbeam|headlight_._SUB00[49]_glassbump|f_lights",
+   "head"
+  ],
+  [
+   "M4_2024_headlight.*(dark_silver|frame)",
+   "chrome",
+   {
+    "max": 2500
+   }
+  ],
+  [
+   "M4_2024_headlight",
+   "trim",
+   {
+    "max": 3000
+   }
+  ],
+  [
+   "fonari_blastik",
+   "trim",
+   {
+    "color": "#161618"
+   }
+  ],
+  [
+   "glassbump_ts",
+   "indicator"
+  ],
+  [
+   "Mirror(Driver|Pass)_mirrors|ref_vnutir|chrome_fonari|radikchrome",
+   "chrome"
+  ],
+  [
+   "vixloppp",
+   "trim",
+   {
+    "color": "#3c3c3f"
+   }
+  ],
+  [
+   "carbonroof",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "nadkrilki|gandon|blackplastic|black_plast|pureblack",
+   "trim",
+   {
+    "color": "#0a0a0b"
+   }
+  ],
+  [
+   "g_Tyre",
+   "tyre"
+  ],
+  [
+   "rims_chrome",
+   "rim",
+   {
+    "color": "#8a8d92"
+   }
+  ],
+  [
+   "rims|nipel",
+   "rim",
+   {
+    "color": "#0c0c0d"
+   }
+  ],
+  [
+   "brake\\+disc|EXT_RIM_BRAKE",
+   "disc",
+   {
+    "color": "#55565a"
+   }
+  ],
+  [
+   "ChromeEtrier",
+   "caliper",
+   {
+    "color": "#9a9da3"
+   }
+  ],
+  [
+   "PlasticEtrier",
+   "caliper",
+   {
+    "color": "#0c0c0d"
+   }
+  ],
+  [
+   "Etrier",
+   "caliper"
+  ],
+  [
+   "seat_carbon",
+   "interior",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "seat_alc|alkantaraseat",
+   "interior",
+   {
+    "color": "#121214"
+   }
+  ],
+  [
+   "seat_leather|seat_koga|seat0leat|perfff|torpeda|karti_hoja|plastiksalon|seat_plastic|plastikking|PianoBlack|carbon5|CarbonDashAO|LeatherMain",
+   "interior",
+   {
+    "color": "#18181b"
+   }
+  ],
+  [
+   "Interior|INT_|int_|seat|siden|Dash|DASH|torpeda|Leather|Alcantara|Carpet|Consol|Volan|DoorSill|Doorsills|pedal|[Ss]titch|HarmanKardon|polka|remni|svve|plastiksalon|Shifter|Schimbator|karti_hoja|pidlokotnik|adshik|perferasia|_texture_display|Idrive|PianoBlack|Chrome(Door|NewDash|Buton|Gear|Middle|Kick|forgot)|Object08[69]|Object09[56]|Emissive|Glavizant|RedAccents|Airbag|down_downi|black_gloss_inter|hcrome|zadniirad|pizdik|M5Sedan",
+   "interior"
+  ]
+ ],
+ "credit": {
+  "name": "BMW M3 G80 2025",
+  "author": "Drifter Models (Golden-Models)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/bmw-m3-g80-2025-bb30c32dc0624ca89bd865aed5214ca3",
+  "notes": "Badges, lettering, engine bay and boot lining removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
+ }
+}

@@ -454,11 +454,18 @@ export class CarVisual {
     const lay = split ? split.rest : g;
     if (split) for (const k of ['body', 'glass', 'trim', 'chrome', 'lights'] as const) g[k].dispose();
     addPivot(lay.body, new THREE.Vector3());
-    add(lay.body, this.paint);
+    // a baked body up close is far too dense to draw again into the shadow map: its mid level casts instead
+    const proxy = B && detail >= 1 ? new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : null;
+    add(lay.body, this.paint, !proxy);
     add(lay.glass, this.glass, false);
-    add(lay.trim, trimMat);
-    add(lay.chrome, chromeMat);
+    add(lay.trim, trimMat, !proxy);
+    add(lay.chrome, chromeMat, !proxy);
     add(lay.lights, this.lightMat, false);
+    if (B && proxy) for (const k of ['body', 'trim'] as const) {
+      const sh = add(B.lods[1][k].clone(), proxy);
+      sh.receiveShadow = false;
+      sh.userData.shadowProxy = true;
+    }
     if (split && spec) {
       const mats = { body: this.paint, glass: this.glass, trim: trimMat, chrome: chromeMat, lights: this.lightMat };
       for (const p of split.panels) {
@@ -527,7 +534,12 @@ export class CarVisual {
         pivot.rotation.z = side * (CAMBER[this.mods.camber] ?? 0);
         const spin = new THREE.Group();
         const wm = new THREE.Mesh(g.wheel, wheelMat);
-        wm.castShadow = true;
+        wm.castShadow = !(proxy && ownBrakes);
+        if (B && proxy && ownBrakes) {
+          const sh = new THREE.Mesh(B.wheels[1].clone(), proxy);
+          sh.castShadow = true;
+          spin.add(sh);
+        }
         if (side < 0) wm.rotation.y = Math.PI;
         spin.add(wm);
         pivot.add(spin);
@@ -538,6 +550,11 @@ export class CarVisual {
         holder.rotation.x = front ? -1.15 : 1.15;
         holder.add(cal);
         if (!ownBrakes) pivot.add(holder);
+        else if (B?.caliper) {
+          const own = new THREE.Mesh(B.caliper, wheelMat);
+          if (side < 0) own.rotation.y = Math.PI;
+          pivot.add(own);
+        }
         this.root.add(pivot);
         this.wheels.push({ pivot, spin, front, side });
       }

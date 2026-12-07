@@ -44,6 +44,8 @@ export interface BakedCar {
   interior?: THREE.BufferGeometry;
   /** steering wheel, centred on its pivot */
   swheel?: THREE.BufferGeometry;
+  /** brake caliper of one wheel, centred on the wheel: it steers with the wheel but does not spin */
+  caliper?: THREE.BufferGeometry;
   /** load time and size, for the inspector */
   stats: { ms: number; bytes: number };
 }
@@ -123,7 +125,7 @@ async function loadOne(id: string, base: string): Promise<BakedCar | null> {
     wheels.push(w);
   }
   if (!found.has('body_lod0')) return null;
-  const car: BakedCar = { manifest, lods, wheels, interior: take('interior_lod0'), swheel: take('swheel_lod0'), stats: { ms: 0, bytes: buf.byteLength } };
+  const car: BakedCar = { manifest, lods, wheels, interior: take('interior_lod0'), swheel: take('swheel_lod0'), caliper: take('caliper_lod0'), stats: { ms: 0, bytes: buf.byteLength } };
   found.forEach((g) => g.dispose());
   car.stats.ms = performance.now() - t0;
   return car;

@@ -1,0 +1,74 @@
+{
+ "source": "g20/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.713,
+ "drop": "Emblema",
+ "rules": [
+  [
+   "Koleso_mat_support",
+   "caliper"
+  ],
+  [
+   "Nomera",
+   "trim",
+   {
+    "color": "#0c0c0d"
+   }
+  ],
+  [
+   "Mirrors_color",
+   "chrome"
+  ],
+  [
+   "Kuzov_Main",
+   "paint"
+  ],
+  [
+   "Glass_backlights",
+   "tail"
+  ],
+  [
+   "Back_lights_emissive",
+   "tail"
+  ],
+  [
+   "Front_lights_emissive|FrontLights_Blue",
+   "head"
+  ],
+  [
+   "Glass_front_lights|glass_light",
+   "drop"
+  ],
+  [
+   "Glass_Windows|d_glass",
+   "glass"
+  ],
+  [
+   "vnytri",
+   "chrome"
+  ],
+  [
+   "Tire_mat",
+   "tyre"
+  ],
+  [
+   "tormoz_disk",
+   "disc",
+   {
+    "color": "#5a5b5f"
+   }
+  ],
+  [
+   "Baked|Material_545",
+   "interior"
+  ]
+ ],
+ "credit": {
+  "name": "2020_bmw_m340i_xdrive",
+  "author": "tangwang920",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2020-bmw-m340i-xdrive-049224d6a9eb40d9b7b7045338a106ef",
+  "notes": "Roundels and plates removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
+ }
+}

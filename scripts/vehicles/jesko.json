@@ -1,0 +1,89 @@
+{
+ "source": "jesko/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.61,
+ "drop": "Badge",
+ "rules": [
+  [
+   "lcd|[|]material$",
+   "interior"
+  ],
+  [
+   "body1",
+   "paint"
+  ],
+  [
+   "Carbon",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "win_int",
+   "drop"
+  ],
+  [
+   "GlassRed",
+   "tail"
+  ],
+  [
+   "Glass",
+   "glass"
+  ],
+  [
+   "light_ref",
+   "chrome"
+  ],
+  [
+   "[|]Lights",
+   "lamp"
+  ],
+  [
+   "steer",
+   "swheel"
+  ],
+  [
+   "rim_chrome",
+   "rim",
+   {
+    "color": "#b9bcc2"
+   }
+  ],
+  [
+   "rim_gold",
+   "rim"
+  ],
+  [
+   "rim1",
+   "rim"
+  ],
+  [
+   "material_47",
+   "tyre"
+  ],
+  [
+   "interior|leather|alca",
+   "interior"
+  ],
+  [
+   "EXT_WHEEL",
+   "tyre"
+  ],
+  [
+   "EXT_Disc",
+   "disc",
+   {
+    "color": "#5a5b5f"
+   }
+  ]
+ ],
+ "credit": {
+  "name": "2019 | Koenigsegg Jesko",
+  "author": "kevin (sohyalebret)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2019-koenigsegg-jesko-408bed6ddca14a1a9c9eeaa5437f62f0",
+  "notes": "Badges removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
+ }
+}
