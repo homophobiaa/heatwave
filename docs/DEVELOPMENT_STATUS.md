@@ -17,6 +17,8 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 > - **Performance:** Game sets `life.frustum`; foot pass only within 18 m; no per-frame allocations in `Human`. Life.update on High at the spawn: 3.16 ms -> 0.8 ms.
 > - **Knock-down chain** checked in renders: fall, lying, getting up.
 > - **Loading screen** (owner: looked frozen): spinner and shimmer on the compositor, ~75 updates with step names and seconds, per-model reporting for parked cars and hero bodies, `compileAsync`, no waiting in hidden tabs. Step timings in `window.__loadLog`.
+> - **Owner's play feedback fixed:** climbing onto a car went ~3 m up (the `ClimbUp_1m_RM` clip's own hip rise stacked on OnFoot's climb path; `NO_TRAVEL` in `people.ts` pins its hips). The kick was slow (linear 0.24 s wind-up): now 0.5 s with an eased chamber and snap (`Human.legKick`, `MELEE_CONFIG.moves.kick`). Punch/kick lunges glided: `OnFoot.nudge` distance now feeds the animation speed, so the walk blend and foot locks take a step. Checked in frame strips.
+> - **Unarmed controls (owner):** right mouse / LT = lock-on (`Melee.track`: nearest person within 12 m in the aim cone, followed while held; camera yaw pulled onto them, half the aim zoom, pink `#lockmark` over the head; attacks go at them). Guard moved to a new `guard` action (middle mouse, R3). Lock-on ignores walls (no line-of-sight check yet).
 >
 > **Next steps (in order):**
 > 1. Owner decision pending: keep the 1.5 m/s walk, or add a jog tier.

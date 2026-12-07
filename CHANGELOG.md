@@ -10,6 +10,12 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Guns sit properly in the hand with the fingers wrapped round the grip, at a realistic size; hands close into fists when you put your guard up.
 - People only off screen are no longer animated, which keeps crowds cheap.
 
+### Fist fights, reworked
+- Right mouse (LT on a pad) with no gun now locks on to the nearest person in front: the camera swings over your shoulder onto them and zooms in a little, a pink marker sits over their head, and your punches and kicks go at them. Guard (fists up) moved to the middle mouse button (R3), rebindable in the controls menu.
+- The kick (Q) is quicker: the knee comes up and the leg snaps out in about a fifth of a second.
+- Stepping into a punch or kick takes a real step instead of gliding across the ground.
+- Jumping onto a car no longer throws you about 3 m into the air.
+
 ### A loading screen that shows it is working
 - A spinning ring and a moving shimmer keep going the whole time, the text names each step (down to each car model being built) with the percentage and elapsed seconds, and the longest pause between updates fell from about 10 s to under 2 s. Loading no longer slows down if you switch to another tab.
 
