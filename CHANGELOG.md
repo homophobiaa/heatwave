@@ -12,6 +12,8 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ### Faster loading
 - Car bodies are saved in the browser after the first visit, so loading again is much quicker (about 18 s down to 6 s on a fast PC).
+- On first launch the game picks a graphics preset to suit your PC (Low for older laptops, Medium for most integrated graphics), which you can change in the menu.
+- On Low, parked and traffic cars use their simpler model, which makes loading much faster (about 18 s down to 10 s on a fast PC).
 
 ### The Velvet Peach
 - A strip club near the beach: a pole stage with a runway, mirrored wall and stage lights, chairs round the rail, a neon bar, sofas, and a curtained private booth at the back. Its music carries through the walls like the nightclub's.

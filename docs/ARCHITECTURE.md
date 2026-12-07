@@ -183,6 +183,8 @@ Measured on 2026-12-07 in the dev server (Chrome, fast desktop, Ultra), from `wi
 
 - Each authored car takes about 200 ms (near LOD, ~1.4 MB of geometry) plus 65 ms (far LOD, ~0.4 MB) to build. 62 builds in all, about 65 MB.
 - `src/vehicles/carCache.ts` keeps finished builds in IndexedDB per commit, so only the first visit after an update pays for them (off in dev unless localStorage `heatwave.carCache` is '1'). The lofted `BodyShape` is not cached; the detailed player car rebuilds it on demand (`bodyOf`).
+- Low vehicle detail (`setLeanCars`) builds only the simple model for parked and traffic cars: cold load on Low 10.3 s against 17.6 s on High (parked cars 3.0 s instead of 9.3 s). The player's car keeps full detail.
+- First run picks a preset from the GPU name, CPU cores and memory (`detectPreset` in `Settings.ts`): software or older integrated GPUs get Low, newer integrated GPUs and 4-core or 4 GB machines get Medium, the rest High. The dev PC (AMD Radeon integrated, 16 threads) gets Medium. Saved settings are never overridden.
 - Not measured yet: weak hardware (the owner reports about a minute), per-frame CPU/GPU splits in play (use F3 and `hbench()`), memory. People atlases on Ultra are about 430 MB uncompressed (see DEVELOPMENT_STATUS).
 
 **Prebake plan (see ROADMAP).** What to bake, by measured cost:
