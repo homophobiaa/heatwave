@@ -16,6 +16,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'horn', label: 'Horn', group: 'Driving', keys: ['KeyH'] },
   { id: 'lights', label: 'Headlights', group: 'Driving', keys: ['KeyL'] },
   { id: 'reset', label: 'Reset to road', group: 'Driving', keys: ['KeyR'] },
+  { id: 'carMenu', label: 'Vehicle menu (doors, bonnet, boot)', group: 'Driving', keys: ['KeyX'] },
   { id: 'camera', label: 'Change camera', group: 'Camera', keys: ['KeyC'] },
   { id: 'lookBack', label: 'Look back', group: 'Camera', keys: ['KeyV'] },
   { id: 'enterExit', label: 'Enter / exit vehicle', group: 'General', keys: ['KeyF', 'Enter'] },

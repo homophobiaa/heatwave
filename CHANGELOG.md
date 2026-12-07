@@ -13,6 +13,8 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Turn signals: hold a turn at low speed and that side flashes until the wheel is straight again.
 - Fixed: steering while standing still no longer turns the car on the spot.
 - Traffic-distance versions of the real cars keep their shape (no more broken roofs and grilles).
+- The AMW R3 Competition opens up: both front doors with their door cards, mirrors and glass, the bonnet over a modelled engine, and the boot with its lining.
+- A vehicle menu in free roam (X): open and close doors, bonnet and boot, or everything at once, and switch the headlights, without stopping the game.
 - A vehicle inspector page for development: look at any car from any side, under any light, with its lights, steering, collision box and levels of detail.
 
 ### Real people

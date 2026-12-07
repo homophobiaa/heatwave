@@ -10,6 +10,7 @@ import { CarVisual, configureHeadlight, setLeanCars, type CarShape } from '../ve
 import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE, VEHICLES } from '../vehicles/Vehicles';
 import { loadBakedCars, bakedOf } from '../vehicles/baked';
 import { GarageMenu } from '../garage/GarageMenu';
+import { VehicleMenu } from '../ui/VehicleMenu';
 import { Cockpit, Viewmodel } from '../camera/FirstPerson';
 import type { Garage } from '../garage/Garages';
 import { DealerMenu } from '../dealer/DealerMenu';
@@ -519,6 +520,8 @@ export class Game {
 
   // ---------- tuning garage ----------
   garageMenu!: GarageMenu;
+  /** doors, bonnet, boot and lights of the driven car, from the driver's seat */
+  carMenu!: VehicleMenu;
   private garageAt: Garage | null = null;
 
   /** the player's saved customised car, or the stock pink supercar */
@@ -614,6 +617,13 @@ export class Game {
       repair() { game.repairOwn(); },
     };
     this.garageMenu = new GarageMenu(host);
+    this.carMenu = new VehicleMenu({
+      carName() { const d = vehicle(game.visual.shapeName); return `${d.make} ${d.model}`; },
+      panels() { return game.visual.panels.map((p) => ({ name: p.name, open: p.target > 0 })); },
+      setPanel(name, open) { game.visual.setPanel(name, open); },
+      lights() { return game.headlights; },
+      setLights(on) { game.headlights = on; },
+    });
     (this as any).garageHost = host;
   }
 
@@ -1152,6 +1162,16 @@ export class Game {
       return;
     }
     const inGarage = !!this.garageAt || !!this.dealerAt;
+    // the vehicle menu: only from the driver's seat, and it never stops the game
+    {
+      const can = this.started && !this.paused && !this.onFoot && !inGarage;
+      if (this.carMenu.open && (!can || inp.hit('Escape'))) { this.carMenu.toggle(false); inp.pressed.delete('Escape'); }
+      else if (can && inp.actHit('carMenu')) this.carMenu.toggle();
+      this.carMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)));
+      inp.muted.clear();
+      if (this.carMenu.open) for (const k of VehicleMenu.KEYS) inp.muted.add(k);
+      this.carMenu.refresh();
+    }
     if (this.garageAt) this.garageMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)), (...c: string[]) => inp.down(...c), dt);
     else if (this.dealerAt) this.dealerMenu.keys((...c: string[]) => c.some((k) => inp.hit(k)), (...c: string[]) => inp.down(...c), dt);
     else if (this.started && !this.paused && (inp.hit('Escape') || (!!inp.gamepad?.buttons[9]?.pressed && !this.startWas))) this.setPaused(true);
@@ -1615,7 +1635,7 @@ export class Game {
     const h = (keys: string, what: string) => `<b>${keys}</b> ${what}`;
     $('hint').innerHTML = (foot
       ? [h(k('forward', 'left', 'back', 'right'), 'move'), h(k('sprint'), 'sprint'), h(k('jump'), 'jump/climb'), h(k('crouch'), 'crouch'), h(`${k('unarmed')}–${k('weapon4')}</b> / <b>WHEEL`, 'weapons'), h(k('aim'), 'aim/lock on'), h(k('guard'), 'guard'), h(k('shoot'), 'shoot/punch'), h(k('kick'), 'kick'), h(k('reload'), 'reload'), h(k('enterExit'), 'enter car'), h('ESC', 'menu')]
-      : [h(k('accelerate', 'brake'), 'drive'), h(k('steerLeft', 'steerRight'), 'steer'), h(k('handbrake'), 'handbrake'), h(k('camera'), 'camera'), h(k('lookBack'), 'look back'), h(k('enterExit'), 'exit car'), h(k('map'), 'map'), h(k('horn'), 'horn'), h(k('lights'), 'lights'), h(k('timeOfDay'), 'time of day'), h(k('reset'), 'reset'), h('ESC', 'menu')]
+      : [h(k('accelerate', 'brake'), 'drive'), h(k('steerLeft', 'steerRight'), 'steer'), h(k('handbrake'), 'handbrake'), h(k('camera'), 'camera'), h(k('carMenu'), 'car menu'), h(k('lookBack'), 'look back'), h(k('enterExit'), 'exit car'), h(k('map'), 'map'), h(k('horn'), 'horn'), h(k('lights'), 'lights'), h(k('timeOfDay'), 'time of day'), h(k('reset'), 'reset'), h('ESC', 'menu')]
     ).join(' &nbsp; ');
     $('hint').classList.remove('gone');
     this.hintTimer = 0;

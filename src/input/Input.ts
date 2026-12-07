@@ -61,10 +61,12 @@ export class Input {
     if (!c) { c = keysOf(id).filter(Boolean); this.bound.set(id, c); }
     return c;
   }
+  /** keys an open in-game menu has taken: actions ignore them, so the arrows pick rows instead of steering */
+  muted = new Set<string>();
   /** a rebindable action is held */
-  act(id: string) { return this.codes(id).some((c) => this.keys.has(c)); }
+  act(id: string) { return this.codes(id).some((c) => this.keys.has(c) && !this.muted.has(c)); }
   /** a rebindable action was pressed this frame */
-  actHit(id: string) { return this.codes(id).some((c) => this.pressed.has(c)); }
+  actHit(id: string) { return this.codes(id).some((c) => this.pressed.has(c) && !this.muted.has(c)); }
   /** forget cached bindings after the player changes one */
   rebound() { this.bound.clear(); }
 

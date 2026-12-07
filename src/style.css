@@ -376,6 +376,33 @@ input[type=range] { accent-color: #ff5f9e; width: 200px; }
 #garage .g-help { margin-top: 8px; font-family: 'Inter', sans-serif; font-size: 12px; letter-spacing: 0.05em; opacity: 0.75; }
 body.in-garage #speedo, body.in-garage #hint, body.in-garage #minimap-wrap, body.in-garage #prompt, body.in-garage #district, body.in-garage #fps { display: none; }
 
+/* vehicle interaction menu: doors, bonnet, boot and lights from the driver's seat */
+#carmenu { position: fixed; left: 34px; top: 34px; width: 340px; z-index: 8; font-family: 'Oswald', sans-serif; text-shadow: 0 2px 8px rgba(0,0,0,0.5); pointer-events: none; }
+#carmenu.hidden { display: none; }
+#carmenu.in { animation: cm-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes cm-in { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+#carmenu .cm-head { position: relative; overflow: hidden; padding: 16px 18px 13px; background: linear-gradient(105deg, #ff2d7a 0%, #ff8a3d 62%, #ffd166 100%); box-shadow: 0 10px 34px rgba(255, 45, 122, 0.35); }
+#carmenu .cm-head::after { content: ''; position: absolute; right: -30px; top: -40px; width: 150px; height: 150px; border-radius: 50%; background: repeating-linear-gradient(180deg, rgba(255,255,255,0.32) 0 6px, transparent 6px 13px); opacity: 0.55; }
+#carmenu .cm-title { position: relative; z-index: 1; font-size: 34px; font-weight: 700; font-style: italic; letter-spacing: 0.03em; text-transform: uppercase; line-height: 0.95; }
+#carmenu .cm-car { position: relative; z-index: 1; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; margin-top: 6px; opacity: 0.92; }
+#carmenu .cm-bar { display: flex; justify-content: space-between; padding: 6px 18px; background: #0a0612; font-family: 'Inter', sans-serif; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #2ee6d6; }
+#carmenu .cm-list { background: rgba(12, 6, 24, 0.8); backdrop-filter: blur(6px); }
+#carmenu .cm-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 18px; font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.74); }
+#carmenu .cm-row + .cm-row { border-top: 1px solid rgba(255,255,255,0.05); }
+#carmenu .cm-row.sel { color: #14081f; background: linear-gradient(90deg, #fff 0%, #ffe3ee 100%); text-shadow: none; }
+#carmenu .cm-row.dim { color: rgba(255,255,255,0.4); }
+#carmenu .cm-row.sel.dim { color: rgba(20, 8, 31, 0.55); }
+#carmenu .cm-val { font-size: 14px; letter-spacing: 0.1em; color: rgba(255,255,255,0.55); }
+#carmenu .cm-row.on .cm-val { color: #2ee6d6; }
+#carmenu .cm-row.sel .cm-val { color: #14081f; }
+#carmenu .cm-row.sel.on .cm-val { color: #d81b60; font-weight: 600; }
+#carmenu .cm-val b { font-weight: 400; padding: 0 7px; visibility: hidden; }
+#carmenu .cm-row.sel .cm-val b { visibility: visible; }
+#carmenu .cm-help { padding: 8px 18px; background: rgba(10, 6, 18, 0.88); font-family: 'Inter', sans-serif; font-size: 11px; letter-spacing: 0.06em; color: rgba(255,255,255,0.7); }
+#carmenu kbd { font-family: 'Inter', sans-serif; font-size: 10px; padding: 1px 5px; margin: 0 4px 0 8px; border: 1px solid rgba(255,255,255,0.4); border-radius: 3px; }
+#carmenu kbd:first-child { margin-left: 0; }
+body.in-garage #carmenu { display: none; }
+
 /* car dealerships */
 #dealer { position: fixed; inset: 0; z-index: 9; pointer-events: none; font-family: 'Oswald', sans-serif; text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 #dealer.hidden { display: none; }
