@@ -9,7 +9,8 @@ import type { Game } from '../core/Game';
  * is really planted moves ~0 m/s; anything above ~0.15 m/s reads as skating on screen.
  *
  * ftest()           the player walking and sprinting (leaves the car first if needed)
- * ftest('peds', n)  the n nearest skinned pedestrians while they walk
+ * ftest('peds', n)  the n nearest skinned pedestrians in view while they walk (people off
+ *                   screen are not posed, so their feet would read as sliding)
  */
 export function footTest(game: Game, what: 'player' | 'peds' = 'player', n = 6) {
   const g = game as any;
@@ -60,7 +61,7 @@ export function footTest(game: Game, what: 'player' | 'peds' = 'player', n = 6) 
   const L = g.world.life;
   const P = game.camera.position;
   const list = (L.peds as any[]).map((p, i) => ({ p, i, h: L.avatars?.get(i) ?? null, d: Math.hypot(p.x - P.x, p.z - P.z) }))
-    .filter((e) => e.h && !e.p.down && !e.p.flee).sort((a, b) => a.d - b.d).slice(0, n);
+    .filter((e) => e.h && e.h.root.visible && !e.p.down && !e.p.flee).sort((a, b) => a.d - b.d).slice(0, n);
   if (!list.length) return 'no skinned pedestrians nearby';
   const res = measure(list.map((e) => feet(e.h)), 2);
   return list.map((e, k) => ({ i: e.i, speed: +(e.p.speed ?? 0).toFixed(2), slide: res[k] }));

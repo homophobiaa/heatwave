@@ -467,6 +467,9 @@ export class Life {
     h.root.visible = vis;
     if (!vis) return;
     h.ground = d2 < 14 * 14 && !down ? this.groundFn : null;
+    // planted feet only show up close; further out skip the foot pass (it costs a skeleton update)
+    h.footLock = d2 < 18 * 18 && !down;
+    if (!h.footLock) h.resetFeet();
     h.update(dt);
   }
   private sph = new THREE.Sphere();

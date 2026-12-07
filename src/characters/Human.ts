@@ -267,8 +267,11 @@ export class Human {
     const pel = B[this.bi.get('pelvis')!];
     pel.position.copy(this.hips);
     this.procedural();
-    this.inst.root.updateMatrixWorld(true);
-    this.feet(dt);
+    // feet need world positions; without them the renderer updates the matrices before drawing
+    if (this.ground || this.footLock) {
+      this.inst.root.updateMatrixWorld(true);
+      this.feet(dt);
+    }
   }
   private tmp = new Float32Array(0);
 
