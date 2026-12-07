@@ -47,6 +47,7 @@ import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
 import { AUDIO_CONFIG, FOOT_CONFIG, TRACKS_CONFIG, DEFORM_CONFIG } from '../config';
 import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG, MELEE_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
+import { loadCarCache, flushCarCache, carCacheStats } from '../vehicles/carCache';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
 interface LooseCar { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col; st: CarState; /** seconds burnt out */ wreck?: number }
@@ -158,6 +159,9 @@ export class Game {
     // the realistic people stream in while the world builds; without them the procedural bodies stay
     const pq = this.qualitySpec().people;
     const people = People.load({ ...pq, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
+    // car bodies built on an earlier visit (the slowest part of loading otherwise)
+    progress(0.01, 'Opening the garage');
+    await loadCarCache();
     await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);
     progress(0.72, 'Fuelling up');
@@ -239,6 +243,9 @@ export class Game {
     await paint();
     await this.warmShaders((f) => progress(0.9 + 0.09 * f, f < 1 ? 'Compiling shaders' : 'Uploading to the GPU'));
     progress(1, 'Welcome to Leonida');
+    (window as any).__carCache = carCacheStats;
+    // save freshly built car bodies for the next visit once the world is up
+    setTimeout(() => void flushCarCache(), 1500);
   }
 
   /**

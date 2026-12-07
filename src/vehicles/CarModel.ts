@@ -16,6 +16,7 @@ import { paintUniforms, patchPaint, addPivot, CARBON, type PaintUniforms } from 
 import { splitPanels, type Panel, type PanelName, type Layered } from './body/panels';
 import { buildEngineBays, type EngineBays } from './body/engineBay';
 import { collectOutlets, fallbackOutlets, type Outlet } from './exhaustOutlets';
+import { takeCached, rememberBuilt } from './carCache';
 import { buildExhaustHardware, ExhaustFlames } from './ExhaustFx';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
@@ -74,7 +75,17 @@ const authoredOutlets = new Map<string, Outlet[]>();
 const authoredBodies = new Map<string, BodyShape>();
 
 /** the lofted body a car was built from (after its geometry has been built once) */
-export function authoredBody(S: CarShape) { return S.model ? authoredBodies.get(S.model) : undefined; }
+export function authoredBody(S: CarShape) { return S.model ? bodyOf(S) : undefined; }
+
+/** the lofted body of an authored car; geometry read from the cache comes without it, so build it then */
+function bodyOf(S: CarShape) {
+  let b = authoredBodies.get(S.model!);
+  if (!b) {
+    buildAuthoredNow(S, 0, STOCK_MODS, `${S.model}:0:`);
+    b = authoredBodies.get(S.model!);
+  }
+  return b;
+}
 
 /** the garage parts an authored car is built with, as a cache key ('' for a stock car) */
 function aeroKey(m: CarMods) {
@@ -86,7 +97,18 @@ function buildAuthored(S: CarShape, lod: number, mods: CarMods = STOCK_MODS): Om
   const ak = aeroKey(mods);
   const key = `${S.model}:${lod}:${ak}`;
   let g = authoredCache.get(key);
-  if (!g) authoredOutlets.set(key, collectOutlets(() => (g = buildAuthoredNow(S, lod, mods, key))).outlets);
+  if (!g) {
+    const hit = takeCached(key);
+    if (hit) {
+      g = hit.layers as unknown as Omit<CarGeometry, 'wheel' | 'shape'>;
+      authoredCache.set(key, g);
+      authoredOutlets.set(key, hit.outlets);
+    } else {
+      const outlets = collectOutlets(() => (g = buildAuthoredNow(S, lod, mods, key))).outlets;
+      authoredOutlets.set(key, outlets);
+      rememberBuilt(key, g! as unknown as Record<string, THREE.BufferGeometry>, outlets);
+    }
+  }
   // callers own (and dispose) what they get
   return { body: g!.body.clone(), glass: g!.glass.clone(), trim: g!.trim.clone(), chrome: g!.chrome.clone(), lights: g!.lights.clone() };
 }
@@ -130,7 +152,7 @@ function authoredPanels(S: CarShape, mods: CarMods) {
   if (!r) {
     const M = MODELS[S.model!];
     const L = buildAuthored(S, 0, mods) as Layered;
-    const b = authoredBodies.get(S.model!)!;
+    const b = bodyOf(S)!;
     const sp = splitPanels(L, b, M.panels!);
     Object.values(L).forEach((g) => g.dispose());
     r = { ...sp, bays: buildEngineBays(b, M.panels!, S.frontAxle) };
@@ -420,7 +442,7 @@ export class CarVisual {
     // cabin and steering wheel for detailed cars; shown when the glass is see-through
     if (detail >= 1) {
       // a lofted body gets a cabin fitted to its own surfaces; the analytic profile keeps its own
-      const ab = S.model ? authoredBodies.get(S.model) : undefined;
+      const ab = S.model ? bodyOf(S) : undefined;
       const ic = INTERIORS[this.mods.interior];
       const cols = ic && ic.seat >= 0 ? { seat: ic.seat, dash: ic.dash } : undefined;
       const st = styleOf({ S } as never);
