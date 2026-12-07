@@ -61,6 +61,11 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >   - Under skirts and dresses, the body is kept from the crotch down. Before this, business_f was hollow from knees to chest under her suit skirt, and granny_f under her shift dress.
 >   - Checked in inspector renders from below: front, behind and close. Side views while walking show no leg poke-through on the suit skirt or the tiered skirt.
 >   - Not tied to the `gp.nudity` setting, because the anatomy is baked into the texture.
+>   - Fixed after the owner spotted black patches on the inner thighs:
+>     - A NaN in the anatomy paint (float32 `sin(pi)` < 0 under a square root) saved part of the patch as black on all 8 women. The build now refuses to save NaN texels.
+>     - The bikini's two-tone source print turned half of each piece maroon; a `flat` recolour mode now gives one colour.
+>     - The bikini bottom is shrink-wrapped onto the skin (`SNUG`).
+>     - Tried and dropped: recomputing garment normals. It turned open meshes such as shoes inside out, which sank them into the feet.
 > - **Dev character inspector** (`/inspect.html`, dev only):
 >   - Body: kind, locomotion speed and direction, clip player, falls.
 >   - Face: expression sliders, anger/fear/surprise sliders, eyes on the camera.
