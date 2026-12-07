@@ -191,6 +191,10 @@ Measured on 2026-12-07 in the dev server (Chrome, fast desktop, Ultra), from `wi
   | --- | --- | --- | --- | --- | --- |
   | High | 25.1 / 33.8 ms | 16.8 ms | 533 | 4.96 M | 15.2 ms |
   | Low | 12.7 / 15.8 ms | 10.4 ms | 230 | 2.34 M | 9.3 ms |
+  | High, after crowd and bush culling | 23.2 / 28.9 ms | 18.5 ms | 530 | 4.58 M | 12.1 ms |
+  | Low, after crowd and bush culling | 11.1 / 14.5 ms | 10.0 ms | 228 | 2.02 M | 8.2 ms |
+
+  Pedestrians are drawn out to `crowd.far` per preset (Low 150 m, Medium 200 m, High and Ultra 260 m as before). Bushes and hedges are 130 m chunks culled at 450/500 m times the preset's props-distance scale (they were one mesh over the whole map).
 
   Rendering (draw submission plus shadow and post passes) dominates; simulation (physics, traffic, pedestrians) is under 2 ms together. Biggest visible meshes on Low: the 400×400 ground grid (320k triangles, always drawn), the shader crowd (~280k), hedges (~120k), skinned people (~30–40k each). Garage mechanics used to be drawn from any distance (two at over 1 km); they now hide beyond 90 m like dealer staff.
 - Not measured yet: weak hardware (the owner reports about a minute), per-frame CPU/GPU splits in play (use F3 and `hbench()`), memory. People atlases on Ultra are about 430 MB uncompressed (see DEVELOPMENT_STATUS).

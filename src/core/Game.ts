@@ -355,6 +355,7 @@ export class Game {
     this.traffic.setDensity(q.traffic);
     this.env.setBloom(q.bloom, q.bloomStrength ?? 1);
     this.world.life.crowd.setDetail(q.crowd.near, q.crowd.nearMax, q.crowd.mid);
+    this.world.life.farDist = q.crowd.far;
     this.world.grass.setDensity(q.grass ?? 0);
     if (live) this.world.palms.traverse((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).count = Math.floor(m.userData.full * q.vegetation); });
     if (this.visual.headlight) configureHeadlight(this.visual.headlight, this.visual.shape, q.headlightShadows);

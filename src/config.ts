@@ -307,7 +307,7 @@ export const QUALITY_PRESETS: Record<Quality, {
   /** shaped low-beam headlight that casts shadows */
   headlightShadows: boolean;
   /** pedestrian detail: full-detail bodies within near m (at most nearMax people), medium within mid m */
-  crowd: { near: number; nearMax: number; mid: number };
+  crowd: { near: number; nearMax: number; mid: number; /** pedestrians beyond this are hidden and only advanced cheaply (m) */ far: number };
   /** people's texture sizes (px): townspeople's colour atlas, normal and mask maps, and the player's atlas */
   people: { atlas: number; normal: number; mask: number; player: number };
   /** see-through tinted car windows with a modelled cabin (player and loose cars) */
@@ -319,10 +319,10 @@ export const QUALITY_PRESETS: Record<Quality, {
   /** grass blades around the camera: 0 none .. 1 full density and reach */
   grass: number;
 }> = {
-  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250, headlightShadows: false, crowd: { near: 9, nearMax: 6, mid: 40 }, people: { atlas: 1024, normal: 256, mask: 512, player: 2048 }, carInterior: false, carNear: 25, groundDetail: 0, groundTex: 512, grass: 0 },
-  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400, headlightShadows: false, crowd: { near: 15, nearMax: 12, mid: 60 }, people: { atlas: 1024, normal: 512, mask: 1024, player: 2048 }, carInterior: false, carNear: 45, groundDetail: 1, groundTex: 1024, grass: 0.35 },
-  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650, headlightShadows: true, crowd: { near: 24, nearMax: 28, mid: 85 }, people: { atlas: 1024, normal: 512, mask: 1024, player: 2048 }, carInterior: true, carNear: 70, groundDetail: 2, groundTex: 1024, grass: 0.7 },
-  ultra: { pixelRatio: 1.25, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130 }, people: { atlas: 2048, normal: 1024, mask: 1024, player: 4096 }, carInterior: true, carNear: 110, groundDetail: 2, groundTex: 1024, grass: 1 },
+  low: { pixelRatio: 0.75, shadows: false, shadowSize: 1024, shadowRange: 60, bloom: false, msaa: 0, drawDistance: 1300, vegetation: 0.5, traffic: 14, propsDistance: 250, headlightShadows: false, crowd: { near: 9, nearMax: 6, mid: 40, far: 150 }, people: { atlas: 1024, normal: 256, mask: 512, player: 2048 }, carInterior: false, carNear: 25, groundDetail: 0, groundTex: 512, grass: 0 },
+  medium: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 80, bloom: true, msaa: 0, drawDistance: 2000, vegetation: 0.75, traffic: 24, propsDistance: 400, headlightShadows: false, crowd: { near: 15, nearMax: 12, mid: 60, far: 200 }, people: { atlas: 1024, normal: 512, mask: 1024, player: 2048 }, carInterior: false, carNear: 45, groundDetail: 1, groundTex: 1024, grass: 0.35 },
+  high: { pixelRatio: 1, shadows: true, shadowSize: 2048, shadowRange: 110, bloom: true, msaa: 4, drawDistance: 3000, vegetation: 1, traffic: 34, propsDistance: 650, headlightShadows: true, crowd: { near: 24, nearMax: 28, mid: 85, far: 260 }, people: { atlas: 1024, normal: 512, mask: 1024, player: 2048 }, carInterior: true, carNear: 70, groundDetail: 2, groundTex: 1024, grass: 0.7 },
+  ultra: { pixelRatio: 1.25, shadows: true, shadowSize: 4096, shadowRange: 150, bloom: true, msaa: 4, drawDistance: 4200, vegetation: 1, traffic: 44, propsDistance: 1000, headlightShadows: true, crowd: { near: 36, nearMax: 56, mid: 130, far: 260 }, people: { atlas: 2048, normal: 1024, mask: 1024, player: 4096 }, carInterior: true, carNear: 110, groundDetail: 2, groundTex: 1024, grass: 1 },
 };
 
 /** a preset as the renderer uses it, plus the player's extra graphics options */

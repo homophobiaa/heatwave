@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import { RNG } from '../utils/math';
 import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
-import { chunkedInstances } from '../utils/chunked';
+import { chunkedInstances, type InstSpec } from '../utils/chunked';
 
 /** Canvas texture of a single palm frond (rib + leaflets) */
 function frondTexture() {
@@ -159,25 +159,20 @@ export function createBushes(spots: { x: number; z: number; s: number }[], hedge
   for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) * rng.range(0.85, 1.1), Math.max(pos.getY(i) * 0.8, -0.3), pos.getZ(i) * rng.range(0.85, 1.1));
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ color: 0x3f7a2a, roughness: 0.9, flatShading: true });
-  const im = new THREE.InstancedMesh(geo, mat, spots.length);
+  // chunked and distance-culled (scaled by the preset's props distance): one mesh over the whole
+  // map drew every bush and hedge, and cast every shadow, each frame
   const m = new THREE.Matrix4();
   const colors = [0x3f7a2a, 0x2f6b25, 0x5a8a2e, 0x8a3a6a, 0x2e5f2a];
-  spots.forEach((s, i) => {
-    m.makeScale(s.s, s.s * 0.8, s.s).setPosition(s.x, s.s * 0.45, s.z);
-    im.setMatrixAt(i, m);
-    im.setColorAt(i, new THREE.Color(rng.pick(colors)));
-  });
-  im.castShadow = true; im.receiveShadow = true;
-  im.computeBoundingSphere();
-  group.add(im);
+  const bushes: InstSpec[] = spots.map((s) => ({
+    matrix: new THREE.Matrix4().makeScale(s.s, s.s * 0.8, s.s).setPosition(s.x, s.s * 0.45, s.z),
+    color: new THREE.Color(rng.pick(colors)),
+  }));
+  if (bushes.length) group.add(chunkedInstances(geo, mat, bushes, { chunk: 130, maxDist: 450 }));
   const hg = new THREE.BoxGeometry(1, 1, 1);
-  const hm = new THREE.InstancedMesh(hg, new THREE.MeshStandardMaterial({ color: 0x2f5f22, roughness: 0.95 }), hedges.length);
-  hedges.forEach((h, i) => {
-    m.compose(new THREE.Vector3(h.x, 0.7, h.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.ang), new THREE.Vector3(0.9, 1.4, h.len));
-    hm.setMatrixAt(i, m);
-  });
-  hm.castShadow = true; hm.receiveShadow = true;
-  hm.computeBoundingSphere();
-  group.add(hm);
+  const up = new THREE.Vector3(0, 1, 0);
+  const hs: InstSpec[] = hedges.map((h) => ({
+    matrix: m.clone().compose(new THREE.Vector3(h.x, 0.7, h.z), new THREE.Quaternion().setFromAxisAngle(up, h.ang), new THREE.Vector3(0.9, 1.4, h.len)),
+  }));
+  if (hs.length) group.add(chunkedInstances(hg, new THREE.MeshStandardMaterial({ color: 0x2f5f22, roughness: 0.95 }), hs, { chunk: 130, maxDist: 500 }));
   return group;
 }

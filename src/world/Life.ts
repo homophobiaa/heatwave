@@ -308,6 +308,9 @@ export class Life {
   /** share of people out and about (pedestrian density setting): the rest are skipped entirely */
   density = 1;
   /** a stable pseudo-random slice of the population, so the same people stay home as density drops */
+  /** pedestrians and beach-goers beyond this are hidden (set from the quality preset) */
+  farDist = 260;
+
   private on(i: number) { return this.density >= 1 || ((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) < this.density; }
 
   /** pedestrians simulated and drawn in full near the player this frame / all pedestrians */
@@ -500,7 +503,7 @@ export class Life {
       const p = this.peds[i];
       const dxp = p.x - px, dzp = p.z - pz;
       const d2 = dxp * dxp + dzp * dzp;
-      if (d2 > 260 * 260 && p.flee <= 0) {
+      if (d2 > this.farDist * this.farDist && p.flee <= 0) {
         // far away: cheap update, hide, forget any knock-down
         p.down = 0; p.fall = 0; p.panic = 0; p.fight = 0;
         p.s += p.dir * p.speed * dt;
@@ -627,7 +630,7 @@ export class Life {
       if (!this.on(i + 7919)) continue;
       const b = this.beach[i];
       const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
-      if (d2 > 260 * 260) continue;
+      if (d2 > this.farDist * this.farDist) continue;
       crowd.add(b.look, Math.sqrt(d2), b.x, b.y, b.z, b.ang, b.lying ? Math.PI / 2 : 0, 0, 0, b.pose, 0);
     }
     crowd.end();
