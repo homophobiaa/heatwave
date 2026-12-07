@@ -158,10 +158,13 @@ export class World {
     await tick();
     // authored car bodies take a moment to build: have them all now rather than when one first
     // drives by (the workers started on them at the beginning of the load; see carBuilds.ts)
-    await allCarsReady((f) => progress(0.67 + 0.04 * f, 'Polishing chrome'));
+    // (low vehicle detail never shows the near model on parked or traffic cars: it is left to
+    // finish in the background and is only used when one of those cars is knocked loose)
+    const lods = isLeanCars() ? [1] : [0, 1];
+    await allCarsReady((f) => progress(0.67 + 0.04 * f, 'Polishing chrome'), lods);
     const models = VEHICLES.filter((d) => d.shape.model);
     for (let i = 0; i < models.length; i++) {
-      for (const lod of [0, 1]) buildCarGeometry(models[i].shape, lod ? 0.55 : 0.85, { lod }).wheel.dispose();
+      for (const lod of lods) buildCarGeometry(models[i].shape, lod ? 0.55 : 0.85, { lod }).wheel.dispose();
       await tick();
     }
   }

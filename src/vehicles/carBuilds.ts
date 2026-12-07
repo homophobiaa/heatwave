@@ -92,9 +92,11 @@ export function carReady(id: string, lods = [0, 1]): Promise<void> {
   return Promise.all(own.map((j) => j.p)).then(() => {});
 }
 
-/** wait for every queued build, reporting the share done */
-export async function allCarsReady(report: (f: number) => void) {
-  const all = [...jobs.values()] as (Job & { p: Promise<void> })[];
+/** wait for the queued builds at these levels of detail (the rest finish in the background) */
+export async function allCarsReady(report: (f: number) => void, lods = [0, 1]) {
+  const all = ([...jobs.values()] as (Job & { p: Promise<void> })[]).filter((j) => lods.includes(j.lod));
+  // the ones still needed go first
+  queue.sort((a, b) => Number(lods.includes(b.lod)) - Number(lods.includes(a.lod)));
   let n = 0;
   await Promise.all(all.map((j) => j.p.then(() => report(++n / all.length))));
 }
