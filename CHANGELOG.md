@@ -5,6 +5,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 ## Unreleased
 
 ### Real people
+- Faces show feeling: people look scared when they run or get knocked down, angry when they fight, and startled when they are hit; the player frowns when fighting or aiming. Mouths have teeth, a tongue and a dark inside, and eyes look back at you when you come near.
 - People fall like bodies now: a car, punch, shot or blast throws them into a ragdoll tumble that follows the hit. They lie where they land, then get up face-up or face-down depending on how they ended up, and walk back to where they were going.
 - Pedestrians walk in their own ways: some strut, some swagger, heavier people walk heavier, others stroll with their hands in their pockets.
 - The camera no longer slips inside walls when you back the player or the car up against a building; it pulls in instantly and eases back out.

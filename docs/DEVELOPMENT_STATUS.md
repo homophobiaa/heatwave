@@ -40,16 +40,31 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >     - on foot: 0 of 216, was 49
 >     - driving: 0 of 288, was 12
 >   - Hiding a body the camera is inside stays as the fallback. Cars, awnings and other non-collider meshes are not in the sweep.
+> - **Faces** (`scripts/build_characters.py` `FACE`, `Human.expressions` / `eyes`, `FACE_CONFIG`):
+>   - Every body now has 14 morph targets from MakeHuman expression units: the blinks, talking mouth and smile, plus jaw, brows, wide eyes, squint, snarl, stretch, frown and press. They are exported sparse, about 136 KB per body.
+>   - Mouths have MakeHuman's teeth (decimated from 3,868 to about 1,150 vertices, tinted ivory) and tongue, fitted to the mouth helpers so they drop with the jaw. A dark cavity behind them means an open mouth is no longer see-through. All three share one atlas tile.
+>   - Anger, fear and surprise are mixes of those shapes (`Human.mood`, 0..1, eased in and out):
+>     - Walkers: fear when down, fleeing or panicking; anger when fighting; surprise when just hit.
+>     - Beach-goers: fear when down.
+>     - Player: fear while down; anger while fighting, guarding or aiming.
+>   - Eye gaze: the build adds `eye_l`/`eye_r` bones. The eyes turn up to 0.5 rad toward `Human.gaze`, and townspeople within 12 m look at the player. Otherwise the eyes wander slightly.
+>     - Inspector test: with the camera 0.98 rad off to the side, the eye axis ended 0.46 rad from it, held at the 0.5 rad limit.
+>   - Cost: casual_m.glb 1.50 to 1.74 MB, about 2.3k more vertices per body. The total is in the commit.
+>   - Checked in close-up inspector renders: neutral, anger, fear, surprise, jaw open, gaze on and off.
+>   - Not checked:
+>     - faces in the running game at normal camera distance;
+>     - how the moods read at a glance.
+>   - Lip sync: there is no voice audio, so the talking mouth stays the procedural syllable motion.
 > - **Dev character inspector** (`/inspect.html`, dev only):
 >   - Body: kind, locomotion speed and direction, clip player, falls.
->   - Face: expression sliders.
+>   - Face: expression sliders, anger/fear/surprise sliders, eyes on the camera.
 >   - Weapons: pose, aim, fire and reload.
 >   - Views: ground types, lighting presets, and overlays (skeleton, capsule, foot contacts and trail).
 >   - Tools: stats, pause and step, contact strips.
 >
 > **Partial / workarounds:** the CMU `Fall_*` takes are a stunt dive and a rug-pull, so falls use the ragdoll instead. Ragdolls collide only with the ground: props, cars, walls and other bodies are passed through, so people knocked down together can overlap while they get up. The 100STYLE backward walk keeps its actor's lowered head.
 >
-> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; body and clothing diversity (MPFB morphs); teeth, expressions and eye gaze; punches on beach-goers; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
+> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; body and clothing diversity (MPFB morphs); punches on beach-goers; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
 
 > **CHARACTER OVERHAUL (third session, 2026-12-07; owner's brief "Comprehensive Character System Overhaul"). Progress log; keep it current.** Plan in order: audit -> anatomy/rig/normals/posture -> locomotion -> falls and combat -> camera and clipping -> legacy migration -> faces and secondary motion -> diversity and clothing -> optimise and validate.
 >
