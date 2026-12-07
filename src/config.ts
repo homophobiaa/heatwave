@@ -298,6 +298,16 @@ export type MeleeMove = keyof typeof MELEE_CONFIG.moves;
  * starting with a spin from the hit (rad/s), bouncing off the ground and settling; limbs go limp
  * at limpRate per second. jolt: the most spin a blow gives a body already lying.
  */
+/**
+ * Skinned bodies' falls (src/characters/Ragdoll.ts): Verlet points and constraints, then a get-up.
+ * gravity m/s^2; damping per 1/120 s step; iterations of the constraints per step; friction: share
+ * of a grounded point's slide lost per iteration; stillSpeed m/s below which the body counts as at
+ * rest; settle s at rest before it may get up; maxTumble s cap on the simulation; getUpRate
+ * playback speed of the get-up (the CMU takes are slow and careful); getUpBlend s cross-fade in;
+ * buckle m/s the knees give way with when the body is knocked over.
+ */
+export const RAGDOLL_CONFIG = { gravity: 9.8, damping: 0.995, iterations: 6, friction: 0.6, stillSpeed: 0.3, settle: 0.5, maxTumble: 5, getUpRate: 1.45, getUpBlend: 0.45, buckle: 1.2 };
+
 export const RAGDOLL = { gravity: 8.4, spin0: 1.1, spinPerForce: 0.22, bounce: 0.28, restSpin: 0.8, limpRate: 5, jolt: 2 };
 
 export type Quality ='low' | 'medium' | 'high' | 'ultra';

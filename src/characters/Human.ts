@@ -247,6 +247,45 @@ export class Human {
     if (m) this.overlays.push({ motion: m, time, w: Math.min(1, w), mask: this.masks.get(mask)! });
   }
 
+  /**
+   * Run `fn` with the bones in a clip's pose at time t (s), then put them back as they were (for
+   * measuring a clip on this body without disturbing what it shows).
+   */
+  withPose(name: string, t: number, fn: () => void) {
+    const m = this.motion(name);
+    if (!m) return;
+    const keep = this.bones.map((b) => b.quaternion.clone()), pel = this.bone('pelvis'), keepP = pel.position.clone();
+    const f = Math.max(0, Math.min(m.frames - 1, Math.round(t * m.fps)));
+    for (let i = 0; i < this.nb; i++) { const tr = m.tracks.q[i]; if (tr) this.bones[i].quaternion.fromArray(tr, f * 4); }
+    pel.position.fromArray(m.tracks.hips, f * 3);
+    this.root.updateMatrixWorld(true);
+    fn();
+    this.bones.forEach((b, i) => b.quaternion.copy(keep[i]));
+    pel.position.copy(keepP);
+    this.root.updateMatrixWorld(true);
+  }
+
+  /**
+   * Move the root (position and heading) without moving the body: the pelvis is re-expressed
+   * under the new root, and the pose as it now stands becomes the one the next cross-fade starts
+   * from. Used when a fall hands over to a get-up anchored where the body lies, and back.
+   */
+  rebase(x: number, y: number, z: number, yaw: number, host: THREE.Object3D = this.root) {
+    const pel = this.bone('pelvis');
+    pel.updateWorldMatrix(true, false);
+    const W = pel.matrixWorld.clone();
+    host.position.set(x, y, z);
+    host.rotation.set(0, yaw, 0);
+    host.updateMatrixWorld(true);
+    const par = pel.parent!;
+    par.updateWorldMatrix(true, false);
+    const L = new THREE.Matrix4().copy(par.matrixWorld).invert().multiply(W);
+    L.decompose(pel.position, pel.quaternion, _v);
+    pel.updateWorldMatrix(false, true);
+    for (let i = 0; i < this.nb; i++) this.bones[i].quaternion.toArray(this.pose, i * 4);
+    this.hips.copy(pel.position);
+  }
+
   /** cross-fade from the current pose over t seconds (a change the blend itself cannot smooth) */
   blendFrom(t: number) { this.startFade(t); }
 

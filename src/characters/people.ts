@@ -57,7 +57,7 @@ export interface PersonInstance {
 }
 
 /** clips that keep the pelvis's travel (root motion) instead of playing in place */
-const ROOT_MOTION = new Set(['Roll', 'Hit_Knockback', 'Death01', 'LayToIdle']);
+const ROOT_MOTION = new Set(['Roll', 'Hit_Knockback', 'Death01', 'LayToIdle', 'GetUp_Front', 'GetUp_Back', 'GetUp_Side', 'Fall_Front', 'Fall_Back', 'Stumble']);
 /**
  * Clips whose travel the game moves the body along itself: the hips stay where the first frame puts
  * them, so the clip only supplies the pose. Climbing: OnFoot moves the walker up and over the car on
