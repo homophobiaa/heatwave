@@ -34,7 +34,8 @@ async function boot() {
   const t0 = performance.now();
   // main-thread stalls during loading (the screen cannot repaint in them), timed by a heartbeat
   // that should fire every 50 ms: window.__loadStalls (gaps over 150 ms)
-  const stalls = { count: 0, totalMs: 0, maxMs: 0, over500: 0 };
+  const stalls = { count: 0, totalMs: 0, maxMs: 0, over500: 0, worst: [] as [string, number][] };
+  let step = '';
   (window as any).__loadStalls = stalls;
   let beat = performance.now();
   const heart = setInterval(() => {
@@ -43,11 +44,14 @@ async function boot() {
     if (gap < 150 || document.hidden) return;
     stalls.count++; stalls.totalMs += Math.round(gap); stalls.maxMs = Math.max(stalls.maxMs, Math.round(gap));
     if (gap > 500) stalls.over500++;
+    stalls.worst.push([step, Math.round(gap)]);
+    stalls.worst.sort((a, b) => b[1] - a[1]).splice(8);
   }, 50);
   await game.load((p, msg) => {
     // scaleX runs on the compositor, so the bar's easing keeps moving during long steps
     ($('loadbar') as HTMLElement).style.transform = `scaleX(${Math.max(0.01, p).toFixed(3)})`;
     $('loadtext').textContent = msg;
+    step = msg;
     $('loadsub').textContent = `${Math.round(p * 100)}%  ·  ${((performance.now() - t0) / 1000).toFixed(0)} s`;
     ((window as any).__loadLog ??= []).push([msg, Math.round(performance.now() - t0)]);
   });
