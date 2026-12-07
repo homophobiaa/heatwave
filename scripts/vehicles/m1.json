@@ -1,0 +1,30 @@
+{
+  "source": "bmw27/bmw27/bmw27_cpu.blend",
+  "front": "-X", "up": "+Z",
+  "length": 4.38,
+  "bounds": [[-4, 4.5], [-2, 2], [-1, 3]],
+  "drop": "Roundel|Floor|^Light\\||carRig|lightsGlass|^plate\\|Plate|^Cube\\|",
+  "rules": [
+    ["carShell\\|CarShellNew", "paint"],
+    ["carShell\\.001", "trim", {"color": "#0b0b0c"}],
+    ["Window", "glass"],
+    ["lightsAngelEyes|lightsBulb", "head"],
+    ["lightsReflector|lightsInterior\\||lightsOutline|lightsSeparator", "chrome"],
+    ["lightsInterior2|lightsLid", "trim", {"color": "#101012"}],
+    ["taillight", "tail"],
+    ["kidneyChrome|MStreak|exhaust|SideMirror", "chrome"],
+    ["kidneyBars|ntake|rearDiffuser|trimming", "trim", {"color": "#0c0c0d"}],
+    ["plate", "trim", {"color": "#0c0c0d"}],
+    ["Interior|Platform", "interior", {"color": "#1a1a1d"}],
+    ["TireRubber", "tyre"],
+    ["TireRim|TireBolts", "rim"],
+    ["brakeAssembly", "disc"]
+  ],
+  "credit": {
+    "name": "BMW 1M Coupe (Blender 'BMW27' benchmark scene)",
+    "author": "Mike Pan",
+    "licence": "CC0",
+    "url": "https://www.blender.org/download/demo-files/",
+    "notes": "Roundels and number plate removed. CC0, so the built files are committed."
+  }
+}

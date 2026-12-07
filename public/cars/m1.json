@@ -1,0 +1,86 @@
+{
+ "id": "m1",
+ "version": 1,
+ "dims": {
+  "length": 4.38,
+  "width": 1.81,
+  "height": 1.438,
+  "frontAxle": 1.428,
+  "rearAxle": -1.239,
+  "track": 1.519,
+  "trackFront": 1.563,
+  "trackRear": 1.476,
+  "wheelR": 0.347,
+  "wheelRFront": 0.349,
+  "wheelRRear": 0.346,
+  "tyreWidth": 0.393,
+  "tyreWidthRear": 0.293,
+  "roof": 1.438,
+  "belt": 0.976,
+  "sill": 0.209,
+  "hood": 0.945,
+  "deck": 0.863,
+  "nose": 0.81,
+  "tail": 1.056,
+  "cabinFront": 1.003,
+  "cabinRear": -1.72,
+  "windshield": 0.718,
+  "fastback": 0.601,
+  "roofWidth": 0.658
+ },
+ "scale": 0.73734,
+ "lamps": {
+  "head": [
+   0.58,
+   0.661,
+   1.888
+  ],
+  "tail": [
+   0.612,
+   0.85,
+   -1.883
+  ]
+ },
+ "steering": null,
+ "parts": [],
+ "tris": [
+  {
+   "body": 90000,
+   "glass": 2016,
+   "trim": 24642,
+   "chrome": 16000,
+   "lights": 10208,
+   "interior": 15400,
+   "wheel": 15998
+  },
+  {
+   "body": 16000,
+   "glass": 1200,
+   "trim": 4999,
+   "chrome": 2222,
+   "lights": 1000,
+   "wheel": 1399
+  },
+  {
+   "body": 2400,
+   "glass": 259,
+   "trim": 1137,
+   "chrome": 2222,
+   "lights": 200,
+   "wheel": 160
+  }
+ ],
+ "trisTotal": [
+  222258,
+  31017,
+  6858
+ ],
+ "hasInterior": true,
+ "credit": {
+  "name": "BMW 1M Coupe (Blender 'BMW27' benchmark scene)",
+  "author": "Mike Pan",
+  "licence": "CC0",
+  "url": "https://www.blender.org/download/demo-files/",
+  "notes": "Roundels and number plate removed. CC0, so the built files are committed."
+ }
+}

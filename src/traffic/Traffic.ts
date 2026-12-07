@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoadNetwork } from '../world/roads/RoadNetwork';
 import { KINDS, type RoadEdge } from '../world/roads/roadTypes';
-import { buildCarGeometry, LEFT_WHEEL } from '../vehicles/CarModel';
+import { buildCarGeometry, LEFT_WHEEL, trackAt } from '../vehicles/CarModel';
 import { vehicle, VEHICLES } from '../vehicles/Vehicles';
 import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
 import { mergeGeos } from '../utils/mergeGeos';
@@ -474,7 +474,7 @@ export class Traffic {
       this.details[l][c.variant]!.setMatrixAt(c.slot, this.m);
       let w = 0;
       for (const z of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) {
-        wm.makeTranslation(sx * S.track / 2, S.wheelR, z);
+        wm.makeTranslation(sx * trackAt(S, z === S.frontAxle) / 2, S.wheelR, z);
         // left wheels: the same wheel turned half a turn, spinning the other way in its own frame
         if (sx < 0) wm.multiply(LEFT_WHEEL);
         rot.makeRotationX(sx < 0 ? -c.wheel : c.wheel);

@@ -18,6 +18,7 @@ import { buildEngineBays, type EngineBays } from './body/engineBay';
 import { collectOutlets, fallbackOutlets, type Outlet } from './exhaustOutlets';
 import { takeCached, rememberBuilt } from './carCache';
 import { buildExhaustHardware, ExhaustFlames } from './ExhaustFx';
+import { bakedOf, type BakedCar } from './baked';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -38,6 +39,8 @@ export interface CarShape {
   scoop?: boolean;
   /** authored body (key into the authored models) instead of the template loft */
   model?: string;
+  /** baked body (public/cars/<name>.glb, see baked.ts); the authored one is used when its files are missing */
+  baked?: string;
   /** the car's stock wheels: design (index into the wheel styles), rim radius and tyre width (m) */
   wheel?: { style?: number; rimR?: number; width?: number; color?: number };
   /** design choices that override the ones guessed from the proportions */
@@ -75,7 +78,16 @@ const authoredOutlets = new Map<string, Outlet[]>();
 const authoredBodies = new Map<string, BodyShape>();
 
 /** the lofted body a car was built from (after its geometry has been built once) */
-export function authoredBody(S: CarShape) { return S.model ? bodyOf(S) : undefined; }
+export function authoredBody(S: CarShape) { return S.model && !bakedOf(S) ? bodyOf(S) : undefined; }
+
+/** wheel track at an axle: baked cars measure the front and rear separately */
+export function trackAt(S: CarShape, front: boolean) {
+  const d = bakedOf(S)?.manifest.dims;
+  return (d && (front ? d.trackFront : d.trackRear)) || S.track;
+}
+
+/** whether this car is drawn with its baked body's own wheel (a garage rim replaces it) */
+export function bakedWheel(S: CarShape, m: CarMods) { return !!bakedOf(S) && !(m.rim > 0); }
 
 /**
  * The lofted body of an authored car. Geometry read from the cache or built in a worker comes
@@ -194,6 +206,14 @@ export function isLeanCars() { return leanCars; }
 export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
   let lod = opts.lod ?? (detail >= 0.8 ? 0 : 1);
   if (leanCars && detail < 1 && !opts.mods) lod = 1;
+  const B = bakedOf(S);
+  if (B) {
+    // baked levels: 0 the player's car and close-ups, 1 instanced cars nearby, 2 far away
+    const mods = withStock(opts.mods);
+    const l = detail >= 1 ? 0 : lod === 0 ? 1 : 2, L = B.lods[l];
+    const wheel = bakedWheel(S, mods) ? B.wheels[l].clone() : buildWheelGeometry(wheelSpec(S, mods, detail >= 1));
+    return { body: L.body.clone(), glass: L.glass.clone(), trim: L.trim.clone(), chrome: L.chrome.clone(), lights: L.lights.clone(), wheel, shape: S };
+  }
   if (S.model && MODELS[S.model]) {
     const ws = wheelSpec(S, withStock(opts.mods), detail >= 1);
     return { ...buildAuthored(S, lod, withStock(opts.mods)), wheel: buildWheelGeometry(ws), shape: S };
@@ -340,7 +360,8 @@ export const LEFT_WHEEL = new THREE.Matrix4().makeRotationY(Math.PI);
 
 /** wheel geometry placed at one corner of a car (merged static cars) */
 export function placedWheel(geo: THREE.BufferGeometry, S: CarShape, side: number, z: number) {
-  const m = new THREE.Matrix4().makeTranslation(side * S.track / 2, S.wheelR, z);
+  const track = trackAt(S, z === S.frontAxle);
+  const m = new THREE.Matrix4().makeTranslation(side * track / 2, S.wheelR, z);
   if (side < 0) m.multiply(LEFT_WHEEL);
   return geo.clone().applyMatrix4(m);
 }
@@ -395,7 +416,8 @@ export class CarVisual {
     this.mods = withStock(mods);
     const built = collectOutlets(() => buildCarGeometry(S, detail, { mods: this.mods }));
     const g = built.result;
-    const own = S.model ? authoredOutletsOf(S, this.mods) : built.outlets;
+    const B = bakedOf(S);
+    const own = B ? B.manifest.outlets : S.model ? authoredOutletsOf(S, this.mods) : built.outlets;
     this.outlets = own && own.length ? own : fallbackOutlets(S.length / 2, S.track);
     this.paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.25 });
     this.paintU = paintUniforms(S);
@@ -427,7 +449,7 @@ export class CarVisual {
       this.body.add(mesh);
       return mesh;
     };
-    const spec = S.model ? MODELS[S.model]?.panels : undefined;
+    const spec = S.model && !B ? MODELS[S.model]?.panels : undefined;
     const split = spec && detail >= 1 ? authoredPanels(S, this.mods) : null;
     const lay = split ? split.rest : g;
     if (split) for (const k of ['body', 'glass', 'trim', 'chrome', 'lights'] as const) g[k].dispose();
@@ -466,7 +488,11 @@ export class CarVisual {
     }
     this.root.add(this.body);
     // cabin and steering wheel for detailed cars; shown when the glass is see-through
-    if (detail >= 1) {
+    if (detail >= 1 && B) {
+      this.bakedCabin(B);
+      if (B.manifest.engine) this.engineAt = B.manifest.engine;
+      this.setSeeThrough(CarVisual.seeThrough);
+    } else if (detail >= 1) {
       // a lofted body gets a cabin fitted to its own surfaces; the analytic profile keeps its own
       const ab = S.model ? bodyOf(S) : undefined;
       const ic = INTERIORS[this.mods.interior];
@@ -491,10 +517,12 @@ export class CarVisual {
     const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
     const caliperMat = (this.caliperMat = new THREE.MeshStandardMaterial({ color: CALIPER_COLORS[this.mods.caliper]?.c ?? 0xffcc00, roughness: 0.35, metalness: 0.2 }));
     const caliperGeo = buildCaliperGeometry(wheelSpec(S, this.mods));
+    // a baked wheel brings its own brakes
+    const ownBrakes = bakedWheel(S, this.mods);
     for (const [z, front] of [[S.frontAxle, true], [S.rearAxle, false]] as [number, boolean][]) {
       for (const side of [-1, 1]) {
         const pivot = new THREE.Group();
-        pivot.position.set(side * (S.track / 2 + 0.015 * this.mods.wheelOffset + (FLARE_TRACK[this.mods.flares] ?? 0)), S.wheelR, z);
+        pivot.position.set(side * (trackAt(S, front) / 2 + 0.015 * this.mods.wheelOffset + (FLARE_TRACK[this.mods.flares] ?? 0)), S.wheelR, z);
         // negative camber: the top of the wheel leans in (steering yaw is applied outside it)
         pivot.rotation.z = side * (CAMBER[this.mods.camber] ?? 0);
         const spin = new THREE.Group();
@@ -509,7 +537,7 @@ export class CarVisual {
         const holder = new THREE.Group();
         holder.rotation.x = front ? -1.15 : 1.15;
         holder.add(cal);
-        pivot.add(holder);
+        if (!ownBrakes) pivot.add(holder);
         this.root.add(pivot);
         this.wheels.push({ pivot, spin, front, side });
       }
@@ -529,6 +557,39 @@ export class CarVisual {
   }
 
   /** fit the visible parts of an exhaust system (0 factory .. 4 straight pipe) */
+  /** cabin, steering wheel, seat and eye of a baked body */
+  private bakedCabin(B: BakedCar) {
+    const S = this.shape, man = B.manifest;
+    const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
+    const fallback = B.interior && B.swheel ? undefined : buildInterior(carProfile(S));
+    this.interior = new THREE.Mesh(B.interior ? B.interior.clone() : fallback!.geo, im);
+    this.interior.receiveShadow = true;
+    this.body.add(this.interior);
+    // driver's hip: from the recipe, or a seated position under the front of the roof
+    const drvX = Math.min(0.39, Math.max(0.25, S.width * 0.2));
+    if (man.seat) this.seat.fromArray(man.seat);
+    else this.seat.set(drvX, Math.max(S.sill + 0.2, S.belt - 0.42), S.cabinFront - S.windshield - 0.35);
+    this.steeringWheel = new THREE.Group();
+    let tilt = -0.45;
+    if (B.swheel && man.steering) {
+      const a = man.steering.axis;
+      // the rim's axis in the file points at the driver; the group is tilted to it and spun about its own z
+      tilt = Math.atan2(a[1], -a[2]);
+      this.steeringWheel.position.fromArray(man.steering.pos);
+      this.steeringWheel.add(new THREE.Mesh(B.swheel.clone().applyMatrix4(new THREE.Matrix4().makeRotationX(-tilt)), im));
+    } else {
+      this.steeringWheel.position.set(this.seat.x, S.belt + 0.02, this.seat.z + 0.42);
+      // a cabin that has its wheel modelled in keeps it (it does not turn); otherwise the generic one
+      const w = new THREE.Mesh(fallback!.wheel, im);
+      w.visible = !B.interior;
+      this.steeringWheel.add(w);
+    }
+    this.steeringWheel.rotation.x = tilt;
+    this.body.add(this.steeringWheel);
+    const ez = Math.min(this.seat.z - 0.06, Math.max(this.steeringWheel.position.z - 0.6, this.seat.z - 0.14));
+    this.eye.set(this.seat.x, Math.min(this.seat.y + 0.7, S.roof - 0.12), ez);
+  }
+
   setExhaustSystem(level: number) {
     if (this.exhaustHw) { this.exhaustHw.removeFromParent(); this.exhaustHw.geometry.dispose(); this.exhaustHw = null; }
     this.exhaustHw = buildExhaustHardware(this.outlets, level, this.mods.tips, this.shape.length / 2, true);

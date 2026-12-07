@@ -32,3 +32,9 @@ npm-debug.log*
 
 # downloaded source packs used by scripts/ (only processed, licence-cleared output is committed)
 scripts/.cache/
+
+# baked car bodies (scripts/build_vehicles.py): only the ones whose source licence allows
+# redistribution are committed; the rest stay on the machine that built them (docs/ASSET_CREDITS.md)
+public/cars/*
+!public/cars/m1.glb
+!public/cars/m1.json

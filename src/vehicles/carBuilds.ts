@@ -6,6 +6,7 @@
  * cannot do (no Worker support, a failed build) is simply built on the main thread as before.
  */
 import { VEHICLES } from './Vehicles';
+import { bakedOf } from './baked';
 import { hasCached, provideBuilt, type CarCacheEntry } from './carCache';
 
 type Job = { id: string; lod: number; done: () => void; started: boolean };
@@ -38,7 +39,7 @@ export function prebuildCars() {
   try { if (localStorage.getItem('heatwave.carWorkers') === '0' || typeof Worker === 'undefined') return; } catch { /* no storage */ }
   const todo: Job[] = [];
   for (const d of VEHICLES) {
-    if (!d.shape.model) continue;
+    if (!d.shape.model || bakedOf(d.shape)) continue;
     for (const lod of [0, 1]) {
       if (hasCached(`${d.shape.model}:${lod}:`)) continue;
       let done!: () => void;

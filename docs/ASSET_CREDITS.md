@@ -58,7 +58,17 @@ Recorded banks in `public/audio/` (one Ogg file per bank, listed in `manifest.js
 
 Not used: an OpenGameArt gunshot pack tagged CC0 whose bundled licence file says CC-BY 3.0; gunshots stay synthesised. Engine sounds, turbo, supercharger, electric drive, tyres, wind, horn, club music and room tones are synthesised. The game runs without any of these files: every bank has a synthesised fallback.
 
-## Third-party software included in the build
+## Vehicle models (baked car bodies)
+
+Built by `scripts/build_vehicles.py` from the recipes in `scripts/vehicles/` into `public/cars/<id>.glb` and `<id>.json`. Each manifest repeats its source and licence under `credit`. Manufacturer badges are removed in every build; the cars keep Heatwave's fictional makes and names.
+
+| Car (roster id) | Source model | Author | Licence | In the repository |
+| --- | --- | --- | --- | --- |
+| AMW R1 Coupé (`r1m`, body `m1`) | BMW 1M Coupé from the Blender "BMW27" benchmark scene, [blender.org demo files](https://www.blender.org/download/demo-files/) | Mike Pan | CC0 | Yes |
+
+Bodies whose source licence does not clearly allow redistribution (non-commercial licences, or models an uploader extracted from a commercial game) are for private use only: they are built locally, ignored by Git (`public/cars/*` in `.gitignore`) and must not be deployed publicly. A car without its files uses its procedural body. Replace such a source with a clean one before any public release.
+
+
 
 | Package | Used for | License |
 | --- | --- | --- |

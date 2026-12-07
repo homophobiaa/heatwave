@@ -1,0 +1,156 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { CarShape } from './CarModel';
+import type { Layered } from './body/panels';
+import type { Outlet } from './exhaustOutlets';
+
+/*
+ * Baked cars: bodies made offline by scripts/build_vehicles.py and shipped as public/cars/<id>.glb
+ * with a <id>.json manifest. A baked car comes as the same five layers the procedural bodies are
+ * built in (paint, glass, trim, chrome, lights), so paint, lights, dents, traffic, parking and the
+ * dealer treat it like any other car. It also brings its own wheel, cabin and measured dimensions.
+ *
+ * A car names its baked body in `shape.baked`. When the files are missing (the body is optional and
+ * some are not in the repository; see docs/ASSET_CREDITS.md) the car keeps its procedural body.
+ */
+
+/** levels of detail in a baked file: 0 the player's car and close-ups, 1 traffic and parked cars nearby, 2 far away */
+export const BAKED_LODS = 3;
+
+export interface BakedManifest {
+  id: string;
+  version: number;
+  dims: Record<string, number>;
+  lamps: { head?: number[]; tail?: number[] };
+  /** steering wheel pivot and rim axis (body space), when the file has the wheel as its own mesh */
+  steering: { pos: number[]; axis: number[] } | null;
+  /** driver's hip point (body space), when the recipe gives it */
+  seat?: number[];
+  outlets?: Outlet[];
+  engine?: 'front' | 'rear';
+  parts: string[];
+  tris: Record<string, number>[];
+  trisTotal: number[];
+  hasInterior: boolean;
+  credit: { name?: string; author?: string; licence?: string; url?: string; notes?: string };
+}
+
+export interface BakedCar {
+  manifest: BakedManifest;
+  /** the five body layers at each level of detail */
+  lods: Layered[];
+  /** one wheel (axle along X, outer face +X, centred) at each level of detail */
+  wheels: THREE.BufferGeometry[];
+  interior?: THREE.BufferGeometry;
+  /** steering wheel, centred on its pivot */
+  swheel?: THREE.BufferGeometry;
+  /** load time and size, for the inspector */
+  stats: { ms: number; bytes: number };
+}
+
+const CARS = new Map<string, BakedCar>();
+const LAYERS = ['body', 'glass', 'trim', 'chrome', 'lights'] as const;
+/** the shape numbers a baked car overrides with its measured ones */
+const DIM_KEYS = ['length', 'width', 'frontAxle', 'rearAxle', 'wheelR', 'track', 'sill', 'belt', 'hood', 'nose', 'deck', 'tail', 'roof', 'cabinFront', 'cabinRear', 'windshield', 'fastback', 'roofWidth'] as const;
+
+/** the baked body of a shape, if it has one and it loaded */
+export function bakedOf(S: CarShape): BakedCar | undefined {
+  return S.baked ? CARS.get(S.baked) : undefined;
+}
+export function bakedCars() { return CARS; }
+
+/** the file's compact attributes as the plain float ones every car system expects (dents write into them) */
+function plain(src: THREE.BufferGeometry) {
+  const g = new THREE.BufferGeometry();
+  const p = src.getAttribute('position'), n = src.getAttribute('normal'), c = src.getAttribute('color');
+  const N = p.count;
+  const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), uv = new Float32Array(N * 2);
+  const k = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = p.getX(i); pos[i * 3 + 1] = p.getY(i); pos[i * 3 + 2] = p.getZ(i);
+    const x = n.getX(i), y = n.getY(i), z = n.getZ(i), l = Math.hypot(x, y, z) || 1;
+    nor[i * 3] = x / l; nor[i * 3 + 1] = y / l; nor[i * 3 + 2] = z / l;
+    // stored as sRGB bytes; the game's vertex colours are linear
+    if (c) { k.setRGB(c.getX(i), c.getY(i), c.getZ(i), THREE.SRGBColorSpace); col[i * 3] = k.r; col[i * 3 + 1] = k.g; col[i * 3 + 2] = k.b; } else col.fill(1, i * 3, i * 3 + 3);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const ix = src.index!.array;
+  g.setIndex(new THREE.BufferAttribute(N > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1));
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  return g;
+}
+
+/** a layer a car does not have: one hidden triangle, so merges and instancing need no special case */
+function nothing() {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(9), 3));
+  g.setIndex([0, 1, 2]);
+  g.computeBoundingSphere();
+  return g;
+}
+
+async function loadOne(id: string, base: string): Promise<BakedCar | null> {
+  const t0 = performance.now();
+  const mr = await fetch(`${base}cars/${id}.json`);
+  // the dev server answers a missing file with the page itself: only JSON counts
+  if (!mr.ok || !(mr.headers.get('content-type') ?? '').includes('json')) return null;
+  const manifest = (await mr.json()) as BakedManifest;
+  const gr = await fetch(`${base}cars/${id}.glb`);
+  if (!gr.ok) return null;
+  const buf = await gr.arrayBuffer();
+  const gltf = await new GLTFLoader().parseAsync(buf, '');
+  const found = new Map<string, THREE.BufferGeometry>();
+  gltf.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) found.set(m.name, m.geometry);
+  });
+  const take = (name: string) => { const g = found.get(name); return g ? plain(g) : undefined; };
+  const lods: Layered[] = [];
+  const wheels: THREE.BufferGeometry[] = [];
+  for (let l = 0; l < BAKED_LODS; l++) {
+    const L = {} as Layered;
+    for (const k of LAYERS) L[k] = take(`${k}_lod${l}`) ?? nothing();
+    lods.push(L);
+    const w = take(`wheel_lod${l}`);
+    if (!w) return null;
+    wheels.push(w);
+  }
+  if (!found.has('body_lod0')) return null;
+  const car: BakedCar = { manifest, lods, wheels, interior: take('interior_lod0'), swheel: take('swheel_lod0'), stats: { ms: 0, bytes: buf.byteLength } };
+  found.forEach((g) => g.dispose());
+  car.stats.ms = performance.now() - t0;
+  return car;
+}
+
+/**
+ * Load the baked bodies the roster names (in parallel) and give each car its measured dimensions.
+ * Must finish before anything reads a car's shape (physics, colliders, the world's parked cars).
+ * A body that is missing or fails to load is skipped: that car keeps its procedural body.
+ */
+export async function loadBakedCars(shapes: CarShape[], base = import.meta.env.BASE_URL) {
+  let off = false;
+  try { off = localStorage.getItem('heatwave.bakedCars') === '0'; } catch { /* no storage */ }
+  if (off) return;
+  const ids = [...new Set(shapes.map((s) => s.baked).filter((x): x is string => !!x && !CARS.has(x)))];
+  await Promise.all(ids.map(async (id) => {
+    try {
+      const car = await loadOne(id, base);
+      if (car) CARS.set(id, car);
+    } catch (e) {
+      console.warn('baked car unavailable', id, e);
+    }
+  }));
+  for (const S of shapes) {
+    const car = bakedOf(S);
+    if (!car) continue;
+    const d = car.manifest.dims, o = S as unknown as Record<string, number>;
+    for (const k of DIM_KEYS) if (Number.isFinite(d[k])) o[k] = d[k];
+  }
+}

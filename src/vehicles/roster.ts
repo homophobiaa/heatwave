@@ -139,6 +139,15 @@ export const ROSTER: VehicleDef[] = [
     traffic: { weight: 0.8, districts: { residential: 1.2, downtown: 1.1 }, paints: [BLACK, SILVER, 0x2b3a5c, 0x3a3d40, 0x4e1e24, WHITE], customChance: 0.25 },
   }),
   car({
+    id: 'r1m', make: 'AMW', model: 'R1 Coupé', class: 'sports', price: 58000,
+    blurb: 'The small one with the big arches: a short wheelbase, a twin-turbo six, a manual box and rear drive.',
+    shape: body('coupe', 4.38, 1.803, 1.42, 2.66, 0.347, { baked: 'm1', track: 1.52, wheel: { style: 9, rimR: 0.2413, width: 0.265, color: 0x9a9da3 },
+      style: { front: 'kidney', head: 'slim', rear: 'split', brightTrim: false, exhaust: 2, kidney: 1.1, diffuser: true } }),
+    spec: { mass: 1495, frontWeight: 0.52, cgHeight: 0.49, powerKw: 250, torqueNm: 500, curve: 'turbo', idleRpm: 750, redline: 7000, gears: MAN6, finalDrive: 3.15, shiftTime: 0.2, drive: 'RWD', topSpeed: 250, mu: 1.12, brakeG: 1.08, steer: 0.63, downforce: 0.45, roll: 1.0, drift: 0.9, tc: 0.4 },
+    audio: eng(6, 'I', 'twin-turbo', 750, 7000),
+    traffic: { weight: 0.9, districts: { downtown: 1.3, marina: 1.4, beach: 1.4 }, paints: [0xd9531e, WHITE, BLACK, 0x2a2d33, 0x1f5fbf, 0xb31b1b], customChance: 0.2 },
+  }),
+  car({
     id: 'a340', make: 'AMW', model: '340xi', class: 'executive', price: 62000,
     blurb: 'The everyday executive express: turbo straight six, all-wheel drive and quick on any road.',
     shape: body('sedan', 4.71, 1.83, 1.44, 2.85, 0.34, { tail: 0.97, deck: 1.0, nose: 0.76, hood: 0.93, belt: 0.99, cabinFront: 1.005, cabinRear: -1.505, windshield: 0.88, fastback: 0.7, style: { front: 'kidney', head: 'slim', rear: 'split', brightTrim: false, exhaust: 2, kidney: 1.2 } }),

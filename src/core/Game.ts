@@ -7,7 +7,8 @@ import { SKY_UNIFORMS } from '../rendering/Sky';
 import { Input } from '../input/Input';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import { CarVisual, configureHeadlight, setLeanCars, type CarShape } from '../vehicles/CarModel';
-import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE } from '../vehicles/Vehicles';
+import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE, VEHICLES } from '../vehicles/Vehicles';
+import { loadBakedCars } from '../vehicles/baked';
 import { GarageMenu } from '../garage/GarageMenu';
 import { Cockpit, Viewmodel } from '../camera/FirstPerson';
 import type { Garage } from '../garage/Garages';
@@ -165,6 +166,8 @@ export class Game {
     // car bodies built on an earlier visit (the slowest part of loading otherwise)
     progress(0.01, 'Opening the garage');
     setLeanCars(settings.get('gfx.vehicles') === 'low');
+    // baked car bodies bring their measured dimensions: before anything reads a car's shape
+    await loadBakedCars(VEHICLES.map((d) => d.shape));
     await loadCarCache();
     // authored car bodies build in workers while the main thread lays out the world
     prebuildCars();

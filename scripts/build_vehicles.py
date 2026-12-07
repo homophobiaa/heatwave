@@ -1,0 +1,518 @@
+"""
+Heatwave vehicle build: any source car (blend, glb, gltf, fbx, obj) -> public/cars/<id>.glb + <id>.json
+
+    python -I scripts/build_vehicles.py <id> [<id> ...]      (bpy 4.x python; see docs/ARCHITECTURE.md)
+
+A car is described by a recipe, scripts/vehicles/<id>.json:
+
+    source   path under scripts/.cache/vehicles/src (never committed), or an absolute path
+    front/up source axes of the car's nose and roof, e.g. "-X", "+Z"
+    length   the real car's overall length in metres (everything is scaled to it)
+    rules    [[regex, role, {options}], ...] matched against "object|material", first match wins
+    drop     regex of "object|material" to leave out (badges, floors, rigs, lens covers)
+    bounds   optional [[x0,x1],[y0,y1],[z0,z1]] in source space: instances whose origin is outside are ignored
+    credit   {name, author, licence, url, notes} copied into the manifest
+    seat, outlets, engine  optional, copied into the manifest (game space)
+
+Roles become the layers the game renders with its own materials, so every car shares the paint
+shader, the light shader, damage and colours:
+
+    paint glass trim chrome interior                 body layers (trim/interior keep a flat colour)
+    head tail indicator reverse                      lamps, colour coded for the light shader
+    tyre rim disc                                    the wheel (one is kept, centred, axle along X)
+    swheel                                           steering wheel (own mesh, pivot in the manifest)
+    drop
+
+Output space is the game's: metres, Y up, +Z forward, origin on the ground under the body centre.
+Each layer is written at three levels of detail (mesh names <layer>_lod<n>, or <part>.<layer>_lod<n>
+for an opening part named by a rule's {"part": ...}). The manifest carries the measured dimensions
+(length, width, axles, track, wheel radius, cabin outline), triangle counts and the source credit.
+"""
+import bpy, json, math, os, re, struct, sys
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'scripts', '.cache', 'vehicles', 'src')
+RECIPES = os.path.join(ROOT, 'scripts', 'vehicles')
+OUT = os.path.join(ROOT, 'public', 'cars')
+
+BODY_LAYERS = ['body', 'glass', 'trim', 'chrome', 'lights', 'interior', 'swheel']
+ROLE_LAYER = {'paint': 'body', 'glass': 'glass', 'trim': 'trim', 'chrome': 'chrome', 'interior': 'interior', 'swheel': 'swheel',
+              'head': 'lights', 'tail': 'lights', 'indicator': 'lights', 'reverse': 'lights',
+              'tyre': 'wheel', 'rim': 'wheel', 'disc': 'wheel'}
+# the light shaders tell lamps apart by (linear) vertex colour: see CarVisual.lightMat and Traffic
+LAMP = {'head': (1, 1, 1), 'indicator': (1, 0.6, 0), 'tail': (1, 0, 0), 'reverse': (0, 0.4, 0)}
+FLAT = {'tyre': (0.012, 0.012, 0.014), 'rim': (0.55, 0.57, 0.6), 'disc': (0.2, 0.2, 0.21), 'chrome': (1, 1, 1)}
+# triangle budgets per level of detail; interior and steering wheel exist only at lod 0
+BUDGET = [
+    {'body': 90000, 'glass': 8000, 'trim': 50000, 'chrome': 16000, 'lights': 12000, 'interior': 40000, 'swheel': 3000, 'wheel': 16000},
+    {'body': 16000, 'glass': 1200, 'trim': 5000, 'chrome': 1500, 'lights': 1000, 'wheel': 1400},
+    {'body': 2400, 'glass': 260, 'trim': 600, 'chrome': 150, 'lights': 200, 'wheel': 160},
+]
+# source pieces smaller than this (bounding diagonal, m) are left out of a level
+MIN_PIECE = [0, 0.07, 0.22]
+
+GUESS = [
+    (r'glass|window|windshield|windscreen', 'glass'), (r'tire|tyre|rubber', 'tyre'), (r'caliper', 'drop'),
+    (r'brake|disc|rotor', 'disc'), (r'rim|wheel|alloy', 'rim'), (r'chrome', 'chrome'),
+    (r'head.?light|drl', 'head'), (r'tail.?light|brake.?light', 'tail'), (r'indicator|turn.?signal|blinker', 'indicator'),
+    (r'reverse', 'reverse'), (r'interior|seat|dash|leather|carpet|cabin', 'interior'),
+    (r'paint|carshell|body|shell', 'paint'),
+]
+
+
+def log(*a):
+    print('[vehicles]', *a, flush=True)
+
+
+def axis(s):
+    v = {'X': (1, 0, 0), 'Y': (0, 1, 0), 'Z': (0, 0, 1)}[s[-1].upper()]
+    return np.array(v, float) * (-1 if s[0] == '-' else 1)
+
+
+def open_source(path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == '.blend':
+        bpy.ops.wm.open_mainfile(filepath=path)
+        return
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if ext in ('.glb', '.gltf'):
+        bpy.ops.import_scene.gltf(filepath=path)
+    elif ext == '.fbx':
+        bpy.ops.import_scene.fbx(filepath=path)
+    elif ext == '.obj':
+        bpy.ops.wm.obj_import(filepath=path)
+    else:
+        raise SystemExit(f'unsupported source {path}')
+
+
+def mat_colour(m):
+    """a material's flat colour (linear rgb), from whatever shader it is built with"""
+    if m is None:
+        return (0.5, 0.5, 0.5)
+    if m.use_nodes and m.node_tree:
+        best = None
+        for n in m.node_tree.nodes:
+            if n.type == 'BSDF_PRINCIPLED':
+                return tuple(n.inputs['Base Color'].default_value[:3])
+            for key in ('Color', 'Base Color'):
+                if key in n.inputs and n.type.startswith(('BSDF', 'EMISSION')) and not n.inputs[key].is_linked:
+                    c = tuple(n.inputs[key].default_value[:3])
+                    if n.type in ('BSDF_DIFFUSE', 'BSDF_GLOSSY') or best is None:
+                        best = c
+        if best:
+            return best
+    return tuple(m.diffuse_color[:3])
+
+
+def hexcol(s):
+    s = s.lstrip('#')
+    c = [int(s[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+class Chunk:
+    """triangles of one source object and material: corner positions, corner normals, a role"""
+    __slots__ = ('name', 'P', 'N', 'role', 'col', 'part', 'opts')
+
+
+def gather(recipe):
+    """every rendered mesh instance in the source, split by material, in source space"""
+    rules = [(re.compile(r[0], re.I), r[1], r[2] if len(r) > 2 else {}) for r in recipe.get('rules', [])]
+    drop = re.compile(recipe['drop'], re.I) if recipe.get('drop') else None
+    box = recipe.get('bounds')
+    dg = bpy.context.evaluated_depsgraph_get()
+    chunks, seen = [], {}
+    for inst in dg.object_instances:
+        ob = inst.object
+        if ob.type != 'MESH' or ob.hide_render:
+            continue
+        M = np.array(inst.matrix_world)
+        c = M[:3, 3]
+        if box and not all(box[i][0] <= c[i] <= box[i][1] for i in range(3)):
+            continue
+        me = ob.to_mesh()
+        if not me.polygons:
+            ob.to_mesh_clear()
+            continue
+        me.calc_loop_triangles()
+        nt = len(me.loop_triangles)
+        co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3).astype(np.float64)
+        tv = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv)
+        tl = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('loops', tl)
+        tm = np.empty(nt, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+        cn = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+        R = M[:3, :3]
+        P = co[tv] @ R.T + c
+        N = cn[tl].astype(np.float64) @ np.linalg.inv(R)
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        flip = np.linalg.det(R) < 0
+        mats = [s.material for s in ob.material_slots] or [None]
+        for mi in np.unique(tm):
+            m = mats[mi] if mi < len(mats) else None
+            name = f'{ob.name}|{m.name if m else ""}'
+            sel = np.repeat(tm == mi, 3)
+            p, n = P[sel].reshape(-1, 3, 3), N[sel].reshape(-1, 3, 3)
+            if flip:
+                p, n = p[:, ::-1], n[:, ::-1]
+            role, opts = None, {}
+            if drop and drop.search(name):
+                role = 'drop'
+            else:
+                for rx, r, o in rules:
+                    if rx.search(name):
+                        role, opts = r, o
+                        break
+            if role is None:
+                for rx, r in GUESS:
+                    if re.search(rx, name, re.I):
+                        role = r
+                        break
+            role = role or 'trim'
+            seen.setdefault(name, [role, 0])[1] += len(p)
+            if role == 'drop':
+                continue
+            ch = Chunk()
+            ch.name, ch.P, ch.N, ch.role, ch.opts = name, p.reshape(-1, 3), n.reshape(-1, 3), role, opts
+            ch.part = opts.get('part', '')
+            ch.col = hexcol(opts['color']) if 'color' in opts else LAMP.get(role) or FLAT.get(role) or mat_colour(m)
+            chunks.append(ch)
+        ob.to_mesh_clear()
+    for name, (role, n) in sorted(seen.items()):
+        log(f'  {role:9} {n:7} tris  {name}')
+    return chunks
+
+
+def to_game_space(chunks, recipe):
+    """rotate to Y up / +Z forward, scale to the real length, sit the tyres on the ground"""
+    f, u = axis(recipe['front']), axis(recipe['up'])
+    R = np.stack([np.cross(u, f), u, f])  # rows: game x, y, z in source axes
+    for c in chunks:
+        c.P = c.P @ R.T
+        c.N = c.N @ R.T
+    paint = np.concatenate([c.P for c in chunks if c.role == 'paint'])
+    s = recipe['length'] / (paint[:, 2].max() - paint[:, 2].min())
+    wheels = [c for c in chunks if ROLE_LAYER[c.role] == 'wheel']
+    if not wheels:
+        raise SystemExit('no wheel pieces: give the tyres and rims roles')
+    tyres = np.concatenate([c.P for c in wheels if c.role == 'tyre'] or [c.P for c in wheels])
+    off = np.array([(tyres[:, 0].max() + tyres[:, 0].min()) / 2, tyres[:, 1].min(), (paint[:, 2].max() + paint[:, 2].min()) / 2])
+    for c in chunks:
+        c.P = (c.P - off) * s
+    return s
+
+
+def split_wheels(chunks):
+    """the four wheels by quadrant; keeps the front +X one, centred, and measures them all"""
+    wheels = [c for c in chunks if ROLE_LAYER[c.role] == 'wheel']
+    rest = [c for c in chunks if ROLE_LAYER[c.role] != 'wheel']
+    tyre = np.concatenate([c.P for c in wheels if c.role == 'tyre'] or [c.P for c in wheels])
+    zmid = (tyre[:, 2].max() + tyre[:, 2].min()) / 2
+    quad = {}
+    for c in wheels:
+        # a piece may hold one wheel or all four (joined meshes): split its triangles by quadrant
+        tc = c.P.reshape(-1, 3, 3).mean(axis=1)
+        for fx in (1, -1):
+            for fz in (1, -1):
+                sel = ((tc[:, 0] > 0) == (fx > 0)) & ((tc[:, 2] > zmid) == (fz > 0))
+                if sel.any():
+                    k = Chunk()
+                    k.name, k.role, k.col, k.part, k.opts = c.name, c.role, c.col, '', c.opts
+                    s3 = np.repeat(sel, 3)
+                    k.P, k.N = c.P[s3], c.N[s3]
+                    quad.setdefault((fx, fz), []).append(k)
+    if len(quad) != 4:
+        raise SystemExit(f'expected wheels in four quadrants, found {sorted(quad)}')
+    info = {}
+    for key, cs in quad.items():
+        t = np.concatenate([c.P for c in cs if c.role == 'tyre'] or [c.P for c in cs])
+        lo, hi = t.min(axis=0), t.max(axis=0)
+        info[key] = {'c': (lo + hi) / 2, 'r': ((hi[1] - lo[1]) + (hi[2] - lo[2])) / 4, 'w': hi[0] - lo[0]}
+    # the +X wheel that is not steered in the source (the narrower bounding box)
+    kk = min([(1, 1), (1, -1)], key=lambda k: info[k]['w'])
+    keep = quad[kk]
+    c0 = info[kk]['c']
+    for c in keep:
+        c.P = c.P - c0
+    return rest, keep, info
+
+
+def liners(info, dims):
+    """what a show model leaves open: dark wheel-well liners and a flat underbody, so nothing shows through the arches"""
+    tris, nors = [], []
+
+    def quad(a, b, c, d, n):
+        for t in ((a, b, c), (a, c, d), (c, b, a), (d, c, a)):  # both faces
+            tris.extend(t)
+        nors.extend([n] * 6 + [tuple(-x for x in n)] * 6)
+
+    for (fx, fz), w in info.items():
+        cx, cy, cz = w['c']
+        r = w['r'] + 0.055
+        x0, x1 = fx * (abs(cx) - 0.24), fx * (abs(cx) + w['w'] * 0.28)
+        seg = 14
+        ang = [math.radians(-12 + 204 * i / seg) for i in range(seg + 1)]
+        for i in range(seg):
+            a0, a1 = ang[i], ang[i + 1]
+            p0 = (cy + r * math.sin(a0), cz + r * math.cos(a0)); p1 = (cy + r * math.sin(a1), cz + r * math.cos(a1))
+            am = (a0 + a1) / 2
+            quad((x0, *p0), (x1, *p0), (x1, *p1), (x0, *p1), (0, -math.sin(am), -math.cos(am)))
+            # inboard wall of the well
+            quad((x0, cy, cz), (x0, *p0), (x0, *p1), (x0, cy, cz), (fx * -1.0, 0, 0))
+    # underbody between the wheels
+    hw = dims['track'] / 2 - 0.2
+    y, hl = dims['sill'] + 0.035, dims['length'] / 2 - 0.22
+    quad((-hw, y, -hl), (hw, y, -hl), (hw, y, hl), (-hw, y, hl), (0, -1, 0))
+    c = Chunk()
+    c.name, c.role, c.col, c.part, c.opts = 'liners', 'trim', (0.004, 0.004, 0.005), '', {}
+    c.P, c.N = np.array(tris, float), np.array(nors, float)
+    return c
+
+
+def weld(P, C):
+    """corner soup -> unique positions and faces (for decimation)"""
+    q = np.round(P / 2e-4).astype(np.int64)
+    _, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
+    F = inv.reshape(-1, 3)
+    ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
+    return P[first], F[ok], C.reshape(-1, 3, 3)[ok]
+
+
+def decimate(P, C, target, angle=38):
+    """reduce a corner soup to about `target` triangles in Blender; returns soup with fresh normals"""
+    V, F, FC = weld(P, C)
+    me = bpy.data.meshes.new('tmp')
+    me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel())
+    me.loops.add(len(F) * 3); me.loops.foreach_set('vertex_index', F.astype(np.int32).ravel())
+    me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, len(F) * 3, 3, dtype=np.int32))
+    me.polygons.foreach_set('loop_total', np.full(len(F), 3, np.int32))
+    me.update(calc_edges=True)
+    ca = me.color_attributes.new('col', 'FLOAT_COLOR', 'CORNER')
+    rgba = np.concatenate([FC.reshape(-1, 3), np.ones((len(F) * 3, 1))], axis=1).astype(np.float32)
+    ca.data.foreach_set('color', rgba.ravel())
+    ob = bpy.data.objects.new('tmp', me)
+    bpy.context.scene.collection.objects.link(ob)
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    ratio = target / max(1, len(F))
+    if ratio < 1:
+        md = ob.modifiers.new('d', 'DECIMATE')
+        md.ratio = max(ratio, 0.002)
+        md.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier='d')
+    me = ob.data
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
+    me.set_sharp_from_angle(angle=math.radians(angle))
+    me.calc_loop_triangles()
+    nt = len(me.loop_triangles)
+    co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3).astype(np.float64)
+    tv = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv)
+    tl = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('loops', tl)
+    cn = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+    cc = np.empty(len(me.loops) * 4, np.float32); me.color_attributes['col'].data.foreach_get('color', cc); cc = cc.reshape(-1, 4)
+    out = co[tv], cn[tl].astype(np.float64), cc[tl][:, :3].astype(np.float64)
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    return out
+
+
+def build_layer(chunks, budget, min_piece):
+    """merge chunks into one corner soup (P, N, C) within a triangle budget"""
+    use = []
+    for c in chunks:
+        d = np.linalg.norm(c.P.max(axis=0) - c.P.min(axis=0))
+        if d >= min_piece or c.role in LAMP:
+            use.append(c)
+    if not use:
+        return None
+    P = np.concatenate([c.P for c in use])
+    N = np.concatenate([c.N for c in use])
+    C = np.concatenate([np.tile(np.array(c.col, float), (len(c.P), 1)) for c in use])
+    if len(P) // 3 > budget:
+        P, N, C = decimate(P, C, budget)
+    return P, N, C
+
+
+def index(P, N, C):
+    """corner soup -> indexed vertices (position, int8 normal, 8-bit sRGB colour)"""
+    n8 = np.clip(np.round(N * 127), -127, 127).astype(np.int8)
+    srgb = np.where(C <= 0.0031308, C * 12.92, 1.055 * np.power(np.maximum(C, 1e-9), 1 / 2.4) - 0.055)
+    c8 = np.clip(np.round(srgb * 255), 0, 255).astype(np.uint8)
+    key = np.concatenate([np.round(P / 1e-4).astype(np.int64), n8.astype(np.int64), c8.astype(np.int64)], axis=1)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return P[first].astype(np.float32), n8[first], c8[first], inv.astype(np.uint32).ravel()
+
+
+def write_glb(path, meshes, extras):
+    """meshes: [(name, P, n8, c8, idx)] -> a GLB with one node per mesh and no materials.
+    Normals are int8 and colours sRGB bytes; the game's loader turns both into float attributes."""
+    buf = bytearray()
+    views, accs, gm, nodes = [], [], [], []
+
+    def view(data, target):
+        while len(buf) % 4:
+            buf.append(0)
+        views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': len(data), 'target': target})
+        buf.extend(data)
+        return len(views) - 1
+
+    for name, P, n8, c8, idx in meshes:
+        n4 = np.zeros((len(n8), 4), np.int8); n4[:, :3] = n8
+        c4 = np.full((len(c8), 4), 255, np.uint8); c4[:, :3] = c8
+        small = len(P) < 65536
+        iv = view(idx.astype(np.uint16 if small else np.uint32).tobytes(), 34963)
+        pv, nv, cv = view(P.tobytes(), 34962), view(n4.tobytes(), 34962), view(c4.tobytes(), 34962)
+        views[nv]['byteStride'] = 4
+        a = len(accs)
+        accs += [
+            {'bufferView': iv, 'componentType': 5123 if small else 5125, 'count': int(len(idx)), 'type': 'SCALAR'},
+            {'bufferView': pv, 'componentType': 5126, 'count': len(P), 'type': 'VEC3', 'min': P.min(axis=0).tolist(), 'max': P.max(axis=0).tolist()},
+            {'bufferView': nv, 'componentType': 5120, 'normalized': True, 'count': len(P), 'type': 'VEC3'},
+            {'bufferView': cv, 'componentType': 5121, 'normalized': True, 'count': len(P), 'type': 'VEC4'},
+        ]
+        gm.append({'name': name, 'primitives': [{'attributes': {'POSITION': a + 1, 'NORMAL': a + 2, 'COLOR_0': a + 3}, 'indices': a}]})
+        nodes.append({'name': name, 'mesh': len(gm) - 1})
+    while len(buf) % 4:
+        buf.append(0)
+    doc = {'asset': {'version': '2.0', 'generator': 'heatwave build_vehicles'}, 'extensionsUsed': ['KHR_mesh_quantization'],
+           'extensionsRequired': ['KHR_mesh_quantization'], 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes))), 'extras': extras}],
+           'nodes': nodes, 'meshes': gm, 'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': len(buf)}]}
+    js = json.dumps(doc, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(buf)))
+        f.write(struct.pack('<II', len(js), 0x4E4F534A))
+        f.write(js)
+        f.write(struct.pack('<II', len(buf), 0x004E4942))
+        f.write(buf)
+
+
+def measure(rest, info):
+    """the dimensions the game needs (CarShape), read off the mesh"""
+    paint = np.concatenate([c.P for c in rest if c.role == 'paint'])
+    glass = [c.P for c in rest if c.role == 'glass']
+    glass = np.concatenate(glass) if glass else paint[paint[:, 1] > np.percentile(paint[:, 1], 80)]
+    r3 = lambda v: round(float(v), 3)
+    top = paint[:, 1].max()
+    L = paint[:, 2].max() - paint[:, 2].min()
+    low = paint[paint[:, 1] < top * 0.62]  # under the mirrors
+    width = 2 * np.percentile(np.abs(low[:, 0]), 99.8)
+
+    def top_at(z, half=0.06, xmax=0.35):
+        sel = (np.abs(paint[:, 2] - z) < half) & (np.abs(paint[:, 0]) < xmax)
+        return float(paint[sel, 1].max()) if sel.any() else float(top * 0.6)
+
+    fa = (info[(1, 1)]['c'][2] + info[(-1, 1)]['c'][2]) / 2
+    ra = (info[(1, -1)]['c'][2] + info[(-1, -1)]['c'][2]) / 2
+    tf = info[(1, 1)]['c'][0] - info[(-1, 1)]['c'][0]
+    tr = info[(1, -1)]['c'][0] - info[(-1, -1)]['c'][0]
+    gz1, gz0 = glass[:, 2].max(), glass[:, 2].min()
+    high = glass[glass[:, 1] > glass[:, 1].max() - 0.06]
+    side = glass[np.abs(glass[:, 0]) > np.percentile(np.abs(glass[:, 0]), 70)]
+    mid = np.abs(paint[:, 2]) < 0.3
+    return {
+        'length': r3(L), 'width': r3(width), 'height': r3(top),
+        'frontAxle': r3(fa), 'rearAxle': r3(ra), 'track': r3((tf + tr) / 2), 'trackFront': r3(tf), 'trackRear': r3(tr),
+        'wheelR': r3(np.mean([i['r'] for i in info.values()])), 'wheelRFront': r3(info[(1, 1)]['r']), 'wheelRRear': r3(info[(1, -1)]['r']),
+        'tyreWidth': r3(info[(1, 1)]['w']), 'tyreWidthRear': r3(info[(1, -1)]['w']),
+        'roof': r3(top), 'belt': r3(np.percentile(side[:, 1], 4)), 'sill': r3(paint[mid, 1].min()),
+        'hood': r3(top_at(fa)), 'deck': r3(top_at(ra)),
+        'nose': r3(top_at(paint[:, 2].max() - 0.12, 0.12)), 'tail': r3(top_at(paint[:, 2].min() + 0.12, 0.12)),
+        'cabinFront': r3(gz1), 'cabinRear': r3(gz0),
+        'windshield': r3(gz1 - high[:, 2].max()), 'fastback': r3(high[:, 2].min() - gz0),
+        'roofWidth': r3(min(0.9, 2 * np.percentile(np.abs(high[:, 0]), 98) / width)),
+    }
+
+
+def lamps(rest):
+    """centre of each lamp group on the +X side, for the headlight beam and effects"""
+    out = {}
+    for role in ('head', 'tail'):
+        ps = [c.P for c in rest if c.role == role]
+        if ps:
+            p = np.concatenate(ps)
+            p = p[p[:, 0] > 0]
+            if len(p):
+                out[role] = [round(float(v), 3) for v in (p.min(axis=0) + p.max(axis=0)) / 2]
+    return out
+
+
+def steering(rest):
+    """steering wheel pivot and the rim's axis (pointing at the driver), from the rim's own plane"""
+    ps = [c.P for c in rest if c.role == 'swheel']
+    if not ps:
+        return None
+    p = np.concatenate(ps)
+    c = (p.min(axis=0) + p.max(axis=0)) / 2
+    w, v = np.linalg.eigh(np.cov((p - c).T))
+    ax = v[:, 0] * (1 if v[2, 0] < 0 else -1)
+    return {'pos': [round(float(x), 3) for x in c], 'axis': [round(float(x), 4) for x in ax]}
+
+
+def build(cid):
+    recipe = json.load(open(os.path.join(RECIPES, cid + '.json'), encoding='utf-8'))
+    src = recipe['source'] if os.path.isabs(recipe['source']) else os.path.join(SRC, recipe['source'])
+    if not os.path.exists(src):
+        log(f'{cid}: source missing ({src}); skipped')
+        return False
+    log(f'{cid}: {src}')
+    open_source(src)
+    chunks = gather(recipe)
+    scale = to_game_space(chunks, recipe)
+    rest, wheel, info = split_wheels(chunks)
+    dims = measure(rest, info)
+    if recipe.get('liners', True):
+        rest.append(liners(info, dims))
+    sw = steering(rest)
+    if sw:
+        for c in rest:
+            if c.role == 'swheel':
+                c.P = c.P - np.array(sw['pos'])
+    meshes, tris = [], [dict(), dict(), dict()]
+    parts = sorted({c.part for c in rest})
+    for lod in range(3):
+        for part in parts:
+            if part and lod > 0:
+                continue  # opening parts exist only up close; further out they are part of the body
+            for layer in BODY_LAYERS:
+                if layer not in BUDGET[lod]:
+                    continue
+                cs = [c for c in rest if ROLE_LAYER[c.role] == layer and (c.part == part or lod > 0)]
+                if not cs:
+                    continue
+                share = BUDGET[lod][layer] if not part else max(600, BUDGET[lod][layer] // 6)
+                r = build_layer(cs, share, MIN_PIECE[lod])
+                if r is None:
+                    continue
+                P, n8, c8, idx = index(*r)
+                name = f'{part + "." if part else ""}{layer}_lod{lod}'
+                meshes.append((name, P, n8, c8, idx))
+                tris[lod][name.split('_lod')[0]] = int(len(idx) // 3)
+        P, n8, c8, idx = index(*build_layer(wheel, BUDGET[lod]['wheel'], MIN_PIECE[lod] * 0.4))
+        meshes.append((f'wheel_lod{lod}', P, n8, c8, idx))
+        tris[lod]['wheel'] = int(len(idx) // 3)
+    total = [sum(v for k, v in t.items() if k != 'wheel') + 4 * t['wheel'] for t in tris]
+    manifest = {'id': cid, 'version': 1, 'dims': dims, 'scale': round(scale, 5), 'lamps': lamps(rest), 'steering': sw,
+                'parts': [p for p in parts if p], 'tris': tris, 'trisTotal': total,
+                'hasInterior': any(c.role == 'interior' for c in rest), 'credit': recipe.get('credit', {})}
+    for k in ('seat', 'outlets', 'engine', 'pivots', 'local'):
+        if k in recipe:
+            manifest[k] = recipe[k]
+    os.makedirs(OUT, exist_ok=True)
+    write_glb(os.path.join(OUT, cid + '.glb'), meshes, {'id': cid})
+    json.dump(manifest, open(os.path.join(OUT, cid + '.json'), 'w', encoding='utf-8'), indent=1)
+    log(f'{cid}: {dims["length"]} x {dims["width"]} x {dims["height"]} m, wheelbase {round(dims["frontAxle"] - dims["rearAxle"], 3)}, '
+        f'tris {total}, {os.path.getsize(os.path.join(OUT, cid + ".glb")) / 1e6:.2f} MB')
+    return True
+
+
+if __name__ == '__main__':
+    ids = [a for a in sys.argv[1:] if not a.startswith('-') and not a.endswith('.py')]
+    if not ids:
+        ids = sorted(f[:-5] for f in os.listdir(RECIPES) if f.endswith('.json'))
+    done = [i for i in ids if build(i)]
+    log('built', done)
+    sys.stdout.flush()
+    os._exit(0)  # bpy can crash on interpreter teardown after everything is written
