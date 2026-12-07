@@ -20,7 +20,7 @@ const S = {
   id: 'r1m', color: 0, finish: 0, light: 'sunset', view: 'player' as 'player' | 'near' | 'far',
   steer: 0, drop: 0, pitch: 0, roll: 0, spin: false, head: false, brake: false, reverse: false,
   seeThrough: true, collision: false, driver: false, wire: false, doors: false, hood: false, trunk: false,
-  hide: {} as Record<string, boolean>, turntable: false,
+  hide: {} as Record<string, boolean>, turntable: false, mods: {} as Record<string, number>,
 };
 const LAYER_NAMES = ['paint', 'glass', 'trim', 'chrome', 'lights'];
 
@@ -98,7 +98,7 @@ function rebuild() {
   const color = PAINTS[S.color]?.c ?? d.traffic.paints[0];
   if (S.view === 'player') {
     CarVisual.seeThrough = S.seeThrough;
-    car = new CarVisual(d.id, color, 1.4, { finish: S.finish });
+    car = new CarVisual(d.id, color, 1.4, { finish: S.finish, ...S.mods });
     scene.add(car.root);
   } else {
     lodGroup = buildLodView(d.id, S.view === 'far');
@@ -259,7 +259,7 @@ function frame() {
   (window as unknown as { cars: unknown }).cars = {
     S, scene, camera, controls, renderer,
     get car() { return car; },
-    set(o: Partial<typeof S>) { const re = 'id' in o || 'view' in o || 'color' in o || 'finish' in o; Object.assign(S, o); if (re) rebuild(); else { apply(); buildOverlay(); panel(); } },
+    set(o: Partial<typeof S>) { const re = 'id' in o || 'view' in o || 'color' in o || 'finish' in o || 'mods' in o; Object.assign(S, o); if (re) rebuild(); else { apply(); buildOverlay(); panel(); } },
     view(yaw: number, dist = 7.2, height = 1.5, ty = 0.6) { camera.position.set(Math.sin(yaw) * dist, height, Math.cos(yaw) * dist); controls.target.set(0, ty, 0); controls.update(); },
     shot() { controls.update(); renderer.render(scene, camera); return canvas.toDataURL('image/jpeg', 0.9); },
     stats,

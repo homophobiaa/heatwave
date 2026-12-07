@@ -8,7 +8,7 @@ import { Input } from '../input/Input';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import { CarVisual, configureHeadlight, setLeanCars, type CarShape } from '../vehicles/CarModel';
 import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE, VEHICLES } from '../vehicles/Vehicles';
-import { loadBakedCars } from '../vehicles/baked';
+import { loadBakedCars, bakedOf } from '../vehicles/baked';
 import { GarageMenu } from '../garage/GarageMenu';
 import { Cockpit, Viewmodel } from '../camera/FirstPerson';
 import type { Garage } from '../garage/Garages';
@@ -608,6 +608,7 @@ export class Game {
         game.saveCar();
       },
       exit() { game.leaveGarage(); },
+      baked() { return !!bakedOf(game.visual.shape); },
       electric() { return !!vehicle(game.visual.shapeName).audio.electric; },
       damage() { const st = game.ownSt; return Math.max(dentAmount(st.dents), 1 - st.hp / st.maxHp); },
       repair() { game.repairOwn(); },

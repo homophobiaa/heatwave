@@ -18,6 +18,8 @@ export interface GarageHost {
   apply(rebuild: boolean): void;
   /** leave the garage */
   exit(): void;
+  /** the car's body is a baked model: bolt-on body parts and cabin colours do not apply to it */
+  baked(): boolean;
   /** the car is electric: no exhaust to tune */
   electric(): boolean;
   /** how damaged the car is, 0..1 */
@@ -27,8 +29,8 @@ export interface GarageHost {
 }
 
 type Cam = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'engine' | 'top' | 'interior' | 'stance' | 'exhaust' | 'pipes' | 'rearHigh';
-interface Item { label: string; count: number; get(): number; set(i: number): void; value(i: number): string; cam: Cam; rebuild?: boolean; swatch?: (i: number) => number }
-interface Menu { title: string; cam: Cam; items: Item[] }
+interface Item { label: string; count: number; get(): number; set(i: number): void; value(i: number): string; cam: Cam; rebuild?: boolean; swatch?: (i: number) => number; hidden?: () => boolean }
+interface Menu { title: string; cam: Cam; all: Item[]; items: Item[] }
 
 /**
  * camera presets: yaw from the car's nose (rad), distance, height, look-at height, and the
@@ -122,51 +124,56 @@ export class GarageMenu {
       get: () => { const v = H.mods[key]; let b = 0; opts.forEach((o, i) => { if (Math.abs(o.v - v) < Math.abs(opts[b].v - v)) b = i; }); return b; },
       set: (i) => (H.mods[key] = opts[i].v), value: (i) => opts[i].n,
     });
-    this.menus = [
-      { title: 'Paint', cam: 'overview', items: [
+    // a baked body has its own bumpers, skirts, cabin and tailpipes, and its factory wheel its own rim, tyre and brakes:
+    // options that would change nothing are left out of the lists
+    const noKit = () => H.baked(), ownWheel = () => H.baked() && !(H.mods.rim > 0);
+    const hide = (it: Item, hidden: () => boolean): Item => ({ ...it, hidden });
+    const menus: Omit<Menu, 'items'>[] = [
+      { title: 'Paint', cam: 'overview', all: [
         { label: 'Colour', count: PAINTS.length, cam: 'overview', get: () => Math.max(0, PAINTS.findIndex((p) => p.c === H.color)), set: (i) => (H.color = PAINTS[i].c), value: (i) => PAINTS[i].name, swatch: (i) => PAINTS[i].c },
         modItem('Finish', 'finish', FINISHES.map((f) => f.name), 'overview', false),
         modItem('Livery', 'livery', LIVERIES, 'overview', false),
         modItem('Second colour', 'second', PAINTS.map((p) => p.name), 'overview', false, (i) => PAINTS[i].c),
         modItem('Carbon fibre', 'carbon', CARBON.map((c) => c.name), 'top', false),
       ] },
-      { title: 'Wheels', cam: 'wheel', items: [
+      { title: 'Wheels', cam: 'wheel', all: [
         modItem('Rim design', 'rim', RIM_STYLES, 'wheel'),
-        modItem('Rim colour', 'rimColor', RIM_COLORS.map((c) => c.name), 'wheel', true, (i) => RIM_COLORS[i].c),
-        modItem('Brake calipers', 'caliper', CALIPER_COLORS.map((c) => c.name), 'wheel', false, (i) => CALIPER_COLORS[i].c),
-        modItem('Rim size', 'rimSize', ['Stock', '+1 inch', '+2 inches', '+3 inches'], 'wheel'),
-        modItem('Tyre width', 'wheelWidth', ['Stock', 'Wide (+20 mm)', 'Extra wide (+40 mm)'], 'wheel'),
-        modItem('Tyre sidewall', 'sidewall', ['Plain', 'White letters', 'Whitewall'], 'wheel'),
+        hide(modItem('Rim colour', 'rimColor', RIM_COLORS.map((c) => c.name), 'wheel', true, (i) => RIM_COLORS[i].c), ownWheel),
+        hide(modItem('Brake calipers', 'caliper', CALIPER_COLORS.map((c) => c.name), 'wheel', false, (i) => CALIPER_COLORS[i].c), ownWheel),
+        hide(modItem('Rim size', 'rimSize', ['Stock', '+1 inch', '+2 inches', '+3 inches'], 'wheel'), ownWheel),
+        hide(modItem('Tyre width', 'wheelWidth', ['Stock', 'Wide (+20 mm)', 'Extra wide (+40 mm)'], 'wheel'), ownWheel),
+        hide(modItem('Tyre sidewall', 'sidewall', ['Plain', 'White letters', 'Whitewall'], 'wheel'), ownWheel),
         modItem('Wheel offset', 'wheelOffset', ['Stock', 'Flush', 'Poke'], 'stance'),
         modItem('Camber', 'camber', ['None', 'Mild', 'Track', 'Stance'], 'stance'),
       ] },
-      { title: 'Body', cam: 'overview', items: [
-        modItem('Spoiler', 'spoiler', SPOILERS, 'rear'),
-        modItem('Front bumper', 'frontBumper', FRONTS, 'front'),
-        modItem('Rear bumper', 'rearBumper', REARS, 'rear'),
-        modItem('Side skirts', 'skirts', SKIRTS, 'side'),
-        modItem('Canards', 'canards', ['None', 'Dive planes'], 'front'),
-        modItem('Arches', 'flares', ['Stock', 'Bolt-on flares', 'Widebody'], 'stance'),
-        modItem('Aero material', 'aeroMat', AERO_MATS, 'rear'),
+      { title: 'Body', cam: 'overview', all: [
+        hide(modItem('Spoiler', 'spoiler', SPOILERS, 'rear'), noKit),
+        hide(modItem('Front bumper', 'frontBumper', FRONTS, 'front'), noKit),
+        hide(modItem('Rear bumper', 'rearBumper', REARS, 'rear'), noKit),
+        hide(modItem('Side skirts', 'skirts', SKIRTS, 'side'), noKit),
+        hide(modItem('Canards', 'canards', ['None', 'Dive planes'], 'front'), noKit),
+        hide(modItem('Arches', 'flares', ['Stock', 'Bolt-on flares', 'Widebody'], 'stance'), noKit),
+        hide(modItem('Aero material', 'aeroMat', AERO_MATS, 'rear'), noKit),
         valueItem('Window tint', 'tint', TINTS, 'side'),
         modItem('Headlights', 'headlights', HEADS, 'front'),
         modItem('Tail lights', 'smoked', ['Clear', 'Smoked'], 'rear', false),
         modItem('Underglow', 'underglow', UNDERGLOW.map((u) => u.name), 'stance', false, (i) => UNDERGLOW[i].c || 0x222222),
-        modItem('Interior', 'interior', INTERIORS.map((c) => c.name), 'interior', true, (i) => (INTERIORS[i].seat >= 0 ? INTERIORS[i].seat : 0x444444)),
+        hide(modItem('Interior', 'interior', INTERIORS.map((c) => c.name), 'interior', true, (i) => (INTERIORS[i].seat >= 0 ? INTERIORS[i].seat : 0x444444)), noKit),
         valueItem('Ride height', 'drop', DROPS, 'side'),
       ] },
-      { title: 'Performance', cam: 'engine', items: [
+      { title: 'Performance', cam: 'engine', all: [
         perfItem('Engine', 'engine'), perfItem('Turbo', 'turbo'), perfItem('Transmission', 'transmission'),
         perfItem('Brakes', 'brakes'), perfItem('Tyres', 'tyres'), perfItem('Suspension', 'suspension'),
       ] },
-      { title: 'Exhaust', cam: 'exhaust', items: [
+      { title: 'Exhaust', cam: 'exhaust', all: [
         exItem('System', 'exhaust', 'exhaust'),
         exItem('Pops & bangs', 'overrun', 'pipes'),
         exItem('Flames', 'flames', 'pipes'),
-        modItem('Tip layout', 'exhaust', EXHAUSTS, 'exhaust'),
-        modItem('Tip finish', 'tips', TIP_FINISHES, 'exhaust'),
+        hide(modItem('Tip layout', 'exhaust', EXHAUSTS, 'exhaust'), noKit),
+        hide(modItem('Tip finish', 'tips', TIP_FINISHES, 'exhaust'), noKit),
       ] },
     ];
+    this.menus = menus.map((m) => ({ ...m, get items() { return m.all.filter((it) => !it.hidden?.()); } }));
     // view chips
     this.views = document.createElement('div');
     this.views.id = 'garage-views';
