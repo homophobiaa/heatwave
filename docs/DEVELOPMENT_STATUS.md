@@ -56,7 +56,8 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >     - how the moods read at a glance.
 >   - Lip sync: there is no voice audio, so the talking mouth stays the procedural syllable motion.
 > - **Anatomy under skirts** (`scripts/build_characters.py` `anatomy`, `keep_below`, `OPEN_BELOW`; owner request):
->   - All 8 women have a vulva and pubic hair painted onto their own skin texture, from the CC0 skins01 "Alana" skin. The blend is matched to each woman's skin tone, and the hair is tinted to her hair colour.
+>   - All 8 women have anatomy painted into their own skin texture in tones taken from their skin: outer lips, a darker centre line and a hood.
+>   - Pubic hair comes from the CC0 skins01 "Alana" skin, tinted to each woman's hair colour. It is trimmed to a strip, except business_f, dress_f and swim_f, who are bare.
 >   - Under skirts and dresses, the body is kept from the crotch down. Before this, business_f was hollow from knees to chest under her suit skirt, and granny_f under her shift dress.
 >   - Checked in inspector renders from below: front, behind and close. Side views while walking show no leg poke-through on the suit skirt or the tiered skirt.
 >   - Not tied to the `gp.nudity` setting, because the anatomy is baked into the texture.
