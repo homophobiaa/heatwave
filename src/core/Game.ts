@@ -1033,14 +1033,17 @@ export class Game {
       const c = this.car;
       const lx = Math.cos(c.heading), lz = -Math.sin(c.heading);
       const tmp: any[] = [];
-      let side = 1;
-      for (const sd of [1, -1]) {
-        const x = c.x + lx * sd * 1.75, z = c.z + lz * sd * 1.75;
-        this.world.colliders.collideBox(x, z, 0.3, 0.3, 0, c.y + 0.3, c.y + 1.7, tmp);
-        if (!tmp.length) { side = sd; break; }
-      }
       const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
-      this.foot.place(c.x + lx * side * 1.75 + fx * 0.4, c.z + lz * side * 1.75 + fz * 0.4, c.heading + side * Math.PI / 2, c.y);
+      // beside the driver's door; with both sides blocked, further out, then behind or ahead of the car
+      let side = 1, out = 1.75, along = 0.4;
+      search: for (const [off, al] of [[1.75, 0.4], [2.6, 0.4], [2.6, -1.8], [2.6, 2.6]]) {
+        for (const sd of [1, -1]) {
+          tmp.length = 0;
+          this.world.colliders.collideBox(c.x + lx * sd * off + fx * al, c.z + lz * sd * off + fz * al, 0.3, 0.3, 0, c.y + 0.3, c.y + 1.7, tmp);
+          if (!tmp.length) { side = sd; out = off; along = al; break search; }
+        }
+      }
+      this.foot.place(c.x + lx * side * out + fx * along, c.z + lz * side * out + fz * along, c.heading + side * Math.PI / 2, c.y);
       this.onFoot = true;
       this.foot.visual.root.visible = true;
       this.doorSound();

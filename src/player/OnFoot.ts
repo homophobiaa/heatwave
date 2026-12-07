@@ -108,7 +108,13 @@ export class OnFoot {
 
   place(x: number, z: number, heading: number, yHint: number) {
     this.x = x; this.z = z; this.heading = heading;
-    this.y = this.net.surfaceAt(x, z, yHint + 0.5, this.surf).h;
+    const h = this.net.surfaceAt(x, z, (Number.isFinite(yHint) ? yHint : 0) + 0.5, this.surf).h;
+    this.y = Number.isFinite(h) ? h : 0;
+    // the body's own root is only moved by update(), which does not run while driving: put it here,
+    // or a ragdoll started before the next update (a car blast) is built from the stale, far-off pose
+    this.visual.root.position.set(x, this.y, z);
+    this.visual.root.rotation.y = heading;
+    this.visual.root.updateMatrixWorld(true);
     this.vx = this.vz = this.vy = 0;
     this.airborne = false;
     this.jumping = false; this.jumpQueued = 0; this.land = 0; this.recover = 0; this.sinceGround = 0;
