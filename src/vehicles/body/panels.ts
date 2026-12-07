@@ -23,7 +23,10 @@ export interface PanelSpec {
   cover?: number;
 }
 
-export type PanelName = 'hood' | 'trunk' | 'doorR' | 'doorL';
+/** the panels an authored body is cut into */
+export type CorePanel = 'hood' | 'trunk' | 'doorR' | 'doorL';
+/** every panel a car can have: a baked body with four doors adds the rear pair (R = driver's side) */
+export type PanelName = CorePanel | 'doorR2' | 'doorL2';
 export const LAYERS = ['body', 'glass', 'trim', 'chrome', 'lights'] as const;
 export type LayerName = (typeof LAYERS)[number];
 export type Layered = Record<LayerName, THREE.BufferGeometry>;
@@ -37,7 +40,7 @@ export interface Panel {
 
 /** which panel (if any) a point on the body belongs to */
 function classifier(b: BodyShape, P: PanelSpec) {
-  return (x: number, y: number, z: number): PanelName | null => {
+  return (x: number, y: number, z: number): CorePanel | null => {
     const K = b.keys(z), ax = Math.abs(x);
     const onTop = ax <= K[6][0] + 0.004 && y >= K[6][1] - 0.03;
     const h = P.hood;
@@ -104,13 +107,13 @@ function innerSkin(g: THREE.BufferGeometry, depth: number, color: number) {
 /** split a built authored car into the fixed body and its opening panels */
 export function splitPanels(L: Layered, b: BodyShape, P: PanelSpec): { rest: Layered; panels: Panel[] } {
   const which = classifier(b, P);
-  const pivots: Record<PanelName, THREE.Vector3> = {
+  const pivots: Record<CorePanel, THREE.Vector3> = {
     hood: new THREE.Vector3(0, P.hood ? b.topY(0, P.hood.z0) : 0, P.hood?.z0 ?? 0),
     trunk: new THREE.Vector3(0, P.trunk ? b.topY(0, P.trunk.z0) : 0, P.trunk?.z0 ?? 0),
     doorR: new THREE.Vector3(P.door ? b.keys(P.door.z0)[3][0] : 0, 0.6, P.door?.z0 ?? 0),
     doorL: new THREE.Vector3(P.door ? -b.keys(P.door.z0)[3][0] : 0, 0.6, P.door?.z0 ?? 0),
   };
-  const names: PanelName[] = ['hood', 'trunk', 'doorR', 'doorL'];
+  const names: CorePanel[] = ['hood', 'trunk', 'doorR', 'doorL'];
   const panels = new Map<PanelName, Panel>();
   const rest = {} as Layered;
   for (const ln of LAYERS) {

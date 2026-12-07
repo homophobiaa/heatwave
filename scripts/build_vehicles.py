@@ -10,6 +10,8 @@ A car is described by a recipe, scripts/vehicles/<id>.json:
     length   the real car's overall length in metres (everything is scaled to it)
     rules    [[regex, role, {options}], ...] matched against "object|material", first match wins
     drop     regex of "object|material" to leave out (badges, floors, rigs, lens covers)
+    erase    [{names, x, y, z}] boxes in game space: whole connected pieces inside one are removed (raised lettering)
+    recolour [{names, x, y, z, above, color}] boxes in game space: bright corners inside one take the colour (lettering in a texture)
     bounds   optional [[x0,x1],[y0,y1],[z0,z1]] in source space: instances whose origin is outside are ignored
     credit   {name, author, licence, url, notes} copied into the manifest
     seat, outlets, engine  optional, copied into the manifest (game space)
@@ -161,6 +163,61 @@ def base_texture(m):
     return None
 
 
+def glow_texture(m):
+    """the image behind a material's emission colour, as float pixels (h, w, 3) in linear rgb, or None"""
+    if m is None or not m.use_nodes:
+        return None
+    for n in m.node_tree.nodes:
+        if n.type != 'BSDF_PRINCIPLED':
+            continue
+        sock = n.inputs.get('Emission Color') or n.inputs.get('Emission')
+        if not sock or not sock.is_linked:
+            return None
+        src = sock.links[0].from_node
+        img = src.image if src.type == 'TEX_IMAGE' else None
+        if img is None or not img.size[0]:
+            return None
+        key = 'glow:' + img.name
+        if key not in _images:
+            w, h = img.size
+            px = np.empty(w * h * 4, np.float32)
+            img.pixels.foreach_get(px)
+            px = px.reshape(h, w, 4)[:, :, :3]
+            if img.colorspace_settings.name == 'sRGB':
+                px = np.where(px <= 0.04045, px / 12.92, ((px + 0.055) / 1.055) ** 2.4)
+            _images[key] = px.astype(np.float32)
+        return _images[key]
+    return None
+
+
+def split_by_glow(ch, glow, uvc):
+    """a lamp unit drawn with one material and a glow map: the triangles that light up become lamps, told
+    apart by the colour they glow (white, amber, red); the rest stays as the housing, in its own colours"""
+    h, w = glow.shape[:2]
+    tri = uvc.reshape(-1, 3, 2)
+    pts = np.concatenate([tri, tri.mean(axis=1, keepdims=True)], axis=1).reshape(-1, 2)
+    ix = np.clip((np.mod(pts[:, 0], 1) * w).astype(int), 0, w - 1)
+    iy = np.clip((np.mod(pts[:, 1], 1) * h).astype(int), 0, h - 1)
+    g = glow[iy, ix].reshape(-1, 4, 3)
+    g = g[np.arange(len(g)), g.max(axis=2).argmax(axis=1)]  # the brightest of the corners and the middle
+    lum = g.max(axis=1)
+    r, gr, b = g[:, 0], g[:, 1], g[:, 2]
+    lit = lum > 0.16
+    white = lit & (gr > 0.6 * r) & (b > 0.45 * r)
+    amber = lit & ~white & (gr > 0.18 * r)
+    red = lit & ~white & ~amber
+    out = []
+    for sel, role in ((~lit, 'trim'), (white, 'white'), (amber, 'indicator'), (red, 'tail')):
+        if not sel.any():
+            continue
+        k = ch.take(np.repeat(sel, 3))
+        k.role = role
+        if role in LAMP:
+            k.C = np.tile(np.array(LAMP[role], float), (len(k.P), 1))
+        out.append(k)
+    return out
+
+
 def mat_props(m):
     """alpha and emission strength of a material (1 and 0 when unknown)"""
     if m is None or not m.use_nodes:
@@ -259,6 +316,13 @@ def gather(recipe):
                     ch.C = np.clip(ch.C * opts['gain'], 0, 1)
             else:
                 ch.C = np.tile(np.array(fixed or flat, float), (len(ch.P), 1))
+            glow = glow_texture(m) if opts.get('glow') and UV is not None else None
+            if glow is not None:
+                uvc = UV[sel].reshape(-1, 3, 2)
+                if flip:
+                    uvc = uvc[:, ::-1]
+                chunks.extend(split_by_glow(ch, glow, uvc))
+                continue
             chunks.append(ch)
         ob.to_mesh_clear()
     for name, (role, n) in sorted(seen.items()):
@@ -276,13 +340,13 @@ def to_game_space(chunks, recipe):
     # a 'lamp' is whichever lamp its end of the car has: head at the front, tail at the back
     out = []
     for c in chunks:
-        if c.role != 'lamp':
+        if c.role not in ('lamp', 'white'):
             out.append(c)
             continue
         zs = np.concatenate([k.P[:, 2] for k in chunks])
         z = c.P.reshape(-1, 3, 3).mean(axis=1)[:, 2] - (zs.max() + zs.min()) / 2
         mid = np.abs(z) < (zs.max() - zs.min()) * 0.2  # side repeaters and cabin lights are not lamps
-        for sel, role in ((~mid & (z > 0), 'head'), (~mid & (z < 0), 'tail'), (mid, 'trim')):
+        for sel, role in ((~mid & (z > 0), 'head'), (~mid & (z < 0), 'reverse' if c.role == 'white' else 'tail'), (mid, 'trim')):
             if sel.any():
                 k = c.take(np.repeat(sel, 3))
                 k.role = role
@@ -482,6 +546,52 @@ def islands(P, N=None):
     return np.array([find(i) for i in inv[:, 0].tolist()])
 
 
+def erase(chunks, recipe):
+    """recipe "erase": [{"names": regex, "x": [a, b], "y": [a, b], "z": [a, b]}, ...] (game space). Whole
+    connected pieces lying inside a box are removed: raised lettering and badges modelled on a panel."""
+    for box in recipe.get('erase', []):
+        rx = re.compile(box['names'], re.I) if box.get('names') else None
+        lo = np.array([box.get(a, [-1e9, 1e9])[0] for a in 'xyz'])
+        hi = np.array([box.get(a, [-1e9, 1e9])[1] for a in 'xyz'])
+        gone = 0
+        for c in chunks:
+            if (rx and not rx.search(c.name)) or not len(c.P):
+                continue
+            if (c.P.max(axis=0) < lo).any() or (c.P.min(axis=0) > hi).any():
+                continue
+            ids = islands(c.P)
+            T = c.P.reshape(-1, 3, 3)
+            keep = np.ones(len(T), bool)
+            for i in np.unique(ids):
+                q = T[ids == i].reshape(-1, 3)
+                if (q.min(axis=0) >= lo).all() and (q.max(axis=0) <= hi).all():
+                    keep[ids == i] = False
+            if not keep.all():
+                gone += int((~keep).sum())
+                k3 = np.repeat(keep, 3)
+                c.P, c.N, c.C = c.P[k3], c.N[k3], c.C[k3]
+        log(f'  erased {gone} tris in {box}')
+    chunks[:] = [c for c in chunks if len(c.P)]
+
+
+def recolour(chunks, recipe):
+    """recipe "recolour": [{"names": regex, "x": .., "y": .., "z": .., "above": 0.4, "color": "#rrggbb"}, ...]
+    (game space). Corners inside a box whose colour is brighter than "above" take the colour: lettering that
+    exists only in a texture (an engine cover, a sill plate) is painted out."""
+    for box in recipe.get('recolour', []):
+        rx = re.compile(box['names'], re.I) if box.get('names') else None
+        lo = np.array([box.get(a, [-1e9, 1e9])[0] for a in 'xyz'])
+        hi = np.array([box.get(a, [-1e9, 1e9])[1] for a in 'xyz'])
+        col, n = np.array(hexcol(box.get('color', '#0b0b0c'))), 0
+        for c in chunks:
+            if (rx and not rx.search(c.name)) or c.role in LAMP or c.role == 'paint':
+                continue
+            sel = ((c.P >= lo) & (c.P <= hi)).all(axis=1) & (c.C.min(axis=1) > box.get('above', 0.4))
+            c.C[sel] = col
+            n += int(sel.sum())
+        log(f'  recoloured {n} corners in {box}')
+
+
 def assign_panels(rest, recipe):
     """opening panels and the bays behind them, from the recipe's "panels" and "bays".
     A panel takes the pieces its "names" match, whole. Pieces that span the car (door glass, door
@@ -564,8 +674,9 @@ def assign_panels(rest, recipe):
                 keep = np.repeat(~ok, 3)
                 c.P, c.N, c.C = c.P[keep], c.N[keep], c.C[keep]
                 rest.append(k)
-        if door:
-            # a dark inner skin just inside the outer one, so the open door has a back
+        if door and spec.get('inner', True):
+            # a dark inner skin just inside the outer one, so the open door has a back ("inner": false for
+            # a model whose doors are whole, with their own inner panels)
             side = 1 if lo[0] + hi[0] > 0 else -1
             for c in skin:
                 k = c.take(np.arange(len(c.P)).reshape(-1, 3)[:, ::-1].ravel())
@@ -573,6 +684,7 @@ def assign_panels(rest, recipe):
                 k.N, k.C, k.role, k.part = -k.N, np.tile(np.array([0.004, 0.004, 0.005]), (len(k.P), 1)), 'trim', part
                 k.name = c.name + '/inner'
                 rest.append(k)
+        if door:
             front = P[P[:, 2] > hi[2] - 0.06]
             pivots[part] = [round(float(np.median(front[:, 0])), 3), round(float((lo[1] + hi[1]) / 2), 3), round(float(hi[2]), 3)]
         elif part == 'hood':
@@ -976,6 +1088,8 @@ def build(cid):
     open_source(src)
     chunks = gather(recipe)
     scale = to_game_space(chunks, recipe)
+    erase(chunks, recipe)
+    recolour(chunks, recipe)
     rest, wheel, info = split_wheels(chunks)
     dims = measure(rest, info)
     for c in rest:

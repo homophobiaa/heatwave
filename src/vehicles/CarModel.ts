@@ -593,7 +593,7 @@ export class CarVisual {
         group.add(m);
       }
     };
-    for (const name of ['hood', 'trunk', 'doorR', 'doorL'] as const) {
+    for (const name of ['hood', 'trunk', 'doorR', 'doorL', 'doorR2', 'doorL2'] as const) {
       const layers = B.parts[name], at = piv[name];
       if (!layers || !at) continue;
       const group = new THREE.Group();
@@ -741,7 +741,7 @@ export class CarVisual {
       if (p.name === 'hood') g.rotation.set(-e * 0.95, 0, 0);
       else if (p.name === 'trunk') g.rotation.set(e * 1.05, 0, 0);
       else {
-        const s = p.name === 'doorR' ? 1 : -1;
+        const s = p.name.startsWith('doorR') ? 1 : -1;
         if (p.dihedral) g.rotation.set(e * 1.25, -s * e * 0.3, 0, 'YXZ');
         else g.rotation.set(0, -s * e * 1.05, 0);
       }
