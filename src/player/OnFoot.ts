@@ -278,6 +278,8 @@ export class OnFoot {
     const ns = dt > 0 ? this.nudged / dt : 0;
     this.nudged = 0;
     this.nudgeSpeed = ns > this.nudgeSpeed ? ns : this.nudgeSpeed * Math.exp(-dt * 6);
-    this.visual.animate(dt, Math.max(Math.hypot(this.vx, this.vz), this.nudgeSpeed > 0.2 ? this.nudgeSpeed : 0), this.airborne, this.vy, this.land, -1);
+    // travel relative to the facing: aiming strafes, and the legs follow the travel
+    const dir = Math.atan2(Math.sin(Math.atan2(this.vx, this.vz) - this.heading), Math.cos(Math.atan2(this.vx, this.vz) - this.heading));
+    this.visual.animate(dt, Math.max(Math.hypot(this.vx, this.vz), this.nudgeSpeed > 0.2 ? this.nudgeSpeed : 0), this.airborne, this.vy, this.land, -1, dir);
   }
 }

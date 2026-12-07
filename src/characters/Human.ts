@@ -83,6 +83,14 @@ export class Human {
   private bindQ: Float32Array;
   /** procedural: spine pitch (rad, + up), arm kick (rad), head yaw (rad) */
   pitch = 0; kick = 0; lookYaw = 0;
+  /** walking backwards: the stepping clips run in reverse, so the feet keep pace going back */
+  back = false;
+  /**
+   * how far the legs are turned from where the upper body faces (rad, about up, same sense as heading).
+   * The owner yaws the root by it so the stride follows the direction of travel; the spine turns
+   * the chest back by the same amount, so the arms and aim stay on the original heading.
+   */
+  twist = 0;
   /** 0..1 a procedural kick of the right leg (raised, then snapped out) */
   legKick = 0;
   /**
@@ -255,7 +263,7 @@ export class Human {
     if (sw > 0) {
       dur /= sw; nat /= sw;
       const rate = nat > 0.01 ? Math.max(0.55, v / nat) : 1;
-      this.phase = (this.phase + (dt * rate) / dur) % 1;
+      this.phase = (this.phase + ((this.back ? -1 : 1) * dt * rate) / dur + 1) % 1;
     }
     const cw = this.crouch;
     const stand = (1 - cw) * w;
@@ -368,7 +376,16 @@ export class Human {
     const rq = this.root.getWorldQuaternion(_rq);
     const right = _v3.copy(X).applyQuaternion(rq);
     this.posture(rq, right);
-    if (!this.pitch && !this.kick && this.legKick <= 0 && !this.lookYaw && this.curlL < 0.01 && this.curlR < 0.01 && this.sway < 0.01) return;
+    if (!this.pitch && !this.twist && !this.kick && this.legKick <= 0 && !this.lookYaw && this.curlL < 0.01 && this.curlR < 0.01 && this.sway < 0.01) return;
+    if (this.twist) {
+      // the chest turns back to the heading the legs left: most in the upper spine
+      const up = _v2.copy(Y).applyQuaternion(rq);
+      for (const [n, k] of [['spine_01', 0.28], ['spine_02', 0.36], ['spine_03', 0.36]] as const) {
+        const b = this.bone(n); b.updateMatrixWorld(true);
+        this.turn(b, up, -this.twist * k);
+      }
+      right.applyAxisAngle(up, -this.twist);
+    }
     // aim pitch through the spine (split so the back bends, not just the neck); + is up
     if (this.pitch) {
       for (const [n, k] of [['spine_01', 0.25], ['spine_02', 0.35], ['spine_03', 0.4]] as const) {

@@ -93,6 +93,10 @@ const strideRate = (v: number) => (TAU * v) / (1.3 + 0.25 * Math.max(0, v - 1.5)
  * cycle matches the crowd's shader animation; on top of it come aiming, holding a gun, recoil,
  * jumping and landing.
  */
+/** how far the legs turn from the chest when strafing (rad), and the hysteresis round the side */
+const STRAFE_TWIST = 1.2, STRAFE_FLIP = 0.17;
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
 export class CharacterVisual {
   /** the realistic people, once loaded: every visual (player, staff) moves onto a skinned body */
   static people: People | null = null;
@@ -200,10 +204,35 @@ export class CharacterVisual {
     h.update(0);
   }
 
+  /**
+   * Moving other than straight ahead (strafing or backing off while aiming): the legs turn
+   * towards the direction of travel, up to STRAFE_TWIST either way, and step backwards when it is
+   * behind; the spine keeps the chest on the heading. Hysteresis around the side keeps the stride
+   * from flipping between forwards and backwards.
+   */
+  private steer(h: Human, dt: number, speed: number, off: boolean, dir: number) {
+    let want = 0;
+    if (!off && speed > 0.3) {
+      const a = Math.abs(dir);
+      if (a > Math.PI / 2 + STRAFE_FLIP) this.backing = true;
+      else if (a < Math.PI / 2 - STRAFE_FLIP) this.backing = false;
+      const rel = this.backing ? wrap(dir - Math.PI) : dir;
+      want = clamp(rel, -STRAFE_TWIST, STRAFE_TWIST);
+    } else if (speed <= 0.3) this.backing = false;
+    h.back = this.backing && speed > 0.3;
+    this.twist += (want - this.twist) * (1 - Math.exp(-dt * 10));
+    if (Math.abs(this.twist) < 1e-3) this.twist = 0;
+    h.twist = this.twist;
+    h.root.rotation.y = this.twist;
+  }
+  private twist = 0;
+  private backing = false;
+
   /** the skinned body's frame: base motion (locomotion, jumps, climbing) and upper-body layers */
-  private animateHuman(dt: number, speed: number, airborne: boolean, vy: number, land: number, climb: number) {
+  private animateHuman(dt: number, speed: number, airborne: boolean, vy: number, land: number, climb: number, dir: number) {
     const h = this.human!;
     this.t += dt;
+    this.steer(h, dt, speed, airborne || climb >= 0, dir);
     this.kick *= Math.exp(-dt * 14);
     // base: climbing, jumping (take-off, air, landing), or the locomotion blend
     if (climb >= 0) { h.play('ClimbUp_1m_RM', { rate: 0, fade: 0.12 }); h.scrub(climb); }
@@ -310,8 +339,9 @@ export class CharacterVisual {
 
   /** jump state for the animation: vertical speed while airborne, and a 0..1 landing squash */
   /** climb = 0..1 progress of climbing onto something, or -1 */
-  animate(dt: number, speed: number, airborne: boolean, vy = 0, land = 0, climb = -1) {
-    if (this.human) return this.animateHuman(dt, speed, airborne, vy, land, climb);
+  /** dir = direction of travel relative to the facing (rad, same sense as heading), when it can differ (aiming) */
+  animate(dt: number, speed: number, airborne: boolean, vy = 0, land = 0, climb = -1, dir = 0) {
+    if (this.human) return this.animateHuman(dt, speed, airborne, vy, land, climb, dir);
     this.t += dt;
     const E = this.E;
     if (!airborne) this.cycle = (this.cycle + strideRate(speed) * dt) % (TAU * 64);
