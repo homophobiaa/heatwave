@@ -242,7 +242,10 @@ export class CharacterVisual {
         const M = MELEE_CONFIG.moves[this.fight], p = this.fightP;
         if (this.fight === 'kick') {
           // no kick in the library: the right leg swings up and snaps out (procedural)
-          h.legKick = p < M.a ? 0.5 * p / M.a : p < M.b ? 0.5 + 0.5 * (p - M.a) / (M.b - M.a) : Math.max(0, 1 - (p - M.b) / (1 - M.b));
+          // fast chamber, snap out to full extension at the strike, a short hold, then pull back
+          const e = (x: number) => 1 - (1 - x) * (1 - x);
+          h.legKick = p < M.a ? 0.55 * e(p / M.a) : p < M.b ? 0.55 + 0.45 * e((p - M.a) / (M.b - M.a))
+            : p < M.b + 0.08 ? 1 : Math.max(0, 1 - e((p - M.b - 0.08) / (0.92 - M.b)));
         } else {
           const clip = this.fight === 'jab' ? 'Punch_Jab' : this.fight === 'cross' ? 'Punch_Cross' : 'Melee_Hook';
           const m = h.motion(clip);

@@ -309,9 +309,9 @@ export class Human {
     if (this.legKick > 0) {
       const k = this.legKick;
       const th = this.bone('thigh_r'), ca = this.bone('calf_r');
-      th.updateMatrixWorld(true); this.turn(th, right, -1.5 * Math.min(1, k * 1.6));
-      // knee folded on the way up, straight at full extension
-      ca.updateMatrixWorld(true); this.turn(ca, right, 1.6 * Math.sin(Math.PI * Math.min(1, k)) * (1 - k));
+      // 0..0.55 chamber (thigh up, knee folded), 0.55..1 snap (knee straightens)
+      th.updateMatrixWorld(true); this.turn(th, right, -1.65 * Math.min(1, k / 0.55));
+      ca.updateMatrixWorld(true); this.turn(ca, right, 1.9 * (k < 0.55 ? k / 0.55 : (1 - k) / 0.45));
     }
     if (this.curlR >= 0.01) this.curl('r', this.curlR);
     if (this.curlL >= 0.01) this.curl('l', this.curlL);

@@ -74,7 +74,11 @@ export class OnFoot {
   }
 
   /** shift the walker (a lunge into a punch); collisions push them back out on the next update */
-  nudge(dx: number, dz: number) { this.x += dx; this.z += dz; }
+  nudge(dx: number, dz: number) { this.x += dx; this.z += dz; this.nudged += Math.hypot(dx, dz); }
+  /** distance nudged since the last update: animated as walking so the legs step instead of gliding */
+  private nudged = 0;
+  /** eased speed of recent nudges (m/s) */
+  private nudgeSpeed = 0;
 
   /**
    * A car top within reach in front of the walker (or under the point it is moving into):
@@ -270,6 +274,10 @@ export class OnFoot {
 
     this.visual.root.position.set(this.x, this.y, this.z);
     this.visual.root.rotation.y = this.heading;
-    this.visual.animate(dt, Math.hypot(this.vx, this.vz), this.airborne, this.vy, this.land, -1);
+    // a lunge is a step: hold its speed a moment so the walk blend gets a foot down and across
+    const ns = dt > 0 ? this.nudged / dt : 0;
+    this.nudged = 0;
+    this.nudgeSpeed = ns > this.nudgeSpeed ? ns : this.nudgeSpeed * Math.exp(-dt * 6);
+    this.visual.animate(dt, Math.max(Math.hypot(this.vx, this.vz), this.nudgeSpeed > 0.2 ? this.nudgeSpeed : 0), this.airborne, this.vy, this.land, -1);
   }
 }
