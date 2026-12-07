@@ -63,6 +63,14 @@ const BEACH_KEY = 1 << 20;
 const CAM_HIDE_R = 0.42;
 /** a walker and the on-foot player keep BUMP_R (m) apart; a sidestep eases back at BUMP_RETURN (1/s) */
 const BUMP_R = 0.6, BUMP_RETURN = 1.2;
+/**
+ * walkers keep AVOID_R (m) from each other; someone within AVOID_AHEAD (m) in front and AVOID_LANE
+ * (m) of their line makes them drift aside at up to AVOID_DRIFT (m/s). Neighbours come from a grid
+ * of AVOID_CELL (m) cells rebuilt each frame from the walkers within AVOID_RANGE (m) of the player;
+ * nobody is pushed more than AVOID_MAX (m) off their line.
+ */
+const AVOID_R = 0.55, AVOID_AHEAD = 2.6, AVOID_LANE = 0.62, AVOID_DRIFT = 0.5, AVOID_CELL = 2, AVOID_RANGE = 70, AVOID_MAX = 0.9;
+const cellKey = (cx: number, cz: number) => (cx & 0xffff) | ((cz & 0xffff) << 16);
 /** people glance at the player within GLANCE_DIST (m) and GLANCE_CONE (rad either side), turning the head up to GLANCE_TURN */
 const GLANCE_DIST = 7, GLANCE_CONE = 1.9, GLANCE_TURN = 1.1;
 const SEAT = 0.42;
@@ -676,10 +684,72 @@ export class Life {
    * Keep a walker out of the on-foot player's body: the overlap goes into a sideways step that
    * eases back to the path once they are past. Returns the speed the legs should step at while being pushed.
    */
-  private sidestep(p: Ped, px: number, pz: number, dt: number) {
+  /** walkers keep out of each other's way (off only to measure the difference) */
+  avoidWalkers = true;
+  /** walkers near the player by grid cell (indices into peds), rebuilt each frame */
+  private grid = new Map<number, number[]>();
+  private gridUsed: number[][] = [];
+  private gridFree: number[][] = [];
+
+  private buildGrid(px: number, pz: number) {
+    for (const a of this.gridUsed) { a.length = 0; this.gridFree.push(a); }
+    this.gridUsed.length = 0;
+    this.grid.clear();
+    for (let i = 0; i < this.peds.length; i++) {
+      const p = this.peds[i];
+      if (p.down > 0 || p.fall > 0 || !this.on(i)) continue;
+      if (Math.abs(p.x - px) > AVOID_RANGE || Math.abs(p.z - pz) > AVOID_RANGE) continue;
+      const k = cellKey(Math.floor(p.x / AVOID_CELL), Math.floor(p.z / AVOID_CELL));
+      let a = this.grid.get(k);
+      if (!a) { a = this.gridFree.pop() ?? []; this.grid.set(k, a); this.gridUsed.push(a); }
+      a.push(i);
+    }
+  }
+
+  /**
+   * Keep out of other walkers' way: drift aside from anyone close ahead on the same line (passing on
+   * the side already favoured, or each to their own right when dead on), and push apart when
+   * touching. Only the 3x3 grid cells around the walker are searched. Returns how fast they step aside.
+   */
+  private avoid(i: number, p: Ped, dt: number) {
+    const fx = Math.sin(p.ang), fz = Math.cos(p.ang), nx = fz, nz = -fx; // forward and left
+    const cx = Math.floor(p.x / AVOID_CELL), cz = Math.floor(p.z / AVOID_CELL);
+    let drift = 0, push = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const list = this.grid.get(cellKey(cx + a, cz + b));
+      if (!list) continue;
+      for (const j of list) {
+        if (j === i) continue;
+        const o = this.peds[j];
+        const dx = o.x - p.x, dz = o.z - p.z;
+        const ahead = dx * fx + dz * fz, lat = dx * nx + dz * nz, d = Math.hypot(dx, dz);
+        if (d < AVOID_R) {
+          // touching: each takes half of the overlap, sideways
+          const side = lat >= 0 ? -1 : 1, k = (AVOID_R - d) * 0.5;
+          p.sx += nx * side * k; p.sz += nz * side * k;
+          push = Math.max(push, k / Math.max(dt, 1e-3));
+        } else if (ahead > 0 && ahead < AVOID_AHEAD && Math.abs(lat) < AVOID_LANE) {
+          // someone in the way: closer and more central means a firmer drift; dead on, keep right
+          const side = Math.abs(lat) < 0.05 ? -1 : lat > 0 ? -1 : 1;
+          const w = (1 - ahead / AVOID_AHEAD) * (1 - Math.abs(lat) / AVOID_LANE);
+          drift += side * w;
+        }
+      }
+    }
+    if (drift) {
+      const step = Math.max(-1, Math.min(1, drift)) * AVOID_DRIFT * dt;
+      p.sx += nx * step; p.sz += nz * step;
+    }
+    // never shouldered further than AVOID_MAX off their line (off the kerb into the road)
+    const off = Math.hypot(p.sx, p.sz);
+    if (off > AVOID_MAX) { p.sx *= AVOID_MAX / off; p.sz *= AVOID_MAX / off; }
+    return push;
+  }
+
+  private sidestep(p: Ped, px: number, pz: number, dt: number, player: boolean) {
     let push = 0;
     const dx = p.x + p.sx - px, dz = p.z + p.sz - pz, d = Math.hypot(dx, dz);
-    if (d < BUMP_R) {
+    if (player && d < BUMP_R) {
       // sideways to their walk (pushing them back would only hold them up): round the side they
       // are already on
       const nx = Math.cos(p.ang), nz = -Math.sin(p.ang);
@@ -768,6 +838,7 @@ export class Life {
     this.px = px; this.pz = pz;
     this.nearCount = 0;
     this.chooseNear(px, pz);
+    this.buildGrid(px, pz);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     const pos = new THREE.Vector3();
     const crowd = this.crowd;
@@ -915,7 +986,9 @@ export class Life {
           p.ret -= dt;
         }
         // bumped by the player on foot: step aside, then drift back to the path
-        if (!car) v = Math.max(v, this.sidestep(p, px, pz, dt));
+        // other walkers, then the player on foot: step aside, then drift back to the path
+        const nudge = this.avoidWalkers && (!p.standing || p.panic > 0) ? this.avoid(i, p, dt) : 0;
+        v = Math.max(v, Math.min(1.2, nudge), this.sidestep(p, px, pz, dt, !car));
         // react to the player car
         if (car && d2 < 196) this.carCheck(i, car);
       }
