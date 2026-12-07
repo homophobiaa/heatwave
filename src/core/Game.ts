@@ -1011,6 +1011,7 @@ export class Game {
   }
 
   toggleVehicle(force = false) {
+    if (this.onFoot && this.foot.down) return; // get up first
     if (!this.onFoot) {
       if (this.car.speed > 7 && !force) { this.toast('SLOW DOWN TO EXIT'); return; }
       // step out on the driver's (left) side, or the right if blocked
@@ -1238,10 +1239,14 @@ export class Game {
       const sprint = inp.act('sprint') || !!gp?.buttons[0]?.pressed;
       const jump = inp.actHit('jump') || !!gp?.buttons[2]?.pressed;
       const crouch = inp.act('crouch') || !!gp?.buttons[10]?.pressed;
+      // knocked down: no shooting or fighting until back on the feet
+      if (this.foot.down) { this.foot.update(Math.min(dt, 0.05), { fwd: 0, right: 0, sprint: false, jump: false }, this.chase.footYaw, obstacles); this.melee.reset(); this.weapons.lower(); }
+      else {
       this.updateWeapons(dt, obstacles, Math.hypot(fwd, right) > 0.1);
       const aiming = this.weapons.aiming, M = this.melee;
       const fighting = M.move !== null;
       this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming && !fighting, jump: jump && !fighting, aim: aiming, crouch, face: M.face ?? M.lockYaw ?? (this.chase.footFP || (M.guard > 0.5 && !M.move && this.input.act('guard')) ? this.chase.footYaw : null) }, this.chase.footYaw, obstacles);
+      }
     }
 
     perf.mark('player');
@@ -1549,6 +1554,12 @@ export class Game {
       const d = Math.hypot(e.x - P.x, e.z - P.z);
       this.audio.explosion(d, e.x, e.y, e.z);
       this.world.life.blast(e.x, e.z, R);
+      // close to the blast on foot: thrown off the feet, away from it
+      const df = Math.hypot(this.foot.x - e.x, this.foot.z - e.z);
+      if (this.onFoot && df < R * FOOT_CONFIG.blastDown) {
+        const f = 3 + 7 * (1 - df / (R * FOOT_CONFIG.blastDown)), ux = (this.foot.x - e.x) / (df || 1), uz = (this.foot.z - e.z) / (df || 1);
+        this.foot.knockDown(ux * f, f * 0.45, uz * f, -1);
+      }
       this.world.props.breakables.blast(e.x, e.y, e.z, R);
       this.traffic.blast(e.x, e.z, R);
       this.chase.trauma = Math.min(1, this.chase.trauma + Math.max(0, 1 - d / 60) * 0.9);

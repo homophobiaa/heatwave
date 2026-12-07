@@ -5,6 +5,7 @@ import type { StaticColliders, Contact } from '../physics/Colliders';
 import { terrainHeight, WATER_LEVEL } from '../world/geo';
 import { FOOT_CONFIG } from '../config';
 import { CharacterVisual } from '../characters/CharacterRig';
+import { Fall } from '../characters/Ragdoll';
 
 /**
  * A box the walker collides with (cars). y1 is the top; a car can give a stepped profile instead:
@@ -20,6 +21,8 @@ export function obbTop(o: Obb, lz: number) {
 }
 
 export { CharacterVisual } from '../characters/CharacterRig';
+
+const _pel = new THREE.Vector3();
 
 /** On-foot player controller */
 export class OnFoot {
@@ -54,7 +57,52 @@ export class OnFoot {
   /** the ground under the player's feet (for footstep sounds) */
   readonly surf: SurfaceInfo = { h: 0, type: 'road', edge: -1 };
 
+  /** knocked down: the ragdoll fall and get-up (null when standing), and seconds lying so far */
+  fall: Fall | null = null;
+  private lying = 0;
+  /** down (falling, lying or getting up): no control meanwhile */
+  get down() { return !!this.fall?.active; }
+  private groundFn = (x: number, z: number) => Math.max(this.net.surfaceAt(x, z, this.y + 1, this.surf).h, this.floorAt?.(x, z) ?? -Infinity, WATER_LEVEL - 1.2);
+
   constructor(private net: RoadNetwork, private col: StaticColliders) {}
+
+  /**
+   * Knock the player over (a blast, a fall from height): velocity (m/s) given to the body at height
+   * `at` above the feet (-1 the whole body). Needs the skinned body; the stick figure only staggers.
+   */
+  knockDown(vx: number, vy: number, vz: number, at = -1) {
+    const h = this.visual.human;
+    // in the water (swimming) there is nothing to fall onto: just a shove
+    const wet = this.net.surfaceAt(this.x, this.z, this.y + 1, this.surf).type === 'water' && !this.fall?.active;
+    if (!h || !h.motion('GetUp_Back') || wet) { this.stagger(vx, vz, 0.3); return; }
+    if (!this.fall) this.fall = new Fall(h, this.groundFn, this.visual.root);
+    const wasDown = this.fall.active;
+    this.fall.knock(vx, vy, vz, at, wasDown ? 0 : this.vx, wasDown ? 0 : this.vz);
+    this.vx = this.vz = this.vy = 0; this.shx = this.shz = 0;
+    this.lying = 0; this.climb = null; this.crouched = false;
+    this.airborne = false; this.jumping = false; this.land = 0;
+    this.visual.grounded();
+  }
+
+  /** step a fall: the walker's spot follows the body; back in control once it stands */
+  private updateFall(dt: number) {
+    const f = this.fall!;
+    const ph = f.update(dt, this.lying > FOOT_CONFIG.lieTime);
+    if (ph === 'lying') this.lying += dt;
+    if (f.rag && ph !== 'rising') {
+      const a = f.rag.axis();
+      this.x = a.x; this.z = a.z;
+      this.y = this.groundFn(a.x, a.z);
+    } else if (ph === 'rising' && this.visual.human) {
+      const p = this.visual.human.bone('pelvis').getWorldPosition(_pel);
+      this.x = p.x; this.z = p.z;
+    } else if (ph === 'done') {
+      this.x = f.stand.x; this.z = f.stand.z; this.y = f.stand.y; this.heading = f.stand.yaw;
+      this.visual.root.position.set(this.x, this.y, this.z);
+      this.visual.root.rotation.y = this.heading;
+      this.airborne = false; this.land = 0; this.recover = 0.3;
+    }
+  }
 
   get speed() { return Math.hypot(this.vx, this.vz); }
 
@@ -65,6 +113,7 @@ export class OnFoot {
     this.airborne = false;
     this.jumping = false; this.jumpQueued = 0; this.land = 0; this.recover = 0; this.sinceGround = 0;
     this.climb = null; this.crouched = false;
+    if (this.fall?.active) { this.fall = null; this.visual.human?.setLoco(0); }
   }
 
   /** knocked back by a punch: shoved along (dx, dz) and slowed for a moment */
@@ -126,6 +175,7 @@ export class OnFoot {
   floorAt?: (x: number, z: number) => number;
 
   update(dt: number, inp: { fwd: number; right: number; sprint: boolean; jump: boolean; aim?: boolean; crouch?: boolean; face?: number | null }, camYaw: number, obstacles: Obb[]): void {
+    if (this.fall?.active) { this.updateFall(dt); return; }
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     // camera right = (-cos, sin) in our convention (local -x)
     const rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
@@ -259,6 +309,15 @@ export class OnFoot {
         this.landedSpeed = impact;
         this.land = clamp(impact / 9, 0.25, 1);
         if (impact > F.hardLanding) this.recover = clamp((impact - F.hardLanding) * 0.06, 0.1, 0.5);
+        if (impact > F.fallDown && this.visual.human) {
+          // too far to land on the feet: the legs fold and the body pitches the way it was going
+          // (forwards when dropping straight down)
+          this.y = ground; this.visual.root.position.y = ground;
+          const hs = Math.hypot(this.vx, this.vz), ux = hs > 0.5 ? this.vx / hs : Math.sin(this.heading), uz = hs > 0.5 ? this.vz / hs : Math.cos(this.heading);
+          const tip = 1.2 + impact * 0.06;
+          this.knockDown(ux * tip, 0, uz * tip, 1.2);
+          return;
+        }
       }
       this.vy = 0; this.airborne = false; this.jumping = false; this.sinceGround = 0;
     } else if (!this.airborne && ny - ground < F.stepDown) {

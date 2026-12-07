@@ -84,7 +84,7 @@ export class Ragdoll {
   still = 0;
   t = 0;
   constructor(private h: Human, private ground: (x: number, z: number) => number) {
-    h.root.updateMatrixWorld(true);
+    h.root.updateWorldMatrix(true, true); // parents too: a host may have moved this frame
     JOINTS.forEach((n, i) => { h.bone(n).getWorldPosition(this.p[i]); this.o[i].copy(this.p[i]); });
     const dist = (a: number, b: number) => this.p[a].distanceTo(this.p[b]);
     for (let a = 0; a < TORSO.length; a++) for (let b = a + 1; b < TORSO.length; b++) this.cons.push([IX[TORSO[a]], IX[TORSO[b]], dist(IX[TORSO[a]], IX[TORSO[b]])]);
@@ -373,7 +373,10 @@ export class Fall {
     h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0);
     let out: LieInfo = { px: 0, pz: 0, hx: 0, hz: 1 };
     h.withPose(clip, 0, () => {
-      const pel = h.bone('pelvis').getWorldPosition(new THREE.Vector3()), hd = h.bone('head').getWorldPosition(new THREE.Vector3());
+      // in the root's own frame (the root may sit under a moved, turned host)
+      h.root.updateMatrixWorld(true);
+      const pel = h.root.worldToLocal(h.bone('pelvis').getWorldPosition(new THREE.Vector3()));
+      const hd = h.root.worldToLocal(h.bone('head').getWorldPosition(new THREE.Vector3()));
       const dx = hd.x - pel.x, dz = hd.z - pel.z, l = Math.hypot(dx, dz) || 1;
       out = { px: pel.x, pz: pel.z, hx: dx / l, hz: dz / l };
     });

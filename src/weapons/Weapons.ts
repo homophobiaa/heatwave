@@ -83,6 +83,8 @@ export class Weapons {
   }
 
   /** holster instantly (getting into a car) */
+  /** stop aiming at once (knocked down) */
+  lower() { this.aimHeld = false; this.hipHold = 0; this.aim = 0; }
   holster() { this.aim = 0; this.hipHold = 0; this.pending = false; this.reloading = 0; }
 
   update(dt: number, inp: WeaponInput, cam: THREE.Camera, player: { x: number; y: number; z: number }, visual: CharacterVisual, obstacles: Obb[]) {

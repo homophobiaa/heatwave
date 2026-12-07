@@ -136,6 +136,8 @@ export class CharacterVisual {
   human: Human | null = null;
   private isPlayer: boolean;
   private wasAir = false;
+  /** forget being in the air (a fall took over the body: no landing to play afterwards) */
+  grounded() { this.wasAir = false; }
   private groundFn = (x: number, z: number) => CharacterVisual.ground!(x, z, this.root.position.y + 0.6);
   private bones: THREE.Group[] = [];
   /** target joint angles (x pitch, y yaw, z roll) for this frame */

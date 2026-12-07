@@ -162,6 +162,9 @@ export const FOOT_CONFIG = {
   jumpBuffer: 0.15, // s a jump press is remembered before landing
   stepDown: 0.4, // m drop the walker sticks to without going airborne (kerbs, slopes)
   hardLanding: 9, // m/s impact above which landing costs a moment of control
+  fallDown: 17, // m/s impact above which the player falls over (a drop of about 4.5 m)
+  lieTime: 1.1, // s the player lies after a fall before getting up
+  blastDown: 0.75, // share of an explosion's radius inside which it knocks the player over
   crouchSpeed: 1.5, // m/s sneaking
   crouchHeight: 1.15, // m: collision height while crouched (standing is 1.7)
   hopHeight: 0.75, // m: anything lower is jumped onto; higher (up to climbReach) is climbed
