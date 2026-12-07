@@ -29,6 +29,10 @@ export interface BakedManifest {
   outlets?: Outlet[];
   engine?: 'front' | 'rear';
   parts: string[];
+  /** hinge point (body space) of each opening panel among the parts: hood, trunk, doorR, doorL */
+  pivots?: Record<string, number[]>;
+  /** parts that only show with a panel open: 'bay' under the bonnet, 'boot' under the boot lid */
+  bays?: string[];
   tris: Record<string, number>[];
   trisTotal: number[];
   hasInterior: boolean;
@@ -42,6 +46,8 @@ export interface BakedCar {
   /** one wheel (axle along X, outer face +X, centred) at each level of detail */
   wheels: THREE.BufferGeometry[];
   interior?: THREE.BufferGeometry;
+  /** opening panels (relative to their hinge) and bays, by part name then layer (the body layers and 'interior') */
+  parts: Record<string, Record<string, THREE.BufferGeometry>>;
   /** steering wheel, centred on its pivot */
   swheel?: THREE.BufferGeometry;
   /** brake caliper of one wheel, centred on the wheel: it steers with the wheel but does not spin */
@@ -113,7 +119,8 @@ async function loadOne(id: string, base: string): Promise<BakedCar | null> {
     const m = o as THREE.Mesh;
     if (m.isMesh) found.set(m.name, m.geometry);
   });
-  const take = (name: string) => { const g = found.get(name); return g ? plain(g) : undefined; };
+  // the loader strips dots from node names, so a part's mesh 'hood.body_lod0' arrives as 'hoodbody_lod0'
+  const take = (name: string) => { const g = found.get(name) ?? found.get(name.replace('.', '')); return g ? plain(g) : undefined; };
   const lods: Layered[] = [];
   const wheels: THREE.BufferGeometry[] = [];
   for (let l = 0; l < BAKED_LODS; l++) {
@@ -125,7 +132,14 @@ async function loadOne(id: string, base: string): Promise<BakedCar | null> {
     wheels.push(w);
   }
   if (!found.has('body_lod0')) return null;
-  const car: BakedCar = { manifest, lods, wheels, interior: take('interior_lod0'), swheel: take('swheel_lod0'), caliper: take('caliper_lod0'), stats: { ms: 0, bytes: buf.byteLength } };
+  const parts: BakedCar['parts'] = {};
+  for (const p of manifest.parts ?? []) {
+    for (const k of [...LAYERS, 'interior']) {
+      const g = take(`${p}.${k}_lod0`);
+      if (g) (parts[p] ??= {})[k] = g;
+    }
+  }
+  const car: BakedCar = { manifest, lods, wheels, parts, interior: take('interior_lod0'), swheel: take('swheel_lod0'), caliper: take('caliper_lod0'), stats: { ms: 0, bytes: buf.byteLength } };
   found.forEach((g) => g.dispose());
   car.stats.ms = performance.now() - t0;
   return car;

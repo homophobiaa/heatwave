@@ -3,7 +3,7 @@
  "front": "-Y",
  "up": "+Z",
  "length": 4.794,
- "drop": "badge|_logo|compot|competition|rear_code|glassin_|glass_hl_glass|HUD|pidsvitknomera|[0-9]_glass_fonari|Engine|S58|nulowyk|HangersHood|BlueWashCap|kapotbakli|TrunkOpen|RearTrunk|NetsTrunk|TrunkSecondary|trunk_seat|ChromeHangersRear",
+ "drop": "badge|_logo|compot|competition|rear_code|glassin_|glass_hl_glass|HUD|pidsvitknomera|[0-9]_glass_fonari|nulowyk|BlueWashCap|EmissiveEngineS58Vin|ConnectedDriveLogo|EmissiveBotlsHoodUnder|EmissiveTrunkSecondary|ForgotBolts",
  "rules": [
   [
    "Plane_0(14|17|18|19|21|24|25|26|34)_001",
@@ -164,6 +164,28 @@
    }
   ],
   [
+   "MetalBodyEngineBay|MetalBodyRearTrunk|MetalBodyTrunkOpen",
+   "paint"
+  ],
+  [
+   "ChromeEngine|Hangers",
+   "chrome"
+  ],
+  [
+   "MetalBlackEngineBay",
+   "trim",
+   {
+    "color": "#0e0e10"
+   }
+  ],
+  [
+   "PlasticEngine|GrillsEngine|PianoBlackHoodEngineBay|MLogoEngine",
+   "trim",
+   {
+    "gain": 0.45
+   }
+  ],
+  [
    "Interior|INT_|int_|seat|siden|Dash|DASH|torpeda|Leather|Alcantara|Carpet|Consol|Volan|DoorSill|Doorsills|pedal|[Ss]titch|HarmanKardon|polka|remni|svve|plastiksalon|Shifter|Schimbator|karti_hoja|pidlokotnik|adshik|perferasia|_texture_display|Idrive|PianoBlack|Chrome(Door|NewDash|Buton|Gear|Middle|Kick|forgot)|Object08[69]|Object09[56]|Emissive|Glavizant|RedAccents|Airbag|down_downi|black_gloss_inter|hcrome|zadniirad|pizdik|M5Sedan",
    "interior"
   ]
@@ -179,5 +201,84 @@
   0.38,
   0.47,
   0.0
- ]
+ ],
+ "panels": {
+  "hood": {
+   "names": "paint_hood|EngineBayHood_"
+  },
+  "trunk": {
+   "names": "paint_trunk|TrunkOpen",
+   "roles": [
+    "tail",
+    "lamp",
+    "reverse"
+   ]
+  },
+  "doorR": {
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome",
+    "indicator"
+   ],
+   "also": "doorhandle",
+   "not": "Sill|sills|pedal|seat|torpeda|Dash|[Rr]oof|Carpet|Consol|InteriorZone|Leather(Main|Big)|remni|pidlokotnik",
+   "top": 1.36,
+   "names": "doorsfdriver|doorsf2Driver|Mirror_?Driver|mirrorsDriver|mirrors2Driver",
+   "depth": 0.2
+  },
+  "doorL": {
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome",
+    "indicator"
+   ],
+   "also": "doorhandle",
+   "not": "Sill|sills|pedal|seat|torpeda|Dash|[Rr]oof|Carpet|Consol|InteriorZone|Leather(Main|Big)|remni|pidlokotnik",
+   "top": 1.36,
+   "names": "doorsfpass|doorsf2Pass|Mirror_?Pass|shiny_mirrors_black|mirrors2_black",
+   "depth": 0.2
+  }
+ },
+ "bays": {
+  "bay": "EngineS58|EngineBay(?!Hood)|HangersRear|HangersHood|kapotbakli",
+  "boot": "RearTrunk|NetsTrunk|ThirdTrunk|trunk_seat"
+ },
+ "partBudget": {
+  "bay": {
+   "trim": 26000,
+   "chrome": 9000,
+   "body": 3000
+  },
+  "boot": {
+   "interior": 4000,
+   "trim": 1500,
+   "body": 800
+  },
+  "hood": {
+   "body": 9000
+  },
+  "trunk": {
+   "body": 5000,
+   "trim": 3000,
+   "lights": 3000
+  },
+  "doorR": {
+   "body": 4000,
+   "interior": 7000,
+   "trim": 6000,
+   "glass": 800,
+   "chrome": 1200
+  },
+  "doorL": {
+   "body": 4000,
+   "interior": 7000,
+   "trim": 6000,
+   "glass": 800,
+   "chrome": 1200
+  }
+ }
 }

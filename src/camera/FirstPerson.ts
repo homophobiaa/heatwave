@@ -66,7 +66,8 @@ export class Cockpit {
       // the opening doors carry their own skin and frame: line their skin the same way, and hide
       // the frame trim from inside (an open shell whose inward faces draw as jagged black slivers)
       for (const p of v.panels) {
-        if (!p.name.startsWith('door')) continue;
+        // a baked door has its own inner skin and door card
+        if (!p.name.startsWith('door') || p.group.userData.baked) continue;
         for (const c of p.group.children) {
           const mesh = c as THREE.Mesh;
           if (!mesh.isMesh) continue;

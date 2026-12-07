@@ -261,7 +261,7 @@ function frame() {
     get car() { return car; },
     set(o: Partial<typeof S>) { const re = 'id' in o || 'view' in o || 'color' in o || 'finish' in o || 'mods' in o; Object.assign(S, o); if (re) rebuild(); else { apply(); buildOverlay(); panel(); } },
     view(yaw: number, dist = 7.2, height = 1.5, ty = 0.6) { camera.position.set(Math.sin(yaw) * dist, height, Math.cos(yaw) * dist); controls.target.set(0, ty, 0); controls.update(); },
-    shot() { controls.update(); renderer.render(scene, camera); return canvas.toDataURL('image/jpeg', 0.9); },
+    shot() { controls.update(); car?.animatePanels(1); renderer.render(scene, camera); return canvas.toDataURL('image/jpeg', 0.9); },
     stats,
     baked: () => VEHICLES.filter((d) => bakedOf(d.shape)).map((d) => d.id),
   };

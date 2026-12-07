@@ -368,6 +368,84 @@ def split_wheels(chunks):
     return rest, keep, info
 
 
+def assign_panels(rest, recipe):
+    """opening panels and the bays behind them, from the recipe's "panels" and "bays".
+    A panel takes the pieces its "names" match, whole. Pieces that span the car (door glass, door
+    cards, handles, lamps on a boot lid) are cut by triangle: those inside the box of the panel's
+    own paint join it when their role is in "roles" (or their name matches "also").
+    A bay ("bays": name -> pattern) is what shows with a panel open: it is kept out of the far levels.
+    Returns each panel's hinge point: rear edge of a bonnet, front edge of a boot lid, front edge of a door."""
+    pivots = {}
+    panels, bays = recipe.get('panels', {}), recipe.get('bays', {})
+    for c in rest:
+        for part, rx in bays.items():
+            if re.search(rx, c.name):
+                c.part = part
+    for part, spec in panels.items():
+        rx = re.compile(spec['names'])
+        own = [c for c in rest if not c.part and rx.search(c.name)]
+        skin = [c for c in own if c.role == 'paint'] or own
+        if not skin:
+            log(f'  panel {part}: nothing matches')
+            continue
+        for c in own:
+            c.part = part
+        P = np.concatenate([c.P for c in skin])
+        lo, hi = P.min(axis=0), P.max(axis=0)
+        door = part.startswith('door')
+        roles, also, skip = set(spec.get('roles', [])), spec.get('also'), spec.get('not')
+        if roles or also:
+            side = 1 if lo[0] + hi[0] > 0 else -1
+            inner = min(abs(lo[0]), abs(hi[0])) - spec.get('depth', 0.13)
+            top = spec.get('top', hi[1])
+            for c in list(rest):
+                if c.part or (skip and re.search(skip, c.name)) or not (c.role in roles or (also and re.search(also, c.name))):
+                    continue
+                m = c.P.reshape(-1, 3, 3).mean(axis=1)
+                ok = (m[:, 2] > lo[2] + 0.015) & (m[:, 2] < hi[2] - 0.015) & (m[:, 1] > lo[1] + 0.03) & (m[:, 1] < top)
+                if door:
+                    # the glass leans in above the belt line: so does the box
+                    ok &= m[:, 0] * side > inner - np.maximum(0, m[:, 1] - hi[1]) * spec.get('lean', 0.55)
+                else:
+                    ok &= (m[:, 0] > lo[0]) & (m[:, 0] < hi[0])
+                if not ok.any():
+                    continue
+                if ok.all():
+                    c.part = part
+                    continue
+                k = c.take(np.repeat(ok, 3))
+                k.part = part
+                keep = np.repeat(~ok, 3)
+                c.P, c.N, c.C = c.P[keep], c.N[keep], c.C[keep]
+                rest.append(k)
+        if door:
+            # a dark inner skin just inside the outer one, so the open door has a back
+            side = 1 if lo[0] + hi[0] > 0 else -1
+            for c in skin:
+                k = c.take(np.arange(len(c.P)).reshape(-1, 3)[:, ::-1].ravel())
+                k.P = k.P - np.array([side * 0.006, 0, 0])
+                k.N, k.C, k.role, k.part = -k.N, np.tile(np.array([0.004, 0.004, 0.005]), (len(k.P), 1)), 'trim', part
+                k.name = c.name + '/inner'
+                rest.append(k)
+            front = P[P[:, 2] > hi[2] - 0.06]
+            pivots[part] = [round(float(np.median(front[:, 0])), 3), round(float((lo[1] + hi[1]) / 2), 3), round(float(hi[2]), 3)]
+        elif part == 'hood':
+            edge = P[P[:, 2] < lo[2] + 0.06]
+            pivots[part] = [0, round(float(edge[:, 1].max()), 3), round(float(lo[2]), 3)]
+        else:
+            edge = P[P[:, 2] > hi[2] - 0.06]
+            pivots[part] = [0, round(float(edge[:, 1].max()), 3), round(float(hi[2]), 3)]
+        if os.environ.get('HW_PARTS'):
+            for c in rest:
+                if c.part == part:
+                    log(f'    {part} {c.role:9} {len(c.P) // 3:6} rgb {np.round(c.C.mean(axis=0), 2)} {c.name[:60]}')
+        n = sum(len(c.P) // 3 for c in rest if c.part == part)
+        log(f'  panel {part}: {n} tris, hinge {pivots[part]}')
+    for part in bays:
+        log(f'  bay {part}: {sum(len(c.P) // 3 for c in rest if c.part == part)} tris')
+    return pivots
+
+
 def liners(info, dims):
     """what a show model leaves open: dark wheel-well liners and a flat underbody, so nothing shows through the arches"""
     tris, nors = [], []
@@ -664,6 +742,8 @@ def build(cid):
     for c in rest:
         if c.role in LAMP:
             log(f'  lamp {c.role:9} z {c.P[:, 2].min():6.2f}..{c.P[:, 2].max():5.2f}  {c.name}')
+    pivots = assign_panels(rest, recipe)
+    bays = set(recipe.get('bays', {}))
     if recipe.get('liners', True):
         rest.append(liners(info, dims))
     sw = steering(rest)
@@ -680,13 +760,15 @@ def build(cid):
             for layer in BODY_LAYERS:
                 if layer not in BUDGET[lod]:
                     continue
-                cs = [c for c in rest if ROLE_LAYER[c.role] == layer and (c.part == part or lod > 0) and not (lod == 2 and c.name == 'liners')]
+                cs = [c for c in rest if ROLE_LAYER[c.role] == layer and (c.part == part or (lod > 0 and c.part not in bays)) and not (lod == 2 and c.name == 'liners')]
                 if not cs:
                     continue
-                share = BUDGET[lod][layer] if not part else max(600, BUDGET[lod][layer] // 6)
+                share = BUDGET[lod][layer] if not part else recipe.get('partBudget', {}).get(part, {}).get(layer, max(600, BUDGET[lod][layer] // 6))
                 r = build_layer(cs, share, MIN_PIECE[lod])
                 if r is None:
                     continue
+                if part in pivots:
+                    r = (r[0] - np.array(pivots[part]), r[1], r[2])  # a panel's mesh is relative to its hinge
                 P, n8, c8, idx = index(*r)
                 name = f'{part + "." if part else ""}{layer}_lod{lod}'
                 meshes.append((name, P, n8, c8, idx))
@@ -718,6 +800,9 @@ def build(cid):
     for k in ('seat', 'outlets', 'engine', 'pivots', 'local'):
         if k in recipe:
             manifest[k] = recipe[k]
+    if pivots:
+        manifest['pivots'] = {**pivots, **recipe.get('pivots', {})}
+        manifest['bays'] = sorted(bays)
     os.makedirs(OUT, exist_ok=True)
     write_glb(os.path.join(OUT, cid + '.glb'), meshes, {'id': cid})
     json.dump(manifest, open(os.path.join(OUT, cid + '.json'), 'w', encoding='utf-8'), indent=1)

@@ -399,7 +399,7 @@ export class CarVisual {
   /** opening panels (authored cars at near detail): hinge group, how open it is and where it is going */
   panels: { name: PanelName; group: THREE.Group; open: number; target: number; dihedral: boolean }[] = [];
   /** engine bay or boot behind the front and rear lids, shown while they are open */
-  bays: { front?: THREE.Mesh; rear?: THREE.Mesh } = {};
+  bays: { front?: THREE.Object3D; rear?: THREE.Object3D } = {};
   /** where the engine is, for cameras: under the front lid or the rear one */
   engineAt: 'front' | 'rear' = 'front';
   /** where the exhaust leaves the body (body space) */
@@ -494,6 +494,7 @@ export class CarVisual {
       }
       this.engineAt = spec.engine === 'mid' ? 'rear' : 'front';
     }
+    if (B && detail >= 1) this.bakedPanels(B, { body: this.paint, glass: this.glass, trim: trimMat, chrome: chromeMat, lights: this.lightMat });
     this.root.add(this.body);
     // cabin and steering wheel for detailed cars; shown when the glass is see-through
     if (detail >= 1 && B) {
@@ -575,6 +576,44 @@ export class CarVisual {
   }
 
   /** fit the visible parts of an exhaust system (0 factory .. 4 straight pipe) */
+  /** a baked body's own doors, bonnet and boot lid on their hinges, and what is behind them */
+  private bakedPanels(B: BakedCar, mats: Record<string, THREE.Material>) {
+    const piv = B.manifest.pivots ?? {};
+    const inner = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
+    const fill = (group: THREE.Object3D, layers: Record<string, THREE.BufferGeometry>, pivot?: THREE.Vector3) => {
+      for (const [k, geo] of Object.entries(layers)) {
+        const g = geo.clone();
+        if (k === 'body' && pivot) addPivot(g, pivot);
+        else if (k === 'body') addPivot(g, new THREE.Vector3());
+        const m = new THREE.Mesh(g, mats[k] ?? inner);
+        // the mid level already casts the whole closed car's shadow
+        m.castShadow = false;
+        m.receiveShadow = true;
+        group.add(m);
+      }
+    };
+    for (const name of ['hood', 'trunk', 'doorR', 'doorL'] as const) {
+      const layers = B.parts[name], at = piv[name];
+      if (!layers || !at) continue;
+      const group = new THREE.Group();
+      group.position.fromArray(at);
+      group.userData.baked = true;
+      fill(group, layers, group.position);
+      this.body.add(group);
+      this.panels.push({ name, group, open: 0, target: 0, dihedral: false });
+    }
+    for (const [part, k] of [['bay', 'front'], ['boot', 'rear']] as const) {
+      const layers = B.parts[part];
+      if (!layers) continue;
+      const group = new THREE.Group();
+      fill(group, layers);
+      group.visible = false;
+      this.body.add(group);
+      // a rear-engined car keeps its engine under the rear lid
+      this.bays[B.manifest.engine === 'rear' ? (k === 'front' ? 'rear' : 'front') : k] = group;
+    }
+  }
+
   /** cabin, steering wheel, seat and eye of a baked body */
   private bakedCabin(B: BakedCar) {
     const S = this.shape, man = B.manifest;
