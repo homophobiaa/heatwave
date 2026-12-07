@@ -9,6 +9,8 @@ import { Part, bit, type Look } from '../../characters/Body';
 import { GLOBAL_UNIFORMS } from '../../rendering/shaderChunks';
 import { VENUE_CONFIG } from '../../config';
 import { furnish, pump, type Fit, type Room, type VenueKind } from './furnish';
+import { Dancer, dancerBody, type DancerBody } from '../../characters/Dancer';
+import { settings } from '../../core/Settings';
 
 type DoorType = 'slide' | 'swing' | 'double';
 type Windows = 'store' | 'house' | 'slots' | 'high' | 'none';
@@ -39,6 +41,7 @@ const SPECS: Record<VenueKind, Spec> = {
   house: { W: 13, D: 10, H: 3.0, top: 3.9, door: { x: -2.6, w: 1.0, h: 2.2, type: 'swing' }, win: 'house', floor: 0xa47551, tile: 0, inner: 0xf3eee5, ceil: 0xf7f4ee, light: 0xffe2b8 },
   apartment: { W: 10, D: 10, H: 3.0, top: 12, door: { x: 2.6, w: 1.0, h: 2.2, type: 'swing' }, win: 'house', floor: 0xb08960, tile: 0, inner: 0xf1ede6, ceil: 0xf7f4ee, storeys: 2, light: 0xffe2b8 },
   club: { W: 18, D: 16, H: 5.0, top: 7.2, door: { x: -5.5, w: 1.6, h: 2.5, type: 'double' }, win: 'none', floor: 0x17171b, tile: 1.0, inner: 0x1c1a22, ceil: 0x141317, canopy: true, light: 0xff4fb0 },
+  stripclub: { W: 18, D: 16, H: 5.0, top: 7.2, door: { x: 3.0, w: 1.6, h: 2.5, type: 'double' }, win: 'none', floor: 0x120f14, tile: 1.0, inner: 0x1e1220, ceil: 0x120d14, canopy: true, light: 0xff5fb8 },
   warehouse: { W: 21, D: 16, H: 7, top: 8.2, door: { x: 5.0, w: 1.1, h: 2.3, type: 'swing' }, car: { x: -3.5, w: 4.6, h: 4.6 }, win: 'high', floor: 0x8d8d88, tile: 0, inner: 0xc2c4c0, ceil: 0x9ea2a6, light: 0xf4f8ff },
   parking: { W: 22, D: 16, H: 3.2, top: 7.2, door: { x: 7.8, w: 1.2, h: 2.2, type: 'swing' }, car: { x: -4.5, w: 5.5, h: 2.8 }, win: 'slots', floor: 0x7b7c7a, tile: 0, inner: 0xb5b5ae, ceil: 0xaeb0ac, storeys: 1, light: 0xeef6ff },
 };
@@ -52,6 +55,7 @@ const BLURB: Record<VenueKind, string> = {
   house: 'A family bungalow: living room, kitchen and bedroom. Walk in through the front door.',
   apartment: 'A ground-floor studio flat in an Art Deco block. Walk in through the front door.',
   club: 'A nightclub with a light-up dance floor, a DJ and a neon bar. Walk in.',
+  stripclub: 'A gentlemen’s club: a pole stage with a runway, a bar and a private booth at the back. Walk in, take a seat by the stage or press E in the booth for a private dance.',
   warehouse: 'Racks, pallets and a forklift by the docks. Walk in by the side door or drive through the loading bay.',
   parking: 'A covered car park. Drive in through the entrance, or walk in by the side door.',
 };
@@ -59,6 +63,9 @@ const BLURB: Record<VenueKind, string> = {
 const PASTEL = [0xf3e3c3, 0xb9e4f0, 0xf6c9d6, 0xcdeccf, 0xfff1c9, 0xd8cdf2, 0xf9d5b8];
 const ACCENT = [0x14b8a6, 0xe0457b, 0x6a5cff, 0xff6a3d, 0x1d8fe0, 0xd4af37];
 const NEON = [0x2ee6d6, 0xff5cc8, 0xffd36e, 0x8a5cff, 0x5ef08a];
+
+/** dark night venues with neon (the nightclub and the strip club) */
+const clubby = (k: VenueKind) => k === 'club' || k === 'stripclub';
 
 export const venueBlurb = (k: VenueKind) => BLURB[k];
 
@@ -77,7 +84,16 @@ export interface Venue {
   staffSpots: Fit['staff'];
   staff: CharacterVisual[] | null;
   dance: THREE.Mesh | null;
+  /** strip club: where the dancers work, the private booth seat, and the dancers once built */
+  dancerSpots: NonNullable<Fit['dancers']>;
+  booth: Fit['booth'] | null;
+  dancers: Dancer[] | null;
+  /** the dancer who works the private booth */
+  vip: Dancer | null;
 }
+
+/** a private dance in progress */
+export interface LapDance { v: Venue; t: number }
 
 const LOOKS: Record<string, Look> = {
   clerk: { mask: bit(Part.TorsoM) | bit(Part.SleeveShort) | bit(Part.Trousers) | bit(Part.HairShort) | bit(Part.Brows) | bit(Part.Cap), skin: 0x8d5a3b, top: 0xd62839, bottom: 0x22252b, shoes: 0x111111, hair: 0x1a120c, accent: 0xffffff, build: 1.05, height: 1.0 },
@@ -117,6 +133,8 @@ export class Venues {
   group = new THREE.Group();
   list: Venue[] = [];
   private light = new THREE.PointLight(0xffffff, 0, 20, 1.4);
+  /** a warm wash over a strip club's stage (on while the player is in or at one) */
+  private stageLight = new THREE.PointLight(0xffc6dc, 0, 9, 1.2);
   private reserved: Col[] = [];
   private mats = {
     shell: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }),
@@ -132,7 +150,7 @@ export class Venues {
 
   constructor(private net: RoadNetwork, private colliders: StaticColliders) {
     this.group.name = 'venues';
-    this.group.add(this.light);
+    this.group.add(this.light, this.stageLight);
     // windows above the shop floors light up at night (their vertex colour is the lit colour)
     // a ceiling only sees light bounced off the floor: fake that bounce so rooms do not look capped in brown
     this.mats.ceil.onBeforeCompile = (sh) => {
@@ -211,7 +229,7 @@ export class Venues {
     const DT = spec.D + (spec.front ?? 0);
     const ZB = -DT / 2, ZF = ZB + spec.D, zc = (ZB + ZF) / 2;
     const W = spec.W, hw = W / 2, H = spec.H, top = spec.top;
-    const pastel = kind === 'club' ? 0x2a2233 : kind === 'warehouse' ? 0xb8bcc0 : kind === 'parking' ? 0xd9d6cf : rng.pick(PASTEL);
+    const pastel = clubby(kind) ? 0x2a2233 : kind === 'warehouse' ? 0xb8bcc0 : kind === 'parking' ? 0xd9d6cf : rng.pick(PASTEL);
     const accent = rng.pick(ACCENT), neon = rng.pick(NEON);
     const { S, GL, GW, WN, SG, CE } = B;
     for (const b of [S, GL, GW, WN, SG, CE]) b.frame(p.x, y0, p.z, p.ang);
@@ -356,7 +374,7 @@ export class Venues {
       box(S, pastel, 0, top + 0.55, ZF - 0.1, W, 0.7, 0.2); box(S, pastel, 0, top + 0.55, ZB + 0.1, W, 0.7, 0.2);
     }
     box(S, accent, 0, top - 0.15, ZF + 0.02, W + 0.1, 0.12, 0.06);
-    if (kind === 'hotel' || kind === 'club' || kind === 'apartment') {
+    if (kind === 'hotel' || clubby(kind) || kind === 'apartment') {
       box(S, pastel, 0, top + 1.2, ZF - 0.5, W * 0.4, 1.4, 1.0);
       box(S, pastel, 0, top + 2.2, ZF - 0.55, W * 0.2, 0.8, 0.9);
       GW.setColor(new THREE.Color(neon).multiplyScalar(2.0)); GW.box(0, top + 1.0, ZF + 0.0, W * 0.4 - 0.4, 0.06, 0.06);
@@ -379,20 +397,20 @@ export class Venues {
     }
     if (spec.canopy) {
       const cw = d.w + 2.4;
-      box(S, kind === 'club' ? 0x111114 : 0xf4f1ea, d.x, d.h + 0.75, ZF + 1.3, cw, 0.22, 2.6);
-      GW.setColor(new THREE.Color(kind === 'club' ? neon : 0xfff1d0).multiplyScalar(1.8));
+      box(S, clubby(kind) ? 0x111114 : 0xf4f1ea, d.x, d.h + 0.75, ZF + 1.3, cw, 0.22, 2.6);
+      GW.setColor(new THREE.Color(clubby(kind) ? neon : 0xfff1d0).multiplyScalar(1.8));
       GW.box(d.x, d.h + 0.63, ZF + 2.58, cw, 0.04, 0.04);
       GW.box(d.x, d.h + 0.63, ZF + 1.3, cw - 0.6, 0.01, 2.0, 0, [0, 0, 0, 0, 0, 1]);
       if (kind === 'hotel') for (const s of [-1, 1]) box(S, 0xd4af37, d.x + s * (cw / 2 - 0.15), (d.h + 0.65) / 2, ZF + 2.4, 0.1, d.h + 0.65, 0.1);
-      if (kind === 'club') { box(S, 0x9e1b46, d.x, 0.01, ZF + 1.6, d.w + 0.3, 0.02, 3.2, [0, 0, 0, 0, 1, 0]); for (const s of [-1, 1]) for (let z = ZF + 0.6; z < ZF + 3.4; z += 0.9) { box(S, 0xd4af37, d.x + s * 1.5, 0.45, z, 0.06, 0.9, 0.06); } }
+      if (clubby(kind)) { box(S, 0x9e1b46, d.x, 0.01, ZF + 1.6, d.w + 0.3, 0.02, 3.2, [0, 0, 0, 0, 1, 0]); for (const s of [-1, 1]) for (let z = ZF + 0.6; z < ZF + 3.4; z += 0.9) { box(S, 0xd4af37, d.x + s * 1.5, 0.45, z, 0.06, 0.9, 0.06); } }
     }
     if (name && kind !== 'house') {
       const row = this.signs.length;
-      this.signs.push({ name: name.toUpperCase(), bg: kind === 'club' ? '#0d0b12' : '#151319', fg: '#' + new THREE.Color(neon).getHexString() });
+      this.signs.push({ name: name.toUpperCase(), bg: clubby(kind) ? '#0d0b12' : '#151319', fg: '#' + new THREE.Color(neon).getHexString() });
       const sw = Math.min(W - 2, kind === 'hotel' ? 9 : 7), sh = sw / 8;
       const sy = spec.storeys ? H + 0.05 + (kind === 'parking' ? 0.6 : 0) : (H - 0.55 + top) / 2;
       const sx = spec.canopy || spec.car ? (kind === 'warehouse' || kind === 'parking' ? spec.car!.x : d.x) : 0;
-      const y = kind === 'hotel' ? d.h + 1.55 : kind === 'club' ? d.h + 1.55 : sy;
+      const y = kind === 'hotel' ? d.h + 1.55 : clubby(kind) ? d.h + 1.55 : sy;
       box(S, 0x151319, sx, y, ZF + 0.06, sw + 0.2, sh + 0.2, 0.1);
       const N = 16, v1 = 1 - row / N, v0 = 1 - (row + 1) / N;
       SG.setColor(0xffffff);
@@ -455,7 +473,7 @@ export class Venues {
         g.add(pane);
       } else {
         const fr = new GeoBuilder();
-        fr.setColor(kind === 'club' ? 0x15151a : kind === 'warehouse' || kind === 'parking' ? 0x6f7680 : accent);
+        fr.setColor(clubby(kind) ? 0x15151a : kind === 'warehouse' || kind === 'parking' ? 0x6f7680 : accent);
         fr.box(w / 2, d.h / 2, 0, w - 0.02, d.h - 0.02, 0.05, 0, [1, 1, 1, 1, 1, 1]);
         fr.setColor(0xd9c8a0); fr.box(w - 0.12, 1.0, 0.04, 0.03, 0.03, 0.08);
         fr.box(w - 0.12, 1.0, -0.04, 0.03, 0.03, 0.08);
@@ -480,7 +498,7 @@ export class Venues {
     }
     this.group.add(inside);
     const door = plotToWorld(p, d.x, ZF), front = plotToWorld(p, d.x, ZF + 2.5 + (spec.front ?? 0));
-    this.list.push({ kind, name, spec, x: p.x, z: p.z, y: y0, ang: p.ang, door, front, room, inside, leaves, open: 0, staffSpots: fit.staff, staff: null, dance });
+    this.list.push({ kind, name, spec, x: p.x, z: p.z, y: y0, ang: p.ang, door, front, room, inside, leaves, open: 0, staffSpots: fit.staff, staff: null, dance, dancerSpots: fit.dancers ?? [], booth: fit.booth ?? null, dancers: null, vip: null });
   }
 
   private signAtlas() {
@@ -525,6 +543,85 @@ export class Venues {
     });
   }
 
+  private body: DancerBody | null | undefined;
+  /** the private dance in progress, if any (started and ended by the game) */
+  lap: LapDance | null = null;
+
+  /** a strip club's dancers, on the realistic bodies (none without them) */
+  private buildDancers(v: Venue) {
+    const P = CharacterVisual.people;
+    if (!P) return;
+    if (this.body === undefined) this.body = dancerBody(P);
+    v.dancers = [];
+    if (!this.body) return;
+    const bare = settings.bool('gp.nudity');
+    for (const s of v.dancerSpots) {
+      const pw = s.pole ? plotToWorld(v, s.pole.x, s.pole.z) : null;
+      const d = new Dancer(P, this.body, bare, pw);
+      const w = plotToWorld(v, s.x, s.z);
+      d.place(w.x, v.y + s.y, w.z, v.ang + s.a);
+      d.root.visible = false;
+      this.group.add(d.root);
+      v.dancers.push(d);
+    }
+    if (v.booth) {
+      const d = new Dancer(P, this.body, bare);
+      const w = this.vipSpot(v);
+      d.place(w.x, v.y, w.z, w.a);
+      d.root.visible = false;
+      this.group.add(d.root);
+      v.vip = d;
+    }
+  }
+
+  /** where the booth's dancer waits: by the curtain, facing the room */
+  private vipSpot(v: Venue) {
+    const b = v.booth!, w = plotToWorld(v, b.x + 2.2, b.z + 0.7);
+    return { x: w.x, z: w.z, a: v.ang + b.a };
+  }
+
+  /** the booth seat in the world: where the guest's hips go and the way they face */
+  boothSeat(v: Venue) {
+    const b = v.booth!, w = plotToWorld(v, b.x + 0.25, b.z);
+    return { x: w.x, y: v.y, z: w.z, a: v.ang + b.a };
+  }
+
+  /** a strip club booth the player can sit in from here (within reach of its seat), if any */
+  boothNear(x: number, z: number): Venue | null {
+    for (const v of this.list) {
+      if (!v.booth || !v.vip) continue;
+      const s = this.boothSeat(v);
+      if (Math.hypot(x - s.x, z - s.z) < 1.5) return v;
+    }
+    return null;
+  }
+
+  private dancersFrame(v: Venue, dt: number, near: boolean) {
+    const bare = settings.bool('gp.nudity');
+    const all = v.vip ? [...v.dancers!, v.vip] : v.dancers!;
+    for (const d of all) { d.root.visible = v.inside.visible; if (d.topless !== bare) d.setTopless(bare); }
+    if (!near) return;
+    v.dancers!.forEach((d, i) => {
+      const s = v.dancerSpots[i], w = plotToWorld(v, s.x, s.z);
+      d.stage(dt, { x: w.x, y: v.y + s.y, z: w.z, a: v.ang + s.a });
+    });
+    if (v.vip) {
+      const L = this.lap && this.lap.v === v ? this.lap : null;
+      if (L) {
+        const seat = this.boothSeat(v);
+        // walk over first, then dance
+        if (L.t < 0) {
+          const fx = Math.sin(seat.a), fz = Math.cos(seat.a);
+          if (v.vip.walkTo(dt, seat.x + fx * 0.82, seat.z + fz * 0.82, seat.y)) L.t = 0;
+        } else v.vip.lap(dt, seat, L.t);
+      } else {
+        const w = this.vipSpot(v);
+        if (Math.hypot(v.vip.x - w.x, v.vip.z - w.z) > 0.1) v.vip.walkTo(dt, w.x, w.z, v.y);
+        else v.vip.stage(dt, { x: w.x, y: v.y, z: w.z, a: w.a });
+      }
+    }
+  }
+
   /** build every venue's staff while loading, so walking up to a door doesn't stall a frame */
   prebuildStaff() {
     for (const v of this.list) if (!v.staff) this.buildStaff(v);
@@ -560,14 +657,28 @@ export class Venues {
       // staff are animated only close up
       if (v.inside.visible && !v.staff) this.buildStaff(v);
       if (v.staff) for (const c of v.staff) { c.root.visible = v.inside.visible; if (dc < 40) c.animate(dt, 0, false); }
+      if (v.dancerSpots.length && v.inside.visible && !v.dancers) this.buildDancers(v);
+      if (v.dancers) this.dancersFrame(v, dt, dc < 40);
     }
     if (lit) {
       const s = lit.spec, c = plotToWorld(lit, 0, (lit.room.zb + lit.room.zf) / 2);
       this.light.position.set(c.x, lit.y + s.H - 0.6, c.z);
       this.light.color.setHex(s.light);
       this.light.distance = Math.max(s.W, s.D) * 1.1;
-      this.light.intensity = (lit.kind === 'club' ? 6 : 4) * (0.7 + 0.6 * night);
+      this.light.intensity = (clubby(lit.kind) ? 6 : 4) * (0.7 + 0.6 * night);
     } else this.light.intensity = 0;
+    const sp = lit?.dancerSpots[0];
+    if (lit && sp) {
+      const w = plotToWorld(lit, sp.x, sp.z + 1.2);
+      this.stageLight.position.set(w.x, lit.y + lit.spec.H - 0.9, w.z);
+      this.stageLight.intensity = 40;
+      // the booth gets its own glow while a private dance is on
+      if (this.lap && this.lap.v === lit && lit.booth) {
+        const b = plotToWorld(lit, lit.booth.x + 1.2, lit.booth.z);
+        this.stageLight.position.set(b.x, lit.y + 2.6, b.z);
+        this.stageLight.intensity = 22;
+      }
+    } else this.stageLight.intensity = 0;
     return here;
   }
 }

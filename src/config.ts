@@ -471,6 +471,7 @@ export const VENUE_CONFIG = {
     { kind: 'shop', at: [640, 400], name: 'Sunshine Mart' },
     { kind: 'cafe', at: [640, 20], name: 'Café Flamingo' },
     { kind: 'club', at: [600, -320], name: 'Neon Tide' },
+    { kind: 'stripclub', at: [720, 520], alt: [[520, 560], [760, 300], [380, 420], [560, -120], [300, -60], [-150, 300], [120, 480], [-400, -100]], name: 'The Velvet Peach' },
     { kind: 'hotel', at: [470, 200], name: 'Coral Palms Hotel' },
     { kind: 'petrol', at: [420, -220], name: 'Gulf Breeze Gas' },
     { kind: 'apartment', at: [-200, 420], name: 'Biscayne Apartments' },

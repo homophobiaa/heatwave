@@ -30,7 +30,7 @@ export interface AudioFrame {
 
 const ROOM_SPACE: Record<string, SpaceId> = {
   shop: 'shop', petrol: 'shop', cafe: 'cafe', house: 'home', apartment: 'home', hotel: 'hotel',
-  club: 'club', warehouse: 'warehouse', parking: 'parking', garage: 'garage',
+  club: 'club', stripclub: 'club', warehouse: 'warehouse', parking: 'parking', garage: 'garage',
 };
 
 /** footstep bank for a surface (venue floors pass their room kind) */

@@ -635,7 +635,7 @@ export class Game {
   private firstPerson(_dt: number) {
     const shop = !!this.garageAt || !!this.dealerAt;
     const car = this.started && !this.onFoot && this.chase.cockpit && !shop && !this.ownSt.burnt;
-    const foot = this.started && this.onFoot && this.chase.footFP && !shop;
+    const foot = this.started && this.onFoot && this.chase.footFP && !shop && !this.world.venues.lap;
     const v = this.visual;
     if (car && this.cockpitOf !== v) { this.cockpit?.dispose(); this.cockpit = new Cockpit(v); this.cockpitOf = v; this.fpCar = false; }
     if (car !== this.fpCar) {
@@ -651,6 +651,41 @@ export class Game {
       this.foot.visual.root.visible = !foot && this.onFoot;
       this.weapons.muzzleFrom = foot ? (id, out) => this.viewmodel.muzzle(id, out) : undefined;
     }
+  }
+
+  // ---------- private dance ----------
+  /** sit down in a strip club booth: first person from the seat while the booth's dancer dances */
+  private startLap(v: Venue) {
+    const V = this.world.venues, seat = V.boothSeat(v);
+    this.melee.reset();
+    this.weapons.select(null);
+    this.foot.place(seat.x, seat.z, seat.a, seat.y);
+    this.foot.visual.root.visible = false;
+    this.lapYaw = 0; this.lapPitch = 0.1;
+    V.lap = { v, t: -1 };
+    this.toast('PRIVATE DANCE');
+  }
+
+  private endLap() {
+    const V = this.world.venues, L = V.lap;
+    if (!L) return;
+    V.lap = null;
+    // stand up in front of the sofa, facing the room
+    const seat = V.boothSeat(L.v);
+    this.foot.place(seat.x + Math.sin(seat.a) * 1.0, seat.z + Math.cos(seat.a) * 1.0, seat.a, seat.y);
+    this.chase.footYaw = seat.a;
+    this.foot.visual.root.visible = !this.fpFoot;
+  }
+
+  /** the seated view: eye height on the sofa, looking at the dancer, free to look round a little */
+  private lapCamera(_dt: number) {
+    const seat = this.world.venues.boothSeat(this.world.venues.lap!.v);
+    const cam = this.camera;
+    cam.position.set(seat.x + Math.sin(seat.a) * 0.05, seat.y + 1.13, seat.z + Math.cos(seat.a) * 0.05);
+    cam.rotation.set(this.lapPitch, seat.a + Math.PI + this.lapYaw, 0, 'YXZ');
+    if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld();
+    this.foot.visual.root.visible = false;
   }
 
   // ---------- holding the car still (tuning bay, showroom) ----------
@@ -708,6 +743,9 @@ export class Game {
   private dealerAt: Dealer | null = null;
   /** the dealer whose showroom or forecourt the player is in (can press E to browse) */
   private dealerHere: Dealer | null = null;
+  /** a strip club booth within reach, and the private dance in progress (seconds, and the look) */
+  private boothHere: Venue | null = null;
+  private lapYaw = 0; private lapPitch = 0;
   /** the enterable building the player is in (indoor acoustics, lights) */
   indoor: Venue | null = null;
 
@@ -1123,10 +1161,18 @@ export class Game {
       this.chase.lookBack = inp.act('lookBack');
       const lk = inp.look();
       this.lookD.x = lk.x; this.lookD.y = lk.y;
-      if (this.onFoot) this.chase.footLook(lk.x, lk.y);
+      if (this.world.venues.lap) {
+        this.lapYaw = THREE.MathUtils.clamp(this.lapYaw - lk.x * CAMERA_CONFIG.mouseSensitivity, -1.1, 1.1);
+        this.lapPitch = THREE.MathUtils.clamp(this.lapPitch - lk.y * CAMERA_CONFIG.mouseSensitivity, -0.7, 0.4);
+      } else if (this.onFoot) this.chase.footLook(lk.x, lk.y);
       else this.chase.addLook(lk.x, lk.y);
       const yb = !!inp.gamepad?.buttons[3]?.pressed;
-      if (this.dealerHere && inp.actHit('interact')) this.enterDealer(this.dealerHere);
+      const lap = this.world.venues.lap;
+      if (lap) {
+        // any of these gets up from the booth
+        if (inp.actHit('interact') || inp.actHit('enterExit') || inp.actHit('forward') || inp.actHit('back') || inp.actHit('jump') || (yb && !this.ybWas)) this.endLap();
+      } else if (this.boothHere && inp.actHit('interact')) this.startLap(this.boothHere);
+      else if (this.dealerHere && inp.actHit('interact')) this.enterDealer(this.dealerHere);
       else if (inp.actHit('enterExit') || (yb && !this.ybWas)) this.toggleVehicle();
       this.ybWas = yb;
     }
@@ -1158,7 +1204,7 @@ export class Game {
     this.updateHold(dt);
     if (this.car.inWater > 2.2 && !this.onFoot) this.resetToRoad();
     perf.mark('physics');
-    if (this.onFoot && !this.dealerAt) {
+    if (this.onFoot && !this.dealerAt && !this.world.venues.lap) {
       const gp = inp.gamepad;
       let fwd = (inp.act('forward') ? 1 : 0) - (inp.act('back') ? 1 : 0);
       let right = (inp.act('right') ? 1 : 0) - (inp.act('left') ? 1 : 0);
@@ -1203,6 +1249,12 @@ export class Game {
       this.dealerHere = this.world.dealers.update(dt, F, this.onFoot, this.car.speed, this.dealerAt, this.dealerMenu.spinning);
       this.indoor = this.world.venues.update(dt, F, this.onFoot, this.camera.position);
       $('dealer-prompt').classList.toggle('show', this.started && !!this.dealerHere && !this.dealerAt && !this.ownSt.burnt);
+      const L = this.world.venues.lap;
+      this.boothHere = this.started && this.onFoot && !L ? this.world.venues.boothNear(this.foot.x, this.foot.z) : null;
+      if (L) { if (L.t >= 0) L.t += dt; if (L.t > 48) this.endLap(); }
+      const bp = $('booth-prompt');
+      bp.classList.toggle('show', !!this.boothHere || !!L);
+      bp.innerHTML = L ? 'Press <b>E</b> to get up' : 'Press <b>E</b> for a private dance';
     }
     perf.mark('traffic');
     this.traffic.effects(this.fx, dt);
@@ -1242,6 +1294,7 @@ export class Game {
     else if (this.started && this.fpCar) this.chase.updateCockpit(dt, this.car, this.visual.body, this.visual.eye);
     else if (this.started) this.chase.update(dt, this.car);
     if (!this.fpCar && !this.fpFoot) this.chase.thirdPerson();
+    if (this.world.venues.lap) this.lapCamera(dt);
     if (this.fpCar && this.cockpit) {
       const c = this.car;
       this.cockpit.update(dt, { speed: c.speed, rpm: c.rpm, redline: c.C.redline, gear: c.gear, kmh: this.units === 'kmh', night: GLOBAL_UNIFORMS.uNight.value }, this.renderer, this.scene, this.mirrorQ);
@@ -1320,7 +1373,7 @@ export class Game {
   /** nearest nightclub, for its music through the walls */
   private clubDistance(x: number, z: number) {
     let best = 1e9;
-    for (const v of this.world.venues.list) if (v.kind === 'club') best = Math.min(best, Math.hypot(v.door.x - x, v.door.z - z));
+    for (const v of this.world.venues.list) if (v.kind === 'club' || v.kind === 'stripclub') best = Math.min(best, Math.hypot(v.door.x - x, v.door.z - z));
     return best;
   }
 

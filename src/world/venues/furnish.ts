@@ -1,7 +1,7 @@
 import { GeoBuilder } from '../../utils/GeoBuilder';
 import { RNG } from '../../utils/math';
 
-export type VenueKind = 'shop' | 'petrol' | 'cafe' | 'hotel' | 'house' | 'apartment' | 'club' | 'warehouse' | 'parking';
+export type VenueKind = 'shop' | 'petrol' | 'cafe' | 'hotel' | 'house' | 'apartment' | 'club' | 'stripclub' | 'warehouse' | 'parking';
 
 /** the inside of the room in the venue's frame: x across, z towards the street, y up from the floor */
 export interface Room {
@@ -23,6 +23,10 @@ export interface Fit {
   cars: { x: number; z: number; a: number }[];
   /** the animated floor of a club */
   dance?: { x: number; z: number; w: number; d: number };
+  /** a strip club's dancers: where each one works (on a stage or by a pole) and faces */
+  dancers?: { x: number; y: number; z: number; a: number; pole: { x: number; z: number } | null }[];
+  /** a strip club's private booth: where the guest sits, facing a, and where the dancer stands */
+  booth?: { x: number; z: number; a: number };
 }
 
 /** a point of an item placed at (x, z) turned by a: (u across, w forward) */
@@ -269,6 +273,57 @@ export function bar(f: Fit, x: number, z: number, a: number, len: number, neon: 
     const [sx, sz] = P(x, z, a, u, 0.75);
     stool(f, sx, sz, 0.78, 0xb0384f);
   }
+}
+
+/** a chrome dance pole, floor to ceiling, with a base plate */
+export function pole(f: Fit, x: number, y: number, z: number, top: number) {
+  f.B.setColor(0xe8ebef); f.B.cylinder(x, y, z, 0.022, top - y, 12, false);
+  f.B.setColor(0xc9ccd2); f.B.cylinder(x, y, z, 0.12, 0.02, 16); f.B.cylinder(x, top - 0.04, z, 0.1, 0.04, 16);
+  f.col(x, z, 0.06, 0.06, 0, top);
+}
+
+/**
+ * A raised round stage with a runway towards the room, mirrored back wall, edge lights and two
+ * poles. Returns the stage top height.
+ */
+export function stage(f: Fit, x: number, z: number, r: number, run: number, h: number, ceil: number, neon: number) {
+  const { B, G } = f, y = 0.62;
+  // tiered round platform: a dark plinth, a glossy top with an inset ring
+  B.setColor(0x0f0e12); B.cylinder(x, 0, z, r + 0.08, y - 0.04, 40);
+  B.setColor(0x1d1a22); B.cylinder(x, y - 0.04, z, r, 0.04, 40);
+  B.setColor(0x2a2430); B.cylinder(x, y, z, r * 0.62, 0.006, 40);
+  // the runway out to the room, its tip rounded
+  B.setColor(0x0f0e12); B.box(x, (y - 0.04) / 2, z + r + run / 2 - 0.3, 1.5, y - 0.04, run + 0.6);
+  B.setColor(0x1d1a22); B.box(x, y - 0.02, z + r + run / 2 - 0.3, 1.42, 0.04, run + 0.6);
+  B.setColor(0x0f0e12); B.cylinder(x, 0, z + r + run, 1.0, y - 0.04, 28);
+  B.setColor(0x1d1a22); B.cylinder(x, y - 0.04, z + r + run, 0.94, 0.04, 28);
+  // light strips round the edges
+  G.setColor(neon, 2.6);
+  for (let i = 0; i < 48; i++) {
+    const a0 = (i / 48) * Math.PI * 2, a1 = ((i + 1) / 48) * Math.PI * 2;
+    if (Math.abs(Math.sin((a0 + a1) / 2)) < 0.32 && Math.cos((a0 + a1) / 2) > 0) continue; // where the runway leaves
+    const cx = x + Math.sin((a0 + a1) / 2) * (r + 0.085), cz = z + Math.cos((a0 + a1) / 2) * (r + 0.085);
+    G.box(cx, y - 0.1, cz, 0.04, 0.05, (r + 0.085) * (a1 - a0) + 0.01, (a0 + a1) / 2);
+  }
+  for (const s of [-1, 1]) G.box(x + s * 0.76, y - 0.1, z + r + run / 2 - 0.15, 0.02, 0.05, run - 0.3);
+  G.setColor(0xffd9f0, 1.6);
+  for (let k = 0; k < 7; k++) G.cylinder(x + Math.sin(k * 0.9) * 0.7, y - 0.035, z + r + 0.3 + (k * (run - 0.3)) / 6, 0.03, 0.02, 8);
+  // a mirror panel behind the stage and a lighting truss over it
+  ib(B, 0x30343c, x, z - r - 0.35, 0, 0, h * 0.5, 0, r * 2 + 1.2, h * 0.8, 0.04, [0, 0, 1, 0, 0, 0]);
+  B.setColor(0x1b1b20);
+  B.box(x, ceil - 0.35, z, r * 2 + 0.6, 0.08, 0.08); B.box(x, ceil - 0.35, z + r + run * 0.6, 1.6, 0.08, 0.08);
+  for (let i = 0; i < 6; i++) {
+    const lx = x - r + (i * r * 2) / 5;
+    B.setColor(0x15151a); B.box(lx, ceil - 0.5, z + 0.12, 0.22, 0.22, 0.26);
+    G.setColor([0xff2d95, 0xc04dff, 0xff6ab5][i % 3], 2.2); G.cylinder(lx, ceil - 0.65, z + 0.24, 0.08, 0.04, 10);
+  }
+  pole(f, x, y, z, ceil);
+  pole(f, x, y, z + r + run, ceil);
+  // the platform blocks walking; dancers stand on top of it
+  f.col(x, z, r * 0.72, r * 0.72, 0, y);
+  f.col(x, z + r + run / 2 - 0.2, 0.75, run / 2 + 0.3, 0, y);
+  f.col(x, z + r + run, 0.72, 0.72, 0, y);
+  return y;
 }
 
 export function column(f: Fit, x: number, z: number, s: number, h: number, c: number, cap = c) {
@@ -527,6 +582,50 @@ export function furnish(kind: VenueKind, r: Room, f: Fit, accent: number) {
       }
       f.B.setColor(0x9aa0a6); f.B.cylinder(-0.5, h - 0.5, zc - 0.2, 0.02, 0.5, 6, false);
       f.G.setColor(0xe8eef8, 1.4); f.G.cylinder(-0.5, h - 1.0, zc - 0.2, 0.3, 0.5, 14, true, 0.3);
+      break;
+    }
+    case 'stripclub': {
+      const r0 = 2.3, run = 3.2, sz = zb + 3.6;
+      const top = stage(f, 0, sz, r0, run, h, h, 0xff3fa4);
+      f.dancers = [
+        { x: 0, y: top, z: sz + 0.4, a: 0, pole: { x: 0, z: sz } },
+        { x: 0, y: top, z: sz + r0 + run + 0.4, a: 0, pole: { x: 0, z: sz + r0 + run } },
+        { x: -1.3, y: top, z: sz - 0.5, a: 0.45, pole: null },
+      ];
+      // chairs and little tables round the stage rail
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 3; k++) chair(f, s * 1.45, sz + r0 + 0.7 + k * 1.0, -s * Math.PI / 2, 0x6a1438, DARK);
+        for (let k = 0; k < 4; k++) {
+          const ang = -s * (0.5 + k * 0.42);
+          chair(f, Math.sin(ang) * (r0 + 0.75), sz + Math.cos(ang) * (r0 + 0.75) * 0.95, ang + Math.PI, 0x6a1438, DARK);
+        }
+        roundTable(f, s * (hx - 4.0), zf - 3.0, 0.42, 0x111114, 3, 0x6a1438);
+      }
+      bar(f, hx - 1.75, zc + 1.2, -Math.PI / 2, D - 7.5, accent);
+      // the private booth in the back corner: a velvet sofa behind a curtain
+      const bx = -hx + 0.5, bz = zb + 2.4;
+      sofa(f, bx, bz, Math.PI / 2, 2.2, 0x4a0f2a, 0x6e1a3e);
+      rug(f, bx + 1.6, bz, Math.PI / 2, 2.4, 3.0, 0x3a0a20, 0xb8860b);
+      // the curtain hangs from a brass rail, drawn back to leave the way in on the room side
+      for (let w = -2.3; w <= -0.2; w += 0.14) ib(f.B, (Math.round(w / 0.14) & 1) ? 0x5a0f30 : 0x4a0a26, bx + 2.9 + (Math.round(w / 0.14) & 1) * 0.05, bz, 0, 0, h / 2 - 0.25, w, 0.06, h - 0.6, 0.15);
+      ib(f.B, 0x4a0a26, bx + 2.9, bz, 0, 0, h / 2 - 0.25, 1.45, 0.22, h - 0.6, 0.3);
+      ib(f.B, 0xb8860b, bx + 2.9, bz, 0, 0, h - 0.52, -0.4, 0.05, 0.05, 4.0);
+      f.col(bx + 2.9, bz - 1.25, 0.06, 1.1, 0, h);
+      f.col(bx + 2.9, bz + 1.45, 0.12, 0.16, 0, h);
+      f.G.setColor(0xff3fa4, 2.2); f.G.box(-hx + 0.04, 2.2, bz, 0.02, 0.05, 3.0);
+      f.booth = { x: bx + 0.12, z: bz, a: Math.PI / 2 };
+      // a second sofa row along the left wall
+      for (let z = bz + 4.0; z < zf - 2.5; z += 2.7) {
+        sofa(f, -hx + 0.5, z, Math.PI / 2, 2.0, 0x4a0f2a, 0x6e1a3e);
+        lowTable(f, -hx + 1.4, z, Math.PI / 2, 0.8, 0.6, 0x111111, 0.5);
+      }
+      // pink and violet neon round the walls, and a glitter ball over the runway
+      for (const y of [0.9, h - 0.4]) {
+        f.G.setColor(0xff3fa4, 2.4); f.G.box(-hx + 0.04, y, zc + 1.5, 0.02, 0.05, D - 3.4);
+        f.G.setColor(0xa64dff, 2.4); f.G.box(0, y, zb + 0.04, hx * 2 - 0.4, 0.05, 0.02);
+      }
+      f.B.setColor(0x9aa0a6); f.B.cylinder(0, h - 0.5, sz + r0 + run * 0.5, 0.02, 0.5, 6, false);
+      f.G.setColor(0xf2e8ff, 1.4); f.G.cylinder(0, h - 1.0, sz + r0 + run * 0.5, 0.26, 0.5, 14, true, 0.26);
       break;
     }
     case 'warehouse': {
