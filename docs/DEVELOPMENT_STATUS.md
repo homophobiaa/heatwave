@@ -25,6 +25,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >   - Cost, measured in the inspector: 0.03 ms a frame to simulate one body, 0.18 ms including posing the bones; bodies at rest skip both.
 > - **Pedestrians:** walkers with a skinned body fall as ragdolls from car hits, punches, shots and blasts. They get up where they land and walk back to the path. Cheap crowd bodies keep the rod topple. `ctest()` passes (7 rams, 12 approaches, no jumps or pass-through).
 > - **Player:** landing faster than 17 m/s (about a 4.5 m drop) or standing near an explosion knocks the player over. They lie for 1.1 s, get up, and take control again. No shooting, fighting or entering cars while down; none of it in water.
+> - **Walkers avoid each other** (`Life.avoid`, `buildGrid`): a 2 m grid of the walkers within 70 m, rebuilt each frame; each walker checks the 3x3 cells around it, drifts aside from anyone ahead on its line (keeping right when dead on) and pushes apart on contact, at most 0.9 m off its path. Staged head-on meeting: closest 0.02 m without, 0.54 m with (frames checked). `Life.update` timing was 0.55-0.77 ms either way (noise; no measurable cost). `ctest()` passes.
 > - **Dev character inspector** (`/inspect.html`, dev only):
 >   - Body: kind, locomotion speed and direction, clip player, falls.
 >   - Face: expression sliders.
@@ -34,7 +35,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >
 > **Partial / workarounds:** the CMU `Fall_*` takes are a stunt dive and a rug-pull, so falls use the ragdoll instead. Ragdolls collide only with the ground: props, cars and walls are passed through. The 100STYLE backward walk keeps its actor's lowered head.
 >
-> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; walk styles per NPC; body and clothing diversity (MPFB morphs); teeth, expressions and eye gaze; beach-goers being knockable; walker-to-walker avoidance; sphere-cast camera collision; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
+> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; walk styles per NPC; body and clothing diversity (MPFB morphs); teeth, expressions and eye gaze; beach-goers being knockable; sphere-cast camera collision; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
 
 > **CHARACTER OVERHAUL (third session, 2026-12-07; owner's brief "Comprehensive Character System Overhaul"). Progress log; keep it current.** Plan in order: audit -> anatomy/rig/normals/posture -> locomotion -> falls and combat -> camera and clipping -> legacy migration -> faces and secondary motion -> diversity and clothing -> optimise and validate.
 >
@@ -169,7 +170,7 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 - `ctest()` sometimes reports "parked car at 640,-541 became 2 cars" on the first run after a load and passes on the second; it fails the same way on commit 230521d, before first person.
 - First person: a few jagged slivers of body trim can show along the A-pillar from inside; the arms are simple tubes; the mirror shows the world but not your own car's rear.
 - Highway billboards and overhead signs look blank/dark from behind (single-sided faces); seen in the drift screenshot.
-- Walkers step round the on-foot player but not round each other or standing people. Traffic stops for the walker but does not steer around them.
+- Walkers step round the on-foot player and each other (standing people stay put). Traffic stops for the walker but does not steer around them.
 - Guns: no shooting from cars; beach-goers cannot be hit; no bullet decals.
 - Character open-shirt sleeves in a contrasting accent colour can read as slightly puffy at a distance; crowd shadows are cast only by the near and medium LODs.
 - Carjacking has no visible driver; the traffic car simply becomes yours.
