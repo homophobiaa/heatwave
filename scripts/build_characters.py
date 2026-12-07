@@ -105,7 +105,7 @@ ROSTER = {
     'jogger_m': dict(p=M(1.0, 0.52, 0.75, 0.42, 0.56, AFR), skin='young_african_male', hair=('short04', BLACK), brows='eyebrow006', eyes='brown',
                      wear=[(JOG_TOP, ('re', (0.1, 0.45, 0.75))), (JOG_PANTS, ('re', (0.12, 0.12, 0.14))), (SHOES[0], None)]),
     'beach_f': dict(p=M(0.0, 0.5, 0.5, 0.45, 0.5, CAU), skin='young_caucasian_female', tan=(1.0, 0.9, 0.8), hair=('cc_messy_bun', BLONDE), brows='eyebrow002', eyes='blue',
-                    wear=[(BIKINI_TOP, ('re', (0.95, 0.35, 0.3))), (BIKINI_SLIP, ('re', (0.95, 0.35, 0.3))), (FLATS, ('re', (0.9, 0.85, 0.75)))]),
+                    wear=[(BIKINI_TOP, ('flat', (0.95, 0.35, 0.3))), (BIKINI_SLIP, ('flat', (0.95, 0.35, 0.3))), (FLATS, ('re', (0.9, 0.85, 0.75)))]),
     'dress_f': dict(p=M(0.0, 0.68, 0.45, 0.6, 0.52, AFR), skin='middleage_african_female', hair=('afro01', BLACK), brows='eyebrow003', eyes='brown',
                     wear=[(SUMMER, ('re', (0.98, 0.7, 0.2))), (BALLET, ('re', (0.75, 0.55, 0.35)))]),
     'retiree_m': dict(p=M(1.0, 0.9, 0.4, 0.62, 0.45, CAU), skin='old_caucasian_male', hair=('short02', WHITE_H), brows='eyebrow011', eyes='grey',
@@ -417,9 +417,9 @@ def anatomy(px, spec, cid):
     su, vt, vb, ow0, cw0 = SHAPE_UV
     t = (vt - v) / (vt - vb)
     du = np.abs(u - su)
-    ow = ow0 * np.sqrt(np.sin(np.pi * np.clip((t + 0.12) / 1.24, 0, 1))) * (0.8 + 0.3 * np.clip(t, 0, 1))
+    ow = ow0 * np.sqrt(np.clip(np.sin(np.pi * np.clip((t + 0.12) / 1.24, 0, 1)), 0, 1)) * (0.8 + 0.3 * np.clip(t, 0, 1))
     outer = smooth(ow, ow * 0.5, du) * (ow > 1e-5)
-    cw = cw0 * np.sqrt(np.sin(np.pi * np.clip(t, 0, 1))) * (0.7 + 0.5 * np.clip(t, 0, 1))
+    cw = cw0 * np.sqrt(np.clip(np.sin(np.pi * np.clip(t, 0, 1)), 0, 1)) * (0.7 + 0.5 * np.clip(t, 0, 1))
     cleft = smooth(cw + 0.0013, cw * 0.4, du) * smooth(-0.05, 0.04, t) * smooth(1.05, 0.96, t)
     hood = np.exp(-(((u - su) / 0.0026) ** 2 + ((v - vt + 0.0015) / 0.0035) ** 2))
     crest = np.exp(-((du - ow * 0.45) / (ow * 0.25 + 1e-4)) ** 2) * outer
@@ -445,9 +445,39 @@ def anatomy(px, spec, cid):
     hc = np.array(spec['hair'][1], np.float32) * shade[..., None]
     out = out * (1 - hair[..., None]) + hc * hair[..., None]
     px = px.copy()
+    # (sin(pi) comes out a hair below zero in float32: a NaN here once saved as a black patch)
+    bad = int(np.isnan(out).sum())
+    if bad: raise SystemExit(f'anatomy: {bad} NaN texels')
     px[y0:y1, x0:x1, :3] = np.clip(out, 0, 1)
     print('  anatomy painted', (x1 - x0), 'x', (y1 - y0), 'texels, hair', groom)
     return px
+
+# pieces fitted partly to MakeHuman's groin helper, which stands out in front of a woman's body:
+# shrink-wrapped onto the skin instead
+SNUG = {BIKINI_SLIP}
+
+def snug(body, meshes, spec, offset=0.003):
+    """wrap SNUG pieces onto the body's surface (the whole body, before any garment cuts it away)"""
+    pieces = [o for o in meshes if kind(o) == 'clothes' and garment(o, spec) in SNUG]
+    if not pieces: return
+    masks = [m for m in body.modifiers if m.type == 'MASK']
+    was = [m.show_viewport for m in masks]
+    for m in masks: m.show_viewport = False
+    dg = bpy.context.evaluated_depsgraph_get(); dg.update()
+    skin = bpy.data.objects.new('skin_tmp', bpy.data.meshes.new_from_object(body.evaluated_get(dg)))
+    skin.matrix_world = body.matrix_world.copy()
+    bpy.context.scene.collection.objects.link(skin)
+    for m, w in zip(masks, was): m.show_viewport = w
+    for o in pieces:
+        before = np.array([tuple(o.matrix_world @ v.co) for v in o.data.vertices])
+        bpy.context.view_layer.objects.active = o
+        sw = o.modifiers.new('snug', 'SHRINKWRAP')
+        sw.target = skin; sw.wrap_method = 'NEAREST_SURFACEPOINT'; sw.wrap_mode = 'ABOVE_SURFACE'; sw.offset = offset
+        bpy.ops.object.modifier_move_to_index(modifier='snug', index=0)
+        bpy.ops.object.modifier_apply(modifier='snug')
+        after = np.array([tuple(o.matrix_world @ v.co) for v in o.data.vertices])
+        print('  snug', o.name, 'moved up to', round(float(np.linalg.norm(after - before, axis=1).max()), 4), 'm')
+    bpy.data.objects.remove(skin)
 
 def keep_below(body, meshes, spec):
     """under skirts and dresses, keep the body from the crotch down (their masks would cut it away)"""
@@ -497,7 +527,8 @@ def recolor(px, how):
     sel = px[..., 3] > 0.5
     ref = np.percentile(lum[sel], 80) if sel.any() else 1.0
     shade = np.clip(lum / max(ref, 1e-3), 0, 1.25)[..., None]
-    px[..., :3] = np.clip(rgb * shade, 0, 1)
+    # 'flat': one colour over a two-tone print (the bikini's black panels would go maroon), a hint of its shading kept
+    px[..., :3] = np.clip(rgb * (0.88 + 0.12 * np.minimum(shade, 1)) if mode == 'flat' else rgb * shade, 0, 1)
     return px
 
 def tiles(n, size):
@@ -561,6 +592,7 @@ def build(cid, spec):
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
     face_deltas(next(o for o in meshes if kind(o) == 'body'))
     proxy_deltas(next(o for o in meshes if kind(o) == 'body'), [o for o in meshes if kind(o) in ('teeth', 'tongue')])
+    snug(next(o for o in meshes if kind(o) == 'body'), meshes, spec)
     keep_below(next(o for o in meshes if kind(o) == 'body'), meshes, spec)
     # bake shape keys and the clothes' body masks, keep the armature deform
     for o in meshes:
