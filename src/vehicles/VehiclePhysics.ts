@@ -386,7 +386,9 @@ export class VehiclePhysics {
     const vLatF = this.vLat + this.yawRate * a; // yaw rate positive = turning left (heading increases)
     const vLatR = this.vLat - this.yawRate * b;
     // note: local +x is left; positive yaw rotates fwd toward +x (left)
-    const slipF = Math.atan2(vLatF, vEps) - this.steer * sgn;
+    // a turned tyre only makes side force once it rolls: without this, steering at a standstill shoved the nose round
+    const bite = pb ? 1 : smooth01(Math.hypot(this.vx, this.vz) / C.steerBiteSpeed);
+    const slipF = Math.atan2(vLatF, vEps) - this.steer * sgn * bite;
     const slipR = Math.atan2(vLatR, vEps);
     this.frontSlip = slipF;
     this.rearSlip = slipR;

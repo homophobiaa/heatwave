@@ -67,6 +67,7 @@ export const CAR_CONFIG = {
   handbrakeRearGrip: 0.5,
   powerOversteer: 0.32, // how much longitudinal load eats rear lateral grip
   lowSpeedBlend: 4.5, // m/s under which kinematic steering blends in
+  steerBiteSpeed: 1.2, // m/s by which a turned front tyre pushes sideways in full: standing still it only scrubs, so steering alone cannot turn the car
 
   // steering
   maxSteerLow: 0.62,
