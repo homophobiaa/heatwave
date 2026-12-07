@@ -23,6 +23,8 @@ interface Ped {
   panic: number;
   /** walking back to the path after a dive: seconds left and where the dive ended */
   ret: number; rx: number; rz: number;
+  /** sidestep: how far the player's body has pushed them off their path (eases back) */
+  sx: number; sz: number;
   /** health against fists (restored on getting up) and seconds left stumbling from a punch */
   hp: number; hurt: number;
   /** men may fight back: seconds left fighting, punch progress (-1 none), pause before the next, landed yet */
@@ -54,6 +56,8 @@ interface BeachGoer {
 /** beach-goers get skinned bodies under keys from here up (walkers use their own index) */
 const BEACH_KEY = 1 << 20;
 /** beach chair seat height (m); the sitter's hips rest on it */
+/** a walker and the on-foot player keep BUMP_R (m) apart; a sidestep eases back at BUMP_RETURN (1/s) */
+const BUMP_R = 0.6, BUMP_RETURN = 1.2;
 /** people glance at the player within GLANCE_DIST (m) and GLANCE_CONE (rad either side), turning the head up to GLANCE_TURN */
 const GLANCE_DIST = 7, GLANCE_CONE = 1.9, GLANCE_TURN = 1.1;
 const SEAT = 0.42;
@@ -98,7 +102,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.05, 1.45), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.05, 1.45), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, sx: 0, sz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
     }
     // beach-goers: sunbathers on towels, people in beach chairs, people looking out to sea and
     // groups standing and talking (the sea is to the east: heading pi/2 faces it)
@@ -606,6 +610,30 @@ export class Life {
   private px = 0;
   private pz = 0;
 
+  /**
+   * Keep a walker out of the on-foot player's body: the overlap goes into a sideways step that
+   * eases back to the path once they are past. Returns the speed the legs should step at while being pushed.
+   */
+  private sidestep(p: Ped, px: number, pz: number, dt: number) {
+    let push = 0;
+    const dx = p.x + p.sx - px, dz = p.z + p.sz - pz, d = Math.hypot(dx, dz);
+    if (d < BUMP_R) {
+      // sideways to their walk (pushing them back would only hold them up): round the side they
+      // are already on
+      const nx = Math.cos(p.ang), nz = -Math.sin(p.ang);
+      const side = dx * nx + dz * nz >= 0 ? 1 : -1, k = BUMP_R - d;
+      p.sx += nx * side * k; p.sz += nz * side * k;
+      push = k / Math.max(dt, 1e-3);
+    }
+    if (p.sx || p.sz) {
+      p.x += p.sx; p.z += p.sz;
+      const f = Math.exp(-dt * BUMP_RETURN);
+      p.sx *= f; p.sz *= f;
+      if (Math.abs(p.sx) + Math.abs(p.sz) < 1e-3) p.sx = p.sz = 0;
+    }
+    return Math.min(1.6, push);
+  }
+
   /** pose a beach-goer's skinned body: lying on a towel, sitting in a chair, or standing */
   private driveBeach(h: Human, b: BeachGoer, dt: number, d2: number, t: number) {
     let y = b.y;
@@ -688,7 +716,7 @@ export class Life {
       const d2 = dxp * dxp + dzp * dzp;
       if (d2 > this.farDist * this.farDist && p.flee <= 0) {
         // far away: cheap update, hide, forget any knock-down
-        p.down = 0; p.fall = 0; p.panic = 0; p.fight = 0;
+        p.down = 0; p.fall = 0; p.panic = 0; p.fight = 0; p.sx = p.sz = 0;
         p.s += p.dir * p.speed * dt;
         if (p.s < 0 || p.s > p.e.length) { p.dir *= -1; p.s = Math.max(0, Math.min(p.e.length, p.s)); }
         const pt = this.net.pointAt(p.e, p.s);
@@ -795,6 +823,8 @@ export class Life {
           if (Math.hypot(bx, bz) > 0.05) { p.ang = Math.atan2(-bx, -bz); v = Math.max(v, 2.2); }
           p.ret -= dt;
         }
+        // bumped by the player on foot: step aside, then drift back to the path
+        if (!car) v = Math.max(v, this.sidestep(p, px, pz, dt));
         // react to the player car
         if (car && d2 < 196) this.carCheck(i, car);
       }
