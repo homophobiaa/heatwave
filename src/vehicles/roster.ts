@@ -170,7 +170,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'xr5', make: 'AMW', model: 'XR5', class: 'suv', price: 72000,
     blurb: 'A big, plush, fast family SUV with a turbo six and the badge the neighbours notice.',
-    shape: body('suv', 4.92, 2.0, 1.75, 2.98, 0.39, { sill: 0.45, tail: 1.17, deck: 1.2, nose: 0.98, hood: 1.14, belt: 1.2, cabinFront: 1.16, cabinRear: -2.24, windshield: 0.72, fastback: 0.25, style: { front: 'kidney', head: 'slim', rear: 'vertical', brightTrim: true, exhaust: 2, kidney: 2.2, rails: true } }),
+    shape: body('suv', 4.935, 2.0, 1.745, 2.99, 0.379, { baked: 'x5', frontAxle: 1.592, rearAxle: -1.4, track: 1.673, sill: 0.45, tail: 1.17, deck: 1.2, nose: 0.98, hood: 1.14, belt: 1.2, cabinFront: 1.16, cabinRear: -2.24, windshield: 0.72, fastback: 0.25, style: { front: 'kidney', head: 'slim', rear: 'vertical', brightTrim: true, exhaust: 2, kidney: 2.2, rails: true } }),
     spec: { mass: 2260, frontWeight: 0.52, cgHeight: 0.7, powerKw: 280, torqueNm: 520, curve: 'turbo', idleRpm: 650, redline: 6500, gears: AT8, finalDrive: 3.15, shiftTime: 0.2, drive: 'AWD', frontShare: 0.4, topSpeed: 250, mu: 1.0, brakeG: 0.98, steer: 0.57, downforce: 0.3, roll: 1.7, drift: 0.3, tc: 0.9 },
     audio: eng(6, 'I', 'turbo', 650, 6500),
     traffic: { weight: 4, districts: { residential: 1.3, marina: 1.6, beach: 1.3 }, paints: LUXURY, customChance: 0.05 },
