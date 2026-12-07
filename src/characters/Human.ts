@@ -66,6 +66,11 @@ export class Human {
   pitch = 0; kick = 0; lookYaw = 0;
   /** 0..1 a procedural kick of the right leg (raised, then snapped out) */
   legKick = 0;
+  /**
+   * 0..1 how far each hand's fingers close (the clips keep hands open): around a grip at 1, a
+   * fist a little past it. Bends every finger's three joints about the knuckle line.
+   */
+  curlL = 0; curlR = 0;
   /** ground height under a point, for foot placement (null: no foot IK) */
   ground: ((x: number, z: number) => number) | null = null;
   private ikPelvis = 0;
@@ -283,7 +288,7 @@ export class Human {
   }
 
   private procedural() {
-    if (!this.pitch && !this.kick && this.legKick <= 0 && !this.lookYaw) return;
+    if (!this.pitch && !this.kick && this.legKick <= 0 && !this.lookYaw && this.curlL < 0.01 && this.curlR < 0.01) return;
     this.root.updateMatrixWorld(true);
     const rq = this.root.getWorldQuaternion(_rq);
     const right = _v3.copy(X).applyQuaternion(rq);
@@ -305,11 +310,38 @@ export class Human {
       // knee folded on the way up, straight at full extension
       ca.updateMatrixWorld(true); this.turn(ca, right, 1.6 * Math.sin(Math.PI * Math.min(1, k)) * (1 - k));
     }
+    if (this.curlR >= 0.01) this.curl('r', this.curlR);
+    if (this.curlL >= 0.01) this.curl('l', this.curlL);
     if (this.lookYaw) {
       const up = _v2.copy(Y).applyQuaternion(rq);
       const nk = this.bone('neck_01'), hd = this.bone('head');
       if (nk) { nk.updateMatrixWorld(true); this.turn(nk, up, this.lookYaw * 0.4); }
       if (hd) { hd.updateMatrixWorld(true); this.turn(hd, up, this.lookYaw * 0.6); }
+    }
+  }
+
+  private static FINGERS = ['index', 'middle', 'ring', 'pinky'];
+  /** per finger joint (base, middle, tip): radians at curl 1 */
+  private static CURL = [0.95, 1.25, 0.8];
+  /**
+   * Close one hand's fingers. The knuckle line (index base minus pinky base) is the bend axis;
+   * positive about it closes a right hand and negative a left one (measured on the skeleton).
+   */
+  private curl(side: 'l' | 'r', k: number) {
+    const ib = this.bone(`index_01_${side}`), pb = this.bone(`pinky_01_${side}`);
+    if (!ib || !pb) return;
+    ib.getWorldPosition(_pa); pb.getWorldPosition(_pb);
+    const axis = _ax.copy(_pa).sub(_pb).normalize();
+    const sign = side === 'r' ? 1 : -1;
+    for (const f of Human.FINGERS) {
+      for (let j = 0; j < 3; j++) {
+        const b = this.bone(`${f}_0${j + 1}_${side}`);
+        if (!b) break;
+        b.updateMatrixWorld(true);
+        // the little finger closes a touch more, the index a touch less (it sits on the trigger)
+        const w = f === 'index' ? 0.85 : f === 'pinky' ? 1.08 : 1;
+        this.turn(b, axis, sign * Human.CURL[j] * k * w);
+      }
     }
   }
 

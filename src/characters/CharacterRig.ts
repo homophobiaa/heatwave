@@ -11,8 +11,12 @@ import type { People, PersonKind } from './people';
 /**
  * Where a held gun sits on the skinned right hand, and the reload prop on the left: position (m)
  * and rotation (rad, XYZ) in hand-bone space (+Y runs along the hand towards the fingers).
+ * GRIP.r was solved from the pistol aim pose (handle at the palm centre, nudged to the palm side;
+ * barrel along the forearm, slide up), not tuned by eye. GRIP.l is still the first guess.
  */
-export const GRIP = { r: { pos: [0.035, 0.09, 0.02], rot: [-Math.PI / 2, 0, Math.PI / 2] }, l: { pos: [-0.03, 0.09, 0.02], rot: [-Math.PI / 2, 0, -Math.PI / 2] } };
+export const GRIP = { r: { pos: [-0.0321, 0.0507, -0.0082], rot: [-1.665, -0.159, -2.816] }, l: { pos: [-0.03, 0.09, 0.02], rot: [-Math.PI / 2, 0, -Math.PI / 2] } };
+/** gun models are built 1.3x for the blocky body; on a realistic hand they are shown at this size */
+const SKINNED_GUN_SCALE = 0.9 / 1.3;
 
 /** the player's look: pink shirt, cream trousers, shades (the game's established outfit) */
 export const PLAYER_LOOK: Look = {
@@ -191,6 +195,8 @@ export class CharacterVisual {
     };
     set(this.hand, 'hand_r', GRIP.r);
     set(this.offHand, 'hand_l', GRIP.l);
+    this.hand.scale.setScalar(SKINNED_GUN_SCALE);
+    this.offHand.scale.setScalar(SKINNED_GUN_SCALE);
     h.update(0);
   }
 
@@ -247,6 +253,10 @@ export class CharacterVisual {
     }
     this.offHand.visible = !!rp && rp.carry && rw > 0.3;
     h.kick = this.kick;
+    // the clips keep hands open: close the gun hand around the grip, and both into fists on guard
+    const fist = Math.min(1, this.guard * 1.15);
+    h.curlR = this.weapon ? 1 : fist;
+    h.curlL = this.weapon ? (rp && rp.carry && rw > 0.3 ? 0.55 : 0) : fist;
     h.ground = CharacterVisual.ground && !airborne && climb < 0 ? this.groundFn : null;
     h.update(dt);
   }
