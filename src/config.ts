@@ -564,3 +564,23 @@ export const AUDIO_CONFIG = {
   /** club music tempo (bpm) */
   clubBpm: 122,
 };
+
+/**
+ * Faces (morph targets from scripts/build_characters.py):
+ * - moods: how much of each shape anger, fear and surprise use (the shapes sum, up to `shapeMax`:
+ *   MakeHuman's units are gentle, so past 1 they overdrive);
+ *   rise / fall: how fast a mood comes on and fades (1/s, exponential);
+ * - gaze: the eyes turn up to `gazeMax` rad towards what a person looks at and give up past
+ *   `gazeGiveUp`; with nothing to look at they wander (a new small offset every `wanderMin` +
+ *   random `wanderVar` s, up to `wanderYaw` / `wanderPitch` rad).
+ */
+export const FACE_CONFIG = {
+  moods: {
+    anger: { brow_down: 1.7, squint: 0.8, snarl: 0.3, press: 0.8, frown: 0.9 },
+    fear: { brow_inner: 1.6, brow_up: 0.5, eyes_wide: 1.4, stretch: 0.8, jaw: 0.3 },
+    surprise: { brow_up: 1.6, eyes_wide: 1.3, jaw: 0.6 },
+  } as Record<'anger' | 'fear' | 'surprise', Record<string, number>>,
+  shapeMax: 1.7, rise: 9, fall: 1.2,
+  gazeMax: 0.5, gazeGiveUp: 1.4,
+  wanderMin: 0.4, wanderVar: 2.4, wanderYaw: 0.16, wanderPitch: 0.06,
+};

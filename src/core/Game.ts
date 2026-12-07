@@ -1247,6 +1247,9 @@ export class Game {
       const fighting = M.move !== null;
       this.foot.update(Math.min(dt, 0.05), { fwd, right, sprint: sprint && !aiming && !fighting, jump: jump && !fighting, aim: aiming, crouch, face: M.face ?? M.lockYaw ?? (this.chase.footFP || (M.guard > 0.5 && !M.move && this.input.act('guard')) ? this.chase.footYaw : null) }, this.chase.footYaw, obstacles);
       }
+      // the player's face: scared on the ground, set hard while fighting or taking aim
+      const pf = this.foot.visual.human;
+      if (pf) { pf.mood.fear = this.foot.down ? 1 : 0; pf.mood.anger = !this.foot.down && (this.weapons.aiming || this.melee.move !== null || this.melee.guard > 0.5) ? 0.8 : 0; }
     }
 
     perf.mark('player');
@@ -1297,6 +1300,7 @@ export class Game {
       const cp = this.camera.position, f = this.foot;
       ph.inst.mesh.visible = !(this.onFoot && Math.hypot(cp.x - f.x, cp.z - f.z) < PLAYER_CAM_HIDE && cp.y > f.y - 0.1 && cp.y < f.y + 1.95);
     }
+    this.world.life.playerHead = this.onFoot ? this.foot.y + 1.6 : this.car.y + 1.1;
     this.world.life.update(dt, P.x, P.z, carBox, GLOBAL_UNIFORMS.uTime.value);
     perf.mark('pedestrians');
 

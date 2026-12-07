@@ -77,6 +77,8 @@ const AVOID_R = 0.55, AVOID_AHEAD = 2.6, AVOID_LANE = 0.62, AVOID_DRIFT = 0.5, A
 const cellKey = (cx: number, cz: number) => (cx & 0xffff) | ((cz & 0xffff) << 16);
 /** people glance at the player within GLANCE_DIST (m) and GLANCE_CONE (rad either side), turning the head up to GLANCE_TURN */
 const GLANCE_DIST = 7, GLANCE_CONE = 1.9, GLANCE_TURN = 1.1;
+/** the eyes follow the player further out than the head turns (m) */
+const EYE_DIST = 12;
 const SEAT = 0.42;
 /** where a sitter's pelvis goes along the chair (chair-local z, forward +): just ahead of the backrest */
 const SIT_HIP_Z = -0.1;
@@ -122,6 +124,8 @@ export class Life {
   onPlayerHit?: (dx: number, dz: number, force: number) => void;
   /** the player has a gun out: fighters back off and run */
   playerArmed = false;
+  /** height of the player's head (m), for the townspeople's eyes */
+  playerHead = 1.6;
 
   build(count = 950) {
     const r = this.rng;
@@ -714,9 +718,15 @@ export class Life {
       const vis = !this.frustum || this.frustum.intersectsSphere(this.sph.set(this.tmpV.set(p.x, p.y + 0.5, p.z), 2.6));
       h.root.visible = vis;
       h.inst.mesh.visible = !this.camInside(p.x, p.y, p.z, true);
+      h.mood.fear = 1; h.mood.anger = 0; h.gaze = null;
       return;
     }
     const down = p.down > 0 || p.fall > 0.02;
+    // the face: scared when down or running, angry when fighting, startled when just hit
+    h.mood.fear = down || p.flee > 0 || p.panic > 0 ? 1 : 0;
+    h.mood.anger = p.fight > 0 ? 1 : 0;
+    h.mood.surprise = p.hurt > 0 ? 1 : 0;
+    this.eyesOn(h, p.x, p.y, p.z, !down);
     let x = p.x, z = p.z;
     if (down) {
       if (p.down > 0) {
@@ -770,6 +780,12 @@ export class Life {
    * the player is close and in front of them (fading in with distance and out towards the side,
    * so the head never snaps).
    */
+  private eyesOn(h: Human, x: number, y: number, z: number, can: boolean) {
+    const d = Math.hypot(this.px - x, this.pz - z);
+    if (!can || d > EYE_DIST || d < 0.3 || Math.abs(this.playerHead - y) > 6) h.gaze = null;
+    else h.lookAt(this.px, this.playerHead, this.pz);
+  }
+
   private glance(x: number, z: number, ang: number, can: boolean, idle: number) {
     if (!can) return idle;
     const dx = this.px - x, dz = this.pz - z, d = Math.hypot(dx, dz);
@@ -883,6 +899,8 @@ export class Life {
     // face-down bodies are turned round so they too reach back from the feet onto the towel
     h.root.rotation.set(0, b.act === 'front' ? b.ang + Math.PI : b.ang, 0, 'YXZ');
     h.lookYaw = 0;
+    h.mood.fear = b.down > 0 ? 1 : 0;
+    this.eyesOn(h, b.x, b.y, b.z, !b.lying && b.down <= 0);
     let fwd = 0;
     if (b.lying) {
       // a held moment of the standing idle, laid down: the arms rest along the body. The body

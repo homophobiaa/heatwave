@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { People, PersonInstance, PersonKind, Motion } from './people';
+import { FACE_CONFIG } from '../config';
 
 /**
  * Poses one person every frame from the shared motions:
@@ -20,6 +21,9 @@ interface Base { motion: Motion | null; time: number; rate: number; loop: boolea
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 // scratch for the procedural and IK passes (kept out of the per-frame path's allocations)
 const _rq = new THREE.Quaternion(), _fq = new THREE.Quaternion(), _lq = new THREE.Quaternion();
+const _ef = new THREE.Vector3(), _ed = new THREE.Vector3(), _ea = new THREE.Vector3(), _eq = new THREE.Quaternion();
+const MOODS = ['anger', 'fear', 'surprise'] as const;
+export type Mood = (typeof MOODS)[number];
 const _pa = new THREE.Vector3(), _pb = new THREE.Vector3(), _pc = new THREE.Vector3(), _ax = new THREE.Vector3(), _to = new THREE.Vector3(), _tg = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
@@ -107,7 +111,17 @@ export class Human {
   private blinkIn = 1 + Math.random() * 4;
   private blinkT = -1;
   private talkT = Math.random() * 10;
-  private face: { inf: number[]; l: number; r: number; m: number; s: number } | null = null;
+  private face: { inf: number[]; l: number; r: number; m: number; s: number; extra: number[]; mix: [number, number][][] } | null = null;
+  /** how angry, scared and surprised the face should look (0..1, set by callers; the face eases there) */
+  mood: Record<Mood, number> = { anger: 0, fear: 0, surprise: 0 };
+  private moodNow: Record<Mood, number> = { anger: 0, fear: 0, surprise: 0 };
+  /** a world point the eyes look at, or null to let them wander about straight ahead */
+  gaze: THREE.Vector3 | null = null;
+  private gazeV = new THREE.Vector3();
+  /** point the eyes at a world point (sets `gaze`) */
+  lookAt(x: number, y: number, z: number) { this.gaze = this.gazeV.set(x, y, z); }
+  private eyeI: number[] | null = null;
+  private wanderT = 0; private wanderY = 0; private wanderP = 0;
   /** walking backwards: the stepping clips run in reverse, so the feet keep pace going back */
   back = false;
   /**
@@ -509,6 +523,7 @@ export class Human {
     this.expressions(dt);
     this.relaxHands();
     this.procedural();
+    this.eyes(dt);
     // feet need world positions; without them the renderer updates the matrices before drawing
     if (this.ground || this.footLock) {
       this.inst.root.updateMatrixWorld(true);
@@ -618,8 +633,11 @@ export class Human {
   private expressions(dt: number) {
     if (this.face === null) {
       const m = this.inst.mesh, d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
-      if (!d || !inf || d.blink_l === undefined) { this.face = { inf: [], l: -1, r: -1, m: -1, s: -1 }; return; }
-      this.face = { inf, l: d.blink_l, r: d.blink_r, m: d.mouth ?? -1, s: d.smile ?? -1 };
+      if (!d || !inf || d.blink_l === undefined) { this.face = { inf: [], l: -1, r: -1, m: -1, s: -1, extra: [], mix: [] }; return; }
+      // the mood shapes (older builds have none: then moods change nothing)
+      const mix = MOODS.map((k) => Object.entries(FACE_CONFIG.moods[k]).filter(([n]) => d[n] !== undefined).map(([n, v]) => [d[n], v] as [number, number]));
+      const extra = [...new Set(mix.flat().map(([i]) => i))];
+      this.face = { inf, l: d.blink_l, r: d.blink_r, m: d.mouth ?? -1, s: d.smile ?? -1, extra, mix };
     }
     const f = this.face;
     if (f.l < 0) return;
@@ -642,12 +660,60 @@ export class Human {
       mo = talking * phrase * Math.max(0, 0.5 * Math.sin(t * 13) + 0.35 * Math.sin(t * 7.3 + 1) + 0.1) * MOUTH_OPEN;
     }
     if (f.m >= 0) f.inf[f.m] += (mo - f.inf[f.m]) * (1 - Math.exp(-dt * 25));
-    if (f.s >= 0) f.inf[f.s] = this.smile;
+    // moods: come on fast, fade slowly; the strongest one also wipes the resting smile
+    let strongest = 0;
+    for (let k = 0; k < MOODS.length; k++) {
+      const m = MOODS[k], want = Math.min(1, Math.max(0, this.mood[m])), cur = this.moodNow[m];
+      this.moodNow[m] = cur + (want - cur) * (1 - Math.exp(-dt * (want > cur ? FACE_CONFIG.rise : FACE_CONFIG.fall)));
+      strongest = Math.max(strongest, this.moodNow[m]);
+    }
+    for (const i of f.extra) f.inf[i] = 0;
+    if (strongest > 0.003) {
+      for (let k = 0; k < MOODS.length; k++) {
+        const w = this.moodNow[MOODS[k]];
+        if (w > 0.003) for (const [i, v] of f.mix[k]) f.inf[i] = Math.min(FACE_CONFIG.shapeMax, f.inf[i] + w * v);
+      }
+    }
+    if (f.s >= 0) f.inf[f.s] = this.smile * (1 - strongest);
     if (this.faceOverride) {
       const d = this.inst.mesh.morphTargetDictionary!;
       for (const [k, v] of this.faceOverride) if (d[k] !== undefined) f.inf[d[k]] = v;
     }
   }
+  /**
+   * The eyes (the eye_l / eye_r bones the build adds): towards `gaze` when a turn of the eyes can
+   * reach it, otherwise small wandering glances about straight ahead. Each eye bone points its +Y
+   * axis along the line of sight.
+   */
+  private eyes(dt: number) {
+    if (this.eyeI === null) this.eyeI = ['eye_l', 'eye_r'].map((n) => this.bi.get(n)).filter((i): i is number => i !== undefined);
+    if (!this.eyeI.length) return;
+    const F = FACE_CONFIG;
+    this.wanderT -= dt;
+    if (this.wanderT <= 0) {
+      this.wanderT = F.wanderMin + Math.random() * F.wanderVar;
+      this.wanderY = (Math.random() * 2 - 1) * F.wanderYaw;
+      this.wanderP = (Math.random() * 2 - 1) * F.wanderPitch;
+    }
+    for (const i of this.eyeI) {
+      const b = this.bones[i];
+      b.quaternion.fromArray(this.bindQ, i * 4);
+      b.updateWorldMatrix(true, false);
+      const f = _ef.set(0, 1, 0).applyQuaternion(b.getWorldQuaternion(_eq));
+      let k = 1;
+      if (this.gaze) {
+        const d = _ed.copy(this.gaze).sub(b.getWorldPosition(_ea)).normalize();
+        const ang = f.angleTo(d);
+        if (ang < F.gazeGiveUp && ang > 1e-3) {
+          this.turn(b, _ea.crossVectors(f, d).normalize(), Math.min(ang, F.gazeMax));
+          k = 0.25;   // locked on: only a flicker of wandering
+        }
+      }
+      this.turn(b, Y, this.wanderY * k);
+      this.turn(b, _ea.crossVectors(f, Y).normalize(), -this.wanderP * k);
+    }
+  }
+
   /** dev: morph influences forced each frame (the inspector's face sliders) */
   faceOverride: Map<string, number> | null = null;
 

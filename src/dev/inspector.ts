@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { People } from '../characters/people';
 import { CharacterVisual } from '../characters/CharacterRig';
-import { Human } from '../characters/Human';
+import { Human, type Mood } from '../characters/Human';
 import type { WeaponId } from '../config';
 import { installAnimImport } from './animImport';
 import { Fall } from '../characters/Ragdoll';
@@ -22,6 +22,7 @@ const S = {
   speed: 0, dir: 0, turn: 0, weapon: 'none' as WeaponId | 'none', aim: 0, pitch: 0, crouch: 0,
   ground: 'flat' as 'flat' | 'slope' | 'kerb', light: 'noon', skeleton: false, collision: false, feet: true,
   faceOn: false, face: {} as Record<string, number>, lod: -1,
+  mood: { anger: 0, fear: 0, surprise: 0 } as Record<Mood, number>, gazeCam: false,
   /** scripted movement profile: speed over time (s, m/s) pairs; empty = sliders */
   profile: [] as [number, number][], profileT: 0,
 };
@@ -220,6 +221,8 @@ function step(dt: number) {
     human.update(dt);
   }
   human.faceOverride = S.faceOn ? new Map(Object.entries(S.face)) : null;
+  Object.assign(human.mood, S.mood);
+  human.gaze = S.gazeCam ? camera.position : null;
   vis.root.updateMatrixWorld(true);
   recordFeet(dt);
 }
@@ -293,7 +296,7 @@ function buildPanel() {
     return r;
   };
   const button = (label: string, on: () => void, active = false) => { const b = document.createElement('button'); b.textContent = label; b.onclick = on; if (active) b.className = 'on'; panel.appendChild(b); return b; };
-  const toggle = (label: string, key: 'skeleton' | 'collision' | 'feet' | 'faceOn' | 'loop' | 'paused', after?: () => void) => button(label, () => { (S as any)[key] = !S[key]; after?.(); buildPanel(); }, !!S[key]);
+  const toggle = (label: string, key: 'skeleton' | 'collision' | 'feet' | 'faceOn' | 'gazeCam' | 'loop' | 'paused', after?: () => void) => button(label, () => { (S as any)[key] = !S[key]; after?.(); buildPanel(); }, !!S[key]);
 
   h3('Character');
   const kinds = people ? [...(people.player ? ['player'] : []), ...people.kinds.map((k) => k.id)] : [];
@@ -349,6 +352,8 @@ function buildPanel() {
   button('clear trail', () => { trailN = 0; footHist.length = 0; });
   if (human) {
     h3('Face');
+    for (const k of ['anger', 'fear', 'surprise'] as Mood[]) range(k, 0, 1, 0.05, S.mood[k], (v) => (S.mood[k] = v));
+    toggle('eyes on camera', 'gazeCam');
     toggle('override', 'faceOn');
     for (const k of Object.keys(human.inst.mesh.morphTargetDictionary ?? {})) range(k, 0, 1, 0.05, S.face[k] ?? 0, (v) => (S.face[k] = v));
   }
