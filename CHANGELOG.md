@@ -15,6 +15,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - On first launch the game picks a graphics preset to suit your PC (Low for older laptops, Medium for most integrated graphics), which you can change in the menu.
 - On Low, parked and traffic cars use their simpler model, which makes loading much faster (about 18 s down to 10 s on a fast PC).
 - Lower presets draw distant pedestrians, bushes and hedges less far, and garage mechanics are no longer drawn from across the map: frames are about 10–15% quicker.
+- Car bodies are now built on several CPU cores at once while the rest of the city is laid out: a first load takes roughly half as long, and the loading screen keeps moving instead of freezing for seconds at a time.
+- Ramming a parked car no longer freezes the game for up to a second the first time each model is hit.
+- One fewer full-screen pass per frame on every preset (no visible change), and Low draws the dealership's display cars with their simpler model.
+
+### Donuts
+- The front wheels hold the steering angle in a donut instead of wobbling back and forth.
+- Hold a donut and it keeps winding up: after a few seconds it spins about 70% faster.
 
 ### The Velvet Peach
 - A strip club near the beach: a pole stage with a runway, mirrored wall and stage lights, chairs round the rail, a neon bar, sofas, and a curtained private booth at the back. Its music carries through the walls like the nightclub's.

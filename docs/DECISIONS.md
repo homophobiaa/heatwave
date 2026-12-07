@@ -116,3 +116,9 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 ## Posture
 
 **Upright stance is a procedural pass, not new clips.** (Owner said everyone looked bent over.) The UAL clips lean the spine forward about 10° and bend the knees about 25° on the MakeHuman bodies. `Human.posture()` measures the pelvis-to-neck lean each frame and turns most of it back over the three spine bones, and the pelvis is raised a little while standing or walking so leg IK straightens the knees. Idle now leans about 5° with about 5° of knee bend.
+
+## Loading on weak PCs
+
+**Authored car bodies are built in a pool of module workers during loading, fed through the car cache.** (Owner: loading takes about a minute on weak PCs and looks frozen.) The builders are plain TypeScript with no DOM at module level, so the same code runs in a worker; results come back as transferred typed arrays and enter the same in-memory map the IndexedDB cache fills, so the rest of the game sees no difference. Cold loads on the dev PC roughly halved, and the longest loading-screen stalls dropped from about 1–2 s to under 0.5 s. A worker failure or missing Worker support falls back to main-thread builds. Prebaking the cars in Blender remains the long-term plan (ROADMAP) and waits for the owner.
+
+**Tried and rejected: posing distant skinned pedestrians at half rate on Low/Medium.** (Agent.) A/B in the same page showed no gain (0.44 ms vs 0.47–0.52 ms for the pedestrian section with 3–6 skinned people), so skeleton posing is not the cost there.

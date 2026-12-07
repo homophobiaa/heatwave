@@ -182,7 +182,7 @@ Measured on 2026-12-07 in the dev server (Chrome, fast desktop, Ultra), from `wi
 | **Total** | **17.6–18.7 s** | **6.3 s** |
 
 - Each authored car takes about 200 ms (near LOD, ~1.4 MB of geometry) plus 65 ms (far LOD, ~0.4 MB) to build. 62 builds in all, about 65 MB.
-- `src/vehicles/carCache.ts` keeps finished builds in IndexedDB per commit, so only the first visit after an update pays for them (off in dev unless localStorage `heatwave.carCache` is '1'). The lofted `BodyShape` is not cached; the detailed player car rebuilds it on demand (`bodyOf`).
+- `src/vehicles/carCache.ts` keeps finished builds in IndexedDB per commit, so only the first visit after an update pays for them (off in dev unless localStorage `heatwave.carCache` is '1'). The lofted `BodyShape` is not cached; `bodyOf` recreates it from the model's setup on demand.
 - Low vehicle detail (`setLeanCars`) builds only the simple model for parked and traffic cars: cold load on Low 10.3 s against 17.6 s on High (parked cars 3.0 s instead of 9.3 s). The player's car keeps full detail.
 - First run picks a preset from the GPU name, CPU cores and memory (`detectPreset` in `Settings.ts`): software or older integrated GPUs get Low, newer integrated GPUs and 4-core or 4 GB machines get Medium, the rest High. The dev PC (AMD Radeon integrated, 16 threads) gets Medium. Saved settings are never overridden.
 - Runtime, driving down Ocean Drive from the spawn (240 fixed steps at 1280×720, dev PC with AMD Radeon integrated graphics; `game.perf` sections, GPU timer query):
@@ -198,6 +198,18 @@ Measured on 2026-12-07 in the dev server (Chrome, fast desktop, Ultra), from `wi
 
   Rendering (draw submission plus shadow and post passes) dominates; simulation (physics, traffic, pedestrians) is under 2 ms together. Biggest visible meshes on Low: the 400×400 ground grid (320k triangles, always drawn), the shader crowd (~280k), hedges (~120k), skinned people (~30–40k each). Garage mechanics used to be drawn from any distance (two at over 1 km); they now hide beyond 90 m like dealer staff.
 - Not measured yet: weak hardware (the owner reports about a minute), per-frame CPU/GPU splits in play (use F3 and `hbench()`), memory. People atlases on Ultra are about 430 MB uncompressed (see DEVELOPMENT_STATUS).
+- **Car bodies in workers** (`src/vehicles/carBuilds.ts`, `carWorker.ts`). `Game.load` starts up to four module workers (cores − 1) before the world builds. Each builds stock authored models (`buildAuthoredStock`) and transfers the layers as typed arrays, which `provideBuilt` puts into the car cache's memory (and on to IndexedDB). `createParkedCars` awaits a model's builds (moving them to the front of the queue); "Polishing chrome" awaits the rest. With Low vehicle detail only the far models are awaited, and the near ones finish in the background. With no Worker support, or a failed build, the main thread builds as before. `bodyOf` rebuilds a cached model's `BodyShape` by running only the model's `setup` (window outlines), never its geometry. localStorage `heatwave.carWorkers = '0'` disables the pool for comparisons.
+- **Load responsiveness.** `window.__loadStalls` counts main-thread gaps over 150 ms during loading (a 50 ms heartbeat) and lists the eight worst with their load step. Buildings, props and the minimap base image yield to the loading screen between streets and rows (`tick`/`paint` repaint at most every 100 ms). Second-session measurements (dev PC, busy, in-app browser, cold dev loads):
+
+  | | Total | Stalls (count, total, worst) |
+  | --- | --- | --- |
+  | High, workers off | 8.5 / 8.9 / 16.4 s | 15, 3.7 s, 460 ms / 37, 12.0 s, 659 ms |
+  | High, workers on | 4.0 / 4.9 / 5.7 / 8.1 s | 7, 2.2 s, 456 ms / 5, 1.5 s, 379 ms |
+  | High, workers on, layout yielding | 4.3–7.6 s | 2–6, 0.3–1.7 s, 179–601 ms |
+  | Low, workers off / on | 10.4 / 6.5 s | 12, 4.7 s, 978 ms / 6, 1.8 s, 462 ms |
+
+  The machine's load varied a lot (the same build took 4 to 30 s across the session), so only runs taken back to back are compared. The remaining stalls are mostly not script time: long-animation-frame entries showed 565–962 ms frames with only 100–350 ms of script in them.
+- **Post-processing.** The grade pass tone-maps and converts to the output colour space itself (`tonemapping_fragment`, `colorspace_fragment`); there is no separate `OutputPass`. Low: RenderPass + grade; others add bloom.
 
 **Prebake plan (see ROADMAP).** What to bake, by measured cost:
 1. Cars: Blender-authored GLBs replace `buildAuthored`. Keep the layer split (body, glass, trim, chrome, lights), the panel pivots (`splitPanels`), engine bays, exhaust outlets and a `BodyShape`-like description for cabin fitting and the garage aero parts, or those systems break. Parked and traffic cars use the far LOD. Garage mods stay runtime meshes attached to named sockets.
