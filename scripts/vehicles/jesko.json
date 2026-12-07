@@ -85,5 +85,18 @@
   "licence": "CC-BY-4.0",
   "url": "https://sketchfab.com/3d-models/2019-koenigsegg-jesko-408bed6ddca14a1a9c9eeaa5437f62f0",
   "notes": "Badges removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
+ },
+ "seat": [
+  0.314,
+  0.42,
+  -0.2
+ ],
+ "eye": [
+  0.314,
+  0.93,
+  -0.16
+ ],
+ "screen": {
+  "names": "[|]lcd2$"
  }
 }

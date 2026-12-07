@@ -85,19 +85,34 @@ function draw(g: CanvasRenderingContext2D) {
   g.fillStyle = '#9aa3b2'; g.font = '500 14px system-ui, sans-serif'; g.fillText('Vice City · clear', px + 64, 222);
 }
 
-/** the shared screen texture; it redraws itself now and then so the clock and the track move on */
-export function infotainmentTexture() {
-  if (tex) return tex;
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const g = c.getContext('2d')!;
-  draw(g);
-  tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  setInterval(() => { draw(g); tex!.needsUpdate = true; }, 5000);
-  return tex;
+/** an upright display (the Jarl's): the map above the track that is playing, cut from the same drawing */
+const PW = 342, PH = 476;
+function drawTall(g: CanvasRenderingContext2D, wide: HTMLCanvasElement) {
+  g.fillStyle = '#0b0c10'; g.fillRect(0, 0, PW, PH);
+  g.drawImage(wide, 88, 12, 318, 232, 12, 12, 318, 232);
+  g.drawImage(wide, 418, 12, 210, 148, 12, 256, 318, 208);
+}
+
+let tall: THREE.CanvasTexture | undefined;
+/** the shared screen texture (the upright one for a display taller than it is wide); it redraws itself now and
+ *  then so the clock and the track move on */
+export function infotainmentTexture(upright = false) {
+  if (!tex) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d')!;
+    const c2 = document.createElement('canvas');
+    c2.width = PW; c2.height = PH;
+    const g2 = c2.getContext('2d')!;
+    draw(g); drawTall(g2, c);
+    tex = new THREE.CanvasTexture(c);
+    tall = new THREE.CanvasTexture(c2);
+    for (const t of [tex, tall]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }
+    setInterval(() => { draw(g); drawTall(g2, c); tex!.needsUpdate = true; tall!.needsUpdate = true; }, 5000);
+  }
+  return upright ? tall! : tex;
 }
 
 /** width over height of the screen image */
 export const INFOTAINMENT_ASPECT = W / H;
+export const INFOTAINMENT_TALL_ASPECT = PW / PH;

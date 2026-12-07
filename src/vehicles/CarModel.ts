@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
-import { NIGHT_LIGHT, SCREEN_CONFIG } from '../config';
+import { NIGHT_LIGHT } from '../config';
 import { carProfile } from './CarProfile';
 import { addExterior, buildInterior, styleOf, type CarStyle } from './CarDetails';
 import { fitCabin } from './body/cabin';
@@ -19,7 +19,7 @@ import { collectOutlets, fallbackOutlets, type Outlet } from './exhaustOutlets';
 import { takeCached, rememberBuilt } from './carCache';
 import { buildExhaustHardware, ExhaustFlames } from './ExhaustFx';
 import { bakedOf, type BakedCar } from './baked';
-import { infotainmentTexture, INFOTAINMENT_ASPECT } from './infotainment';
+import { infotainmentTexture, INFOTAINMENT_ASPECT, INFOTAINMENT_TALL_ASPECT } from './infotainment';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -645,16 +645,31 @@ export class CarVisual {
     this.body.add(this.steeringWheel);
     const ez = Math.min(this.seat.z - 0.06, Math.max(this.steeringWheel.position.z - 0.6, this.seat.z - 0.14));
     this.eye.set(this.seat.x, Math.min(this.seat.y + 0.7, S.roof - 0.12), ez);
+    if (man.eye) this.eye.fromArray(man.eye);
     if (B.interior) this.centreScreen(B);
   }
 
-  /** a lit infotainment screen on a modelled dashboard, where the recipe's cabin has its centre display */
+  /** the lit centre display: the image laid on the grid of points the builder dropped onto the modelled dashboard */
   private centreScreen(B: BakedCar) {
-    const at = SCREEN_CONFIG.cars[B.manifest.id];
-    if (!at) return;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(at.width, at.width / INFOTAINMENT_ASPECT), new THREE.MeshBasicMaterial({ map: infotainmentTexture(), toneMapped: false }));
-    m.position.fromArray(at.pos);
-    m.rotation.set(-(at.lean ?? 0), Math.PI - (at.turn ?? 0), 0, 'YXZ');
+    const sc = B.manifest.screen;
+    if (!sc) return;
+    const upright = sc.aspect < 1, ta = upright ? INFOTAINMENT_TALL_ASPECT : INFOTAINMENT_ASPECT;
+    // the image covers the display: whichever way it is too long, the middle of it is shown
+    const ku = Math.min(1, sc.aspect / ta), kv = Math.min(1, ta / sc.aspect);
+    const uv = new Float32Array(sc.cols * sc.rows * 2), idx: number[] = [];
+    for (let j = 0; j < sc.rows; j++) {
+      for (let i = 0; i < sc.cols; i++) {
+        const k = j * sc.cols + i;
+        uv[k * 2] = 0.5 + (i / (sc.cols - 1) - 0.5) * ku;
+        uv[k * 2 + 1] = 0.5 + (j / (sc.rows - 1) - 0.5) * kv;
+        if (i < sc.cols - 1 && j < sc.rows - 1) idx.push(k, k + 1, k + sc.cols, k + 1, k + sc.cols + 1, k + sc.cols);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sc.points), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: infotainmentTexture(upright), toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     this.body.add(m);
   }
 

@@ -26,6 +26,10 @@ export interface BakedManifest {
   steering: { pos: number[]; axis: number[] } | null;
   /** driver's hip point (body space), when the recipe gives it */
   seat?: number[];
+  /** the driver's eye, where the recipe measured it in the cabin (otherwise it is placed from the seat) */
+  eye?: number[];
+  /** the centre display: a cols x rows grid of points (x, y, z per point, rows from the bottom) lying on the dashboard */
+  screen?: { cols: number; rows: number; points: number[]; aspect: number };
   outlets?: Outlet[];
   engine?: 'front' | 'rear';
   parts: string[];

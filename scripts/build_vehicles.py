@@ -813,9 +813,9 @@ def screen_patch(rest, recipe):
         turn, lean = spec.get('turn', 0), spec.get('lean', 0)
         n = np.array([np.sin(turn) * np.cos(lean), np.sin(lean), -np.cos(turn) * np.cos(lean)])
         mean = np.array(spec['at'], dtype=float)
-    right = np.cross(n, [0, 1, 0])  # the viewer's right (towards -X for a display facing straight back)
+    right = np.cross([0, 1, 0], n)  # the viewer's right (towards -X for a display facing straight back)
     right /= np.linalg.norm(right)
-    up = np.cross(right, n)
+    up = np.cross(n, right)
     if spec.get('names'):
         a, b = (pts - mean) @ right, (pts - mean) @ up
         ins = spec.get('inset', 0)
@@ -921,7 +921,7 @@ def build(cid):
     manifest = {'id': cid, 'version': 1, 'dims': dims, 'scale': round(scale, 5), 'lamps': lamps(rest), 'steering': sw,
                 'parts': [p for p in parts if p], 'tris': tris, 'trisTotal': total,
                 'hasInterior': any(c.role == 'interior' for c in rest), 'credit': recipe.get('credit', {})}
-    for k in ('seat', 'outlets', 'engine', 'pivots', 'local'):
+    for k in ('seat', 'eye', 'outlets', 'engine', 'pivots', 'local'):
         if k in recipe:
             manifest[k] = recipe[k]
     scr = screen_patch(rest, recipe)

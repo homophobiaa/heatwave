@@ -118,19 +118,6 @@ export const INDICATOR_CONFIG = {
   panelShutSpeed: 5,
 };
 
-/**
- * The lit centre screen of a modelled cabin (CarModel.centreScreen), by baked body: its centre in the
- * car's space (m), picture width, how far it is turned towards the driver and leans back (rad).
- * Measured off each cabin's own display; a body without an entry gets no screen.
- */
-export const SCREEN_CONFIG = {
-  cars: {
-    g80: { pos: [0.03, 0.94, 0.548], width: 0.26, turn: 0.13 },
-    g20: { pos: [0, 0.875, 0.548], width: 0.2, lean: 0.42 },
-    ioniq5n: { pos: [0, 0.98, 0.703], width: 0.25 },
-  } as Record<string, { pos: [number, number, number]; width: number; turn?: number; lean?: number }>,
-};
-
 export const NIGHT_LIGHT = {
   lampPool: 22, // how strongly a street lamp lights the ground under it (multiplies the ground's own brightness)
   lampPoolSize: 34, // m across the pool decal (falloff reaches zero at its edge)

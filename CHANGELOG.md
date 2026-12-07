@@ -10,6 +10,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Four hero cars are real models now: the AMW R3 Competition, the AMW A340, the Kvist Jarl and the Hanseo Pulse N. Each has its true proportions, modelled lights, wheels and brakes, and a real cabin you sit in from the cockpit view. These four are for private use only and are not part of the public repository; without the files the game shows the older drawn-in-code bodies.
 - The player's car casts a lighter shadow mesh, which saves about a quarter of its drawing cost.
 - The cabins feel alive: the centre display of the R3, A340 and Pulse N shows a drawn phone-style screen (map, music, clock), and the speed and rev gauges sit on each car's own instrument panel.
+- The centre screens now lie on each car's real display (the builder drops the image onto the modelled panel), and the Kvist Jarl gets its upright one. The Jarl's driver view sits at head height inside the cabin instead of above the windscreen.
+- Fixed: wheels of the real cars wobbled (camber baked into the model, brake parts spinning with the rim); they now run true.
+- Fixed: the view before the cockpit one sat inside the dashboard; it is a bumper camera again.
+- Fixed: being thrown out of an exploding car could drop you far away under the map.
 - Turn signals: hold a turn at low speed and that side flashes until the wheel is straight again.
 - Fixed: steering while standing still no longer turns the car on the spot.
 - Traffic-distance versions of the real cars keep their shape (no more broken roofs and grilles).
