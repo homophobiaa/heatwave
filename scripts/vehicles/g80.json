@@ -207,12 +207,19 @@
    "names": "paint_hood|EngineBayHood_"
   },
   "trunk": {
-   "names": "paint_trunk|TrunkOpen",
+   "names": "paint_trunk|TrunkOpen|wing_a",
    "roles": [
     "tail",
     "lamp",
-    "reverse"
-   ]
+    "reverse",
+    "trim",
+    "chrome",
+    "interior",
+    "indicator"
+   ],
+   "also": "Object003_paint|zad_plate",
+   "not": "underglas|wind_rear|polka|pureblack_bot|pureblack_rb|paint_top|paint_rb|Carpet|seat",
+   "inset": 0.045
   },
   "doorR": {
    "roles": [
@@ -280,5 +287,8 @@
    "glass": 800,
    "chrome": 1200
   }
+ },
+ "screen": {
+  "names": "PRIORITY_center_display\\.001"
  }
 }

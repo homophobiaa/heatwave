@@ -62,6 +62,10 @@ GUESS = [
 ]
 
 
+def r3(v):
+    return round(float(v), 3)
+
+
 def log(*a):
     print('[vehicles]', *a, flush=True)
 
@@ -365,7 +369,68 @@ def split_wheels(chunks):
     c0 = info[kk]['c']
     for c in keep:
         c.P = c.P - c0
+    true_wheel(keep)
     return rest, keep, info
+
+
+def true_wheel(keep):
+    """a source wheel carries camber and toe, and its bounding box is not its axle: spun as it is, it wobbles.
+    Turn it so the tyre's own axis lies along X and put the axle through the centre of the tread circle."""
+    tp = np.concatenate([c.P for c in keep if c.role == 'tyre'] or [c.P for c in keep]).reshape(-1, 3, 3)
+    area = np.linalg.norm(np.cross(tp[:, 1] - tp[:, 0], tp[:, 2] - tp[:, 0]), axis=1)
+    cen = tp.mean(axis=1)
+    mean = (cen * area[:, None]).sum(axis=0) / area.sum()
+    d = cen - mean
+    cov = (d[:, :, None] * d[:, None, :] * area[:, None, None]).sum(axis=0) / area.sum()
+    w, v = np.linalg.eigh(cov)
+    ax = v[:, 0] * (1 if v[0, 0] > 0 else -1)
+    # smallest rotation taking the axis onto +X
+    x = np.array([1.0, 0, 0])
+    k = np.cross(ax, x)
+    sn, cs = np.linalg.norm(k), float(ax @ x)
+    R = np.eye(3)
+    if sn > 1e-6:
+        k = k / sn
+        K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+        R = np.eye(3) + sn * K + (1 - cs) * (K @ K)
+    for c in keep:
+        c.P = c.P @ R.T
+        c.N = c.N @ R.T
+    # axle: the centre about which the tread's outline runs true (largest radius in each direction)
+    t = np.concatenate([c.P for c in keep if c.role == 'tyre'] or [c.P for c in keep])
+    yz = t[:, 1:].copy()
+    cen = (yz.max(axis=0) + yz.min(axis=0)) / 2
+    edges = np.linspace(-np.pi, np.pi, 49)
+    for _ in range(6):
+        q = yz - cen
+        ang, rad = np.arctan2(q[:, 0], q[:, 1]), np.hypot(q[:, 0], q[:, 1])
+        b = np.clip(np.digitize(ang, edges) - 1, 0, 47)
+        rm = np.zeros(48)
+        np.maximum.at(rm, b, rad)
+        mid = (edges[:-1] + edges[1:]) / 2
+        ok = rm > 0
+        A = np.c_[np.ones(ok.sum()), np.sin(mid[ok]), np.cos(mid[ok])]
+        sol = np.linalg.lstsq(A, rm[ok], rcond=None)[0]
+        cen = cen + sol[1:]
+    off = np.array([(t[:, 0].max() + t[:, 0].min()) / 2, cen[0], cen[1]])
+    for c in keep:
+        c.P = c.P - off
+    R0 = np.hypot(t[:, 1] - cen[0], t[:, 2] - cen[1]).max()
+    # everything of one material that, taken together, sits to one side of the axle is a brake caliper,
+    # whatever it was called: it must not spin (spokes and nuts modelled one by one balance out and stay)
+    groups = {}
+    for c in keep:
+        if c.role != 'caliper':
+            groups.setdefault(c.name.split('|')[-1], []).append(c)
+    for mat, cs in groups.items():
+        q = np.concatenate([c.P for c in cs]).reshape(-1, 3, 3)
+        ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) + 1e-12
+        g = (q.mean(axis=1) * ar[:, None]).sum(axis=0) / ar.sum()
+        if np.hypot(g[1], g[2]) > 0.1 * R0 and np.linalg.norm(q.max(axis=(0, 1)) - q.min(axis=(0, 1))) > 0.3 * R0:
+            log(f'  wheel pieces off the axle taken as a caliper: {mat[-60:]} ({len(q)} tris)')
+            for c in cs:
+                c.role = 'caliper'
+    log(f'  wheel trued: axis off by {np.degrees(np.arcsin(min(1, sn))):.2f} deg, centre off by {np.linalg.norm(off[1:]) * 1000:.1f} mm')
 
 
 def assign_panels(rest, recipe):
@@ -407,7 +472,7 @@ def assign_panels(rest, recipe):
                     # the glass leans in above the belt line: so does the box
                     ok &= m[:, 0] * side > inner - np.maximum(0, m[:, 1] - hi[1]) * spec.get('lean', 0.55)
                 else:
-                    ok &= (m[:, 0] > lo[0]) & (m[:, 0] < hi[0])
+                    ok &= (m[:, 0] > lo[0] + spec.get('inset', 0)) & (m[:, 0] < hi[0] - spec.get('inset', 0))
                 if not ok.any():
                     continue
                 if ok.all():
@@ -727,6 +792,65 @@ def steering(rest):
     return {'pos': [round(float(x), 3) for x in c], 'axis': [round(float(x), 4) for x in ax]}
 
 
+def screen_patch(rest, recipe):
+    """the centre display, from the recipe's "screen", as a small grid of points lying on the cabin's own surface.
+    Either "names" (pieces that are the display: the rectangle is their outline) or "at" [x, y, z] with "width",
+    "height", "turn" (towards the driver, rad) and "lean" (tilted back, rad). Each grid point is dropped onto the
+    modelled dashboard along the display's normal, so the image follows the real panel instead of floating near it."""
+    spec = recipe.get('screen')
+    if not spec:
+        return None
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    solid = [c for c in rest if c.role in ('interior', 'trim', 'chrome') and not c.part]
+    if spec.get('names'):
+        rx = re.compile(spec['names'])
+        pts = np.concatenate([c.P for c in rest if rx.search(c.name)])
+        mean = pts.mean(axis=0)
+        w, v = np.linalg.eigh(np.cov((pts - mean).T))
+        n = v[:, 0] * (-1 if v[2, 0] > 0 else 1)  # facing the cabin (-Z)
+    else:
+        turn, lean = spec.get('turn', 0), spec.get('lean', 0)
+        n = np.array([np.sin(turn) * np.cos(lean), np.sin(lean), -np.cos(turn) * np.cos(lean)])
+        mean = np.array(spec['at'], dtype=float)
+    right = np.cross(n, [0, 1, 0])  # the viewer's right (towards -X for a display facing straight back)
+    right /= np.linalg.norm(right)
+    up = np.cross(right, n)
+    if spec.get('names'):
+        a, b = (pts - mean) @ right, (pts - mean) @ up
+        ins = spec.get('inset', 0)
+        a0, a1, b0, b1 = a.min() + ins, a.max() - ins, b.min() + ins, b.max() - ins
+        if 'span' in spec:  # part of the outline, as fractions [left, right] of its width
+            a0, a1 = a0 + (a1 - a0) * spec['span'][0], a0 + (a1 - a0) * spec['span'][1]
+    else:
+        a0, a1, b0, b1 = -spec['width'] / 2, spec['width'] / 2, -spec['height'] / 2, spec['height'] / 2
+    P = np.concatenate([c.P for c in solid])
+    tree = BVHTree.FromPolygons([Vector(q) for q in P], [(i, i + 1, i + 2) for i in range(0, len(P), 3)])
+    cols, rows, reach, lift = 13, 7, spec.get('reach', 0.05), 0.0015
+    out, hits, depth = [], 0, []
+    for j in range(rows):
+        for i in range(cols):
+            q = mean + right * (a0 + (a1 - a0) * i / (cols - 1)) + up * (b0 + (b1 - b0) * j / (rows - 1))
+            h = tree.ray_cast(Vector(q + n * reach), Vector(-n), reach * 2)
+            d = (reach - h[3]) if h[0] is not None else None
+            depth.append(d)
+            hits += d is not None
+    # a point that missed, or fell through a gap to something far behind, takes the middle depth of the rest
+    known = sorted(d for d in depth if d is not None)
+    mid = known[len(known) // 2] if known else 0.0
+    k = 0
+    for j in range(rows):
+        for i in range(cols):
+            q = mean + right * (a0 + (a1 - a0) * i / (cols - 1)) + up * (b0 + (b1 - b0) * j / (rows - 1))
+            d = depth[k]
+            k += 1
+            if d is None or abs(d - mid) > spec.get('relief', 0.012):
+                d = mid
+            out.extend(r3(x) for x in (q + n * (d + lift)))
+    log(f'  screen: {a1 - a0:.3f} x {b1 - b0:.3f} m at {[r3(x) for x in mean]}, normal {[r3(x) for x in n]}, {hits}/{cols * rows} points on the panel, surface {mid * 1000:+.1f} mm from the given plane')
+    return {'cols': cols, 'rows': rows, 'points': out, 'aspect': r3((a1 - a0) / (b1 - b0))}
+
+
 def build(cid):
     recipe = json.load(open(os.path.join(RECIPES, cid + '.json'), encoding='utf-8'))
     src = recipe['source'] if os.path.isabs(recipe['source']) else os.path.join(SRC, recipe['source'])
@@ -800,6 +924,9 @@ def build(cid):
     for k in ('seat', 'outlets', 'engine', 'pivots', 'local'):
         if k in recipe:
             manifest[k] = recipe[k]
+    scr = screen_patch(rest, recipe)
+    if scr:
+        manifest['screen'] = scr
     if pivots:
         manifest['pivots'] = {**pivots, **recipe.get('pivots', {})}
         manifest['bays'] = sorted(bays)
