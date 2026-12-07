@@ -69,6 +69,15 @@ SPORT_F = C + 'female_sportsuit01/female_sportsuit01.mhclo'
 WORK = C + 'male_worksuit01/male_worksuit01.mhclo'
 SHOES = [C + f'shoes0{i}/shoes0{i}.mhclo' for i in range(1, 7)]
 
+# how garments stack, innermost first: a piece is fitted outside every lower piece it overlaps.
+# Tops hang over bottoms, except the tucked tee, which goes under the trousers. Unlisted pieces
+# (shoes, glasses, watches, one-piece suits) are not fitted.
+LAYER = {TEE: 0, SPORTS_BRA: 0, BIKINI_TOP: 0, BIKINI_SLIP: 0, ONEPIECE: 0, TIGHTS: 0, JAMMERS: 0,
+         CARGO: 1, CASUAL: 1, JOG_PANTS: 1, JEANS: 1, JSHORTS: 1, TIER_SKIRT: 1, MINI: 1,
+         SHIRT: 2, POLO: 2, LOOSE_TEE: 2, TANK: 2, CAMI: 2, TIEDYE: 2, HALTER: 2, JOG_TOP: 2}
+# accessories keep their own geometry (no subdivision)
+ACCESSORY = {GLASSES, WATCH, FLATS, LOAFERS, CLOTH_SHOES, BALLET, TBAR, *SHOES}
+
 def hair(name):
     for d in ('', 'cc_'):
         p = os.path.join(DATA, 'hair', name)
@@ -114,7 +123,7 @@ ROSTER = {
     'runner_f': dict(p=M(0.0, 0.52, 0.65, 0.35, 0.55, AFR), skin='young_african_female', hair=('ponytail01', BLACK), brows='eyebrow005', eyes='brown',
                      wear=[(SPORTS_BRA, ('re', (0.95, 0.3, 0.6))), (TIGHTS, ('re', (0.1, 0.1, 0.12))), (SHOES[4], None)]),
     'tee_m': dict(p=M(1.0, 0.55, 0.55, 0.55, 0.55, LAT), skin='young_caucasian_male', tan=(0.96, 0.8, 0.64), hair=('cc_mhair02', BLACK), brows='eyebrow012', eyes='brown',
-                  wear=[(LOOSE_TEE, ('re', (0.95, 0.55, 0.25))), (CARGO, ('re', (0.35, 0.38, 0.3))), (CLOTH_SHOES, ('re', (0.15, 0.15, 0.15)))]),
+                  wear=[(LOOSE_TEE, ('re', (0.15, 0.55, 0.62))), (CARGO, ('re', (0.35, 0.38, 0.3))), (CLOTH_SHOES, ('re', (0.15, 0.15, 0.15)))]),
     'granny_f': dict(p=M(0.0, 0.92, 0.35, 0.65, 0.38, CAU), skin='old_caucasian_female', hair=('bob02', GREY), brows='eyebrow001', eyes='blue',
                      wear=[(SHIFT, ('re', (0.6, 0.85, 0.75))), (FLATS, ('re', (0.92, 0.9, 0.85))), (GLASSES, None)]),
     'elder_m': dict(p=M(1.0, 0.88, 0.45, 0.55, 0.5, AFR), skin='old_african_male', hair=('short04', GREY), brows='eyebrow011', eyes='brown',
@@ -231,6 +240,55 @@ def tiles(n, size):
     slots = [(x, y) for y in range(4) for x in range(4) if not (x < 2 and y < 2)]
     return q, slots
 
+def garment(o, spec):
+    """the outfit entry (mhclo path) a clothes object came from"""
+    name = o.get('MPFB_GEN_asset_source') or o.name
+    return next((w for w, _ in spec['wear'] if name.endswith(w.split('/', 2)[2]) or w.split('/')[1] in name), None)
+
+def fit_layers(meshes, spec, gap=0.004, reach=0.03, tuck=0.04):
+    """
+    Settle garments that overlap (LAYER) in the rest pose, so a shirt hem and a trouser waistband do
+    not sit at the same depth and tear through each other:
+    - each vertex of an outer piece that is not at least `gap` outside an inner piece's surface
+      (found by a ray along its normal from just inside) moves out to it;
+    - each vertex of an inner piece the outer piece covers, closer than `gap` below it (or poking
+      out past it: belt loops, waistband edges between the outer piece's vertices), is tucked in
+      under it, by at most `tuck`. The body under clothes is already cut away, so tucked cloth
+      cannot show through skin.
+    """
+    from mathutils.bvhtree import BVHTree
+    def tree(o):
+        return BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons])
+    def push(o, trees, sign):
+        """move o's vertices along their normals: sign +1 out past the trees, -1 in under them"""
+        o.data.update()
+        mw = o.matrix_world; inv = mw.inverted(); rot = mw.to_3x3().normalized()
+        moved = 0
+        for v in o.data.vertices:
+            if v.normal.length < 0.5: continue
+            n = (rot @ v.normal).normalized()
+            p = mw @ v.co
+            best = None
+            for t in trees:
+                hit = t.ray_cast(p - n * reach, n, reach * 2) if sign > 0 else t.ray_cast(p - n * tuck, n, tuck + reach)
+                if hit[0] is None: continue
+                d = (hit[0] - p).dot(n)
+                if sign > 0: best = d if best is None or d > best else best
+                else: best = d if best is None or d < best else best
+            if best is None: continue
+            if sign > 0 and best > -gap: v.co = inv @ (p + n * (best + gap)); moved += 1
+            elif sign < 0 and best < gap: v.co = inv @ (p + n * max(-tuck, best - gap)); moved += 1
+        o.data.update()
+        return moved
+    worn = [(LAYER[g], o) for o in meshes if kind(o) == 'clothes' and (g := garment(o, spec)) in LAYER]
+    for la, top in sorted(worn, key=lambda x: x[0]):
+        under = [o for lb, o in worn if lb < la]
+        if not under: continue
+        out = push(top, [tree(o) for o in under], +1)
+        t = tree(top)
+        tucked = sum(push(o, [t], -1) for o in under)
+        print(f'  fitted {top.name} over {len(under)} piece(s): {out} vertices out, {tucked} tucked under')
+
 def build(cid, spec):
     make(spec)
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
@@ -254,6 +312,16 @@ def build(cid, spec):
             bpy.ops.object.modifier_move_to_index(modifier='dec', index=0)
             bpy.ops.object.modifier_apply(modifier='dec')
             print('  decimated', o.name, n, '->', len(o.data.vertices))
+    # very coarse garments (cargo trousers: 211 vertices) fold into spikes at the knees and hips:
+    # split their faces (simple subdivision keeps the shape; weights are interpolated)
+    for o in meshes:
+        n = len(o.data.vertices)
+        if kind(o) != 'clothes' or garment(o, spec) in ACCESSORY or n >= 1000: continue
+        bpy.context.view_layer.objects.active = o
+        d = o.modifiers.new('sub', 'SUBSURF'); d.subdivision_type = 'SIMPLE'; d.levels = d.render_levels = 2 if n < 260 and max(o.dimensions) > 0.5 else 1
+        bpy.ops.object.modifier_move_to_index(modifier='sub', index=0)
+        bpy.ops.object.modifier_apply(modifier='sub')
+        print('  subdivided', o.name, n, '->', len(o.data.vertices))
     # float clothes a few millimetres off the skin so the body never pokes through when it bends
     for o in meshes:
         if kind(o) != 'clothes': continue
@@ -262,6 +330,7 @@ def build(cid, spec):
         nm = np.empty(n * 3, np.float32); o.data.vertices.foreach_get('normal', nm)
         o.data.vertices.foreach_set('co', co + nm * 0.004)
         o.data.update()
+    fit_layers(meshes, spec)
     size = spec.get('atlas', 2048)
     q, slots = tiles(len(meshes), size)
     pad = max(4, size // 512)

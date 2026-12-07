@@ -3,19 +3,19 @@
   "id": "player",
   "female": false,
   "age": 0.6,
-  "verts": 18676
+  "verts": 21664
  },
  "jogger_m": {
   "id": "jogger_m",
   "female": false,
   "age": 0.52,
-  "verts": 14627
+  "verts": 17293
  },
  "beach_f": {
   "id": "beach_f",
   "female": true,
   "age": 0.5,
-  "verts": 21310
+  "verts": 22701
  },
  "dress_f": {
   "id": "dress_f",
@@ -27,7 +27,7 @@
   "id": "retiree_m",
   "female": false,
   "age": 0.9,
-  "verts": 19662
+  "verts": 22650
  },
  "casual_m": {
   "id": "casual_m",
@@ -45,7 +45,7 @@
   "id": "swimmer_m",
   "female": false,
   "age": 0.5,
-  "verts": 14885
+  "verts": 16259
  },
  "business_f": {
   "id": "business_f",
@@ -69,7 +69,7 @@
   "id": "tee_m",
   "female": false,
   "age": 0.55,
-  "verts": 16867
+  "verts": 19855
  },
  "granny_f": {
   "id": "granny_f",
@@ -81,19 +81,19 @@
   "id": "elder_m",
   "female": false,
   "age": 0.88,
-  "verts": 14644
+  "verts": 17515
  },
  "tiedye_f": {
   "id": "tiedye_f",
   "female": true,
   "age": 0.62,
-  "verts": 15868
+  "verts": 16654
  },
  "heavy_m": {
   "id": "heavy_m",
   "female": false,
   "age": 0.66,
-  "verts": 15811
+  "verts": 18799
  },
  "swim_f": {
   "id": "swim_f",
