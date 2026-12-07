@@ -48,13 +48,6 @@
    "rim"
   ]
  ],
- "credit": {
-  "name": "2024_hyundai_ioniq_5_n",
-  "author": "tangwang920",
-  "licence": "CC-BY-4.0",
-  "url": "https://sketchfab.com/3d-models/2024-hyundai-ioniq-5-n-2e62fa6cd7814178acf49df42bb4ff24",
-  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
- },
  "screen": {
   "at": [
    0.0,
@@ -159,5 +152,13 @@
     ]
    }
   }
+ },
+ "outlets": [],
+ "credit": {
+  "name": "2024_hyundai_ioniq_5_n",
+  "author": "tangwang920",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2024-hyundai-ioniq-5-n-2e62fa6cd7814178acf49df42bb4ff24",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
  }
 }

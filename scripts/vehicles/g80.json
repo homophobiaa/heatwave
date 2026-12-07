@@ -190,13 +190,6 @@
    "interior"
   ]
  ],
- "credit": {
-  "name": "BMW M3 G80 2025",
-  "author": "Drifter Models (Golden-Models)",
-  "licence": "CC-BY-4.0",
-  "url": "https://sketchfab.com/3d-models/bmw-m3-g80-2025-bb30c32dc0624ca89bd865aed5214ca3",
-  "notes": "Badges, lettering, engine bay and boot lining removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
- },
  "seat": [
   0.38,
   0.47,
@@ -290,5 +283,50 @@
  },
  "screen": {
   "names": "PRIORITY_center_display\\.001"
+ },
+ "outlets": [
+  {
+   "x": -0.386,
+   "y": 0.282,
+   "z": -2.367,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.052
+  },
+  {
+   "x": -0.2705,
+   "y": 0.282,
+   "z": -2.375,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.052
+  },
+  {
+   "x": 0.2765,
+   "y": 0.282,
+   "z": -2.375,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.052
+  },
+  {
+   "x": 0.392,
+   "y": 0.282,
+   "z": -2.367,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.052
+  }
+ ],
+ "credit": {
+  "name": "BMW M3 G80 2025",
+  "author": "Drifter Models (Golden-Models)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/bmw-m3-g80-2025-bb30c32dc0624ca89bd865aed5214ca3",
+  "notes": "Badges, lettering, engine bay and boot lining removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
  }
 }

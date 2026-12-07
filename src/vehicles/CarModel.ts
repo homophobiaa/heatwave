@@ -419,7 +419,8 @@ export class CarVisual {
     const g = built.result;
     const B = bakedOf(S);
     const own = B ? B.manifest.outlets : S.model ? authoredOutletsOf(S, this.mods) : built.outlets;
-    this.outlets = own && own.length ? own : fallbackOutlets(S.length / 2, S.track);
+    // a baked car's recipe lists its real tips; an empty list means it has none (electric)
+    this.outlets = own && (own.length || B) ? own : fallbackOutlets(S.length / 2, S.track);
     this.paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.25 });
     this.paintU = paintUniforms(S);
     patchPaint(this.paint, this.paintU);
@@ -675,7 +676,7 @@ export class CarVisual {
 
   setExhaustSystem(level: number) {
     if (this.exhaustHw) { this.exhaustHw.removeFromParent(); this.exhaustHw.geometry.dispose(); this.exhaustHw = null; }
-    this.exhaustHw = buildExhaustHardware(this.outlets, level, this.mods.tips, this.shape.length / 2, true);
+    this.exhaustHw = buildExhaustHardware(this.outlets, level, this.mods.tips, this.shape.length / 2, true, !!bakedOf(this.shape));
     if (this.exhaustHw) this.body.add(this.exhaustHw);
     this.exhaustLevel = level;
   }

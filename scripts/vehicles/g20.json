@@ -3,8 +3,12 @@
  "front": "-Y",
  "up": "+Z",
  "length": 4.713,
- "drop": "Emblema",
+ "drop": "Emblema|_shell __Nomera|M_Logo|Xdrive20",
  "rules": [
+  [
+   "_shell _chassis",
+   "chrome"
+  ],
   [
    "Koleso_mat_support",
    "caliper"
@@ -64,13 +68,6 @@
    "interior"
   ]
  ],
- "credit": {
-  "name": "2020_bmw_m340i_xdrive",
-  "author": "tangwang920",
-  "licence": "CC-BY-4.0",
-  "url": "https://sketchfab.com/3d-models/2020-bmw-m340i-xdrive-049224d6a9eb40d9b7b7045338a106ef",
-  "notes": "Roundels and plates removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
- },
  "seat": [
   0.37,
   0.52,
@@ -154,5 +151,32 @@
  "tubs": [
   "bay",
   "boot"
- ]
+ ],
+ "outlets": [
+  {
+   "x": -0.545,
+   "y": 0.308,
+   "z": -2.26,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.034
+  },
+  {
+   "x": 0.545,
+   "y": 0.308,
+   "z": -2.26,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.034
+  }
+ ],
+ "credit": {
+  "name": "2020_bmw_m340i_xdrive",
+  "author": "tangwang920",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2020-bmw-m340i-xdrive-049224d6a9eb40d9b7b7045338a106ef",
+  "notes": "Roundels and plates removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
+ }
 }

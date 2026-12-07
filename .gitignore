@@ -5,6 +5,7 @@ node_modules/
 dist/
 .vite/
 *.tsbuildinfo
+__pycache__/
 coverage/
 
 # local configuration & credentials

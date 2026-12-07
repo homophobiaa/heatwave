@@ -79,13 +79,6 @@
    }
   ]
  ],
- "credit": {
-  "name": "2019 | Koenigsegg Jesko",
-  "author": "kevin (sohyalebret)",
-  "licence": "CC-BY-4.0",
-  "url": "https://sketchfab.com/3d-models/2019-koenigsegg-jesko-408bed6ddca14a1a9c9eeaa5437f62f0",
-  "notes": "Badges removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
- },
  "seat": [
   0.314,
   0.42,
@@ -183,5 +176,32 @@
    }
   }
  },
- "dihedral": true
+ "dihedral": true,
+ "outlets": [
+  {
+   "x": -0.0625,
+   "y": 0.524,
+   "z": -2.31,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.027
+  },
+  {
+   "x": 0.0625,
+   "y": 0.524,
+   "z": -2.31,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.027
+  }
+ ],
+ "credit": {
+  "name": "2019 | Koenigsegg Jesko",
+  "author": "kevin (sohyalebret)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2019-koenigsegg-jesko-408bed6ddca14a1a9c9eeaa5437f62f0",
+  "notes": "Badges removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
+ }
 }

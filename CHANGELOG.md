@@ -15,6 +15,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Fixed: the view before the cockpit one sat inside the dashboard; it is a bumper camera again.
 - Fixed: being thrown out of an exploding car could drop you far away under the map.
 - Turn signals: hold a turn at low speed and that side flashes until the wheel is straight again.
+- Fixed: garage exhausts and backfire flames on the real cars sat on two made-up pipes under the bumper. They now use each car's own tailpipes: four on the R3 and R1, two on the A340, the centre pair on the Jarl. The electric Pulse N has none. The A340's boot and wing lettering is gone too.
 - Fixed: steering while standing still no longer turns the car on the spot.
 - Traffic-distance versions of the real cars keep their shape (no more broken roofs and grilles).
 - The AMW R3 Competition opens up: both front doors with their door cards, mirrors and glass, the bonnet over a modelled engine, and the boot with its lining (its lamps and plate now go up with the lid).
