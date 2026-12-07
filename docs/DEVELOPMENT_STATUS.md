@@ -11,7 +11,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 > **VEHICLE OVERHAUL (2026-12-07; owner's brief "Vehicle System Overhaul: Foundation + First Premium Car Set"). Progress log; keep it current.**
 >
 > **Done (committed and pushed; typecheck, build, `htest`, `ctest`, `itest` and `npm run validate:cars` pass; checked in rendered frames and scripted driving, not played by hand):**
-> - **Baked car pipeline:** `scripts/build_vehicles.py` + recipes in `scripts/vehicles/`, runtime in `src/vehicles/baked.ts`, checks in `scripts/validate_vehicles.mjs`, inspector at `cars.html`. Described in [ARCHITECTURE](ARCHITECTURE.md) ("Baked car bodies"); the decision and its limits are in [DECISIONS](DECISIONS.md).
+> - **Baked car pipeline:** `scripts/build_vehicles.py` + recipes in `scripts/vehicles/`, runtime in `src/vehicles/baked.ts`, checks in `scripts/validate_vehicles.mjs`, inspector at `dev/cars.html`. Described in [ARCHITECTURE](ARCHITECTURE.md) ("Baked car bodies"); the decision and its limits are in [DECISIONS](DECISIONS.md).
 > - **Benchmark car:** AMW R1 Coupé (`r1m`), from the CC0 Blender benchmark coupe. Measured in the in-app browser: file 4.2 MB, loads in about 140 ms; 220k / 37k / 6.6k triangles at the three levels; as the player's car it adds about 417k triangles a frame (colour and shadow passes) to a 3.5M-triangle frame on High. 0-60 mph 4.6 s in `htest`.
 > - **Four hero cars built from real models** (all pass `npm run validate:cars`; seen in the inspector, in the game by day and night, and from the cockpit; `ctest` and `itest` pass; `htest` runs):
 >   - AMW R3 Competition (`r3comp`, body `g80`): 4.794 x 1.905 x 1.404 m, wheelbase 2.868; 228k / 39k / 6.0k triangles; 5.4 MB. Its own steering wheel, cabin, carbon roof, brake calipers.
@@ -90,7 +90,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >     - The bikini's two-tone source print turned half of each piece maroon; a `flat` recolour mode now gives one colour.
 >     - The bikini bottom is shrink-wrapped onto the skin (`SNUG`).
 >     - Tried and dropped: recomputing garment normals. It turned open meshes such as shoes inside out, which sank them into the feet.
-> - **Dev character inspector** (`/inspect.html`, dev only):
+> - **Dev character inspector** (`/dev/characters`, from the developer menu at `/dev`):
 >   - Body: kind, locomotion speed and direction, clip player, falls.
 >   - Face: expression sliders, anger/fear/surprise sliders, eyes on the camera.
 >   - Weapons: pose, aim, fire and reload.

@@ -143,7 +143,7 @@ export class People {
   constructor(public lib: CanonLibrary) {}
 
   /** load the animation library and every person; null when the files are missing or broken */
-  static async load(o: PeopleOptions, base = './chars/'): Promise<People | null> {
+  static async load(o: PeopleOptions, base = `${import.meta.env.BASE_URL}chars/`): Promise<People | null> {
     try {
       const [manifest, animBuf] = await Promise.all([
         fetch(base + 'people.json').then((r) => { if (!r.ok) throw new Error('people.json ' + r.status); return r.json(); }),

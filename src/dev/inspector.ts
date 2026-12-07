@@ -8,8 +8,8 @@ import { installAnimImport } from './animImport';
 import { Fall } from '../characters/Ragdoll';
 
 /**
- * Character inspector (dev only: http://localhost:5173/inspect.html; not part of the production
- * build). Loads the people and the animation library without the world, so one body can be looked
+ * Character inspector (http://localhost:5173/dev/characters, reached from the developer menu, /dev).
+ * Loads the people and the animation library without the world, so one body can be looked
  * at from any side, under any light, in any clip or movement, with the debug overlays the
  * character work needs: skeleton, collision radius, foot contacts and how far a planted foot slides.
  *

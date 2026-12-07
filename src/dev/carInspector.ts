@@ -8,7 +8,7 @@ import { FINISHES, PAINTS } from '../vehicles/CarMods';
 import { mergeGeos } from '../utils/mergeGeos';
 
 /**
- * Vehicle inspector (dev only: http://localhost:5173/cars.html; not part of the production build).
+ * Vehicle inspector (http://localhost:5173/dev/cars; reached from the developer menu, /dev).
  * Loads the cars without the world, so one can be looked at from any side and under any light:
  * paint, lights, steering, suspension, the levels of detail traffic uses, the collision box and
  * wheel contacts, the driver's seat and eye, and what each layer costs.
