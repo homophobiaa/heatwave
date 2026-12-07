@@ -1,0 +1,362 @@
+"""Build Heatwave's people: realistic MakeHuman characters as compact, game-ready assets.
+
+Runs in headless Blender (the `bpy` module) with the MPFB 2 extension installed and the CC0 MakeHuman
+asset packs (system assets, skins 01-03, CC0 community clothes and hair) in MPFB's user data. See
+docs/ARCHITECTURE.md (Characters) for the one-time tool setup.
+
+    <venv with bpy 4.5>/python scripts/build_characters.py [id ...]
+
+For each character in ROSTER it generates the body (phenotype, skin, eyes, brows, lashes, hair,
+clothes) on MPFB's `game_engine` skeleton (Unreal mannequin bone names), applies the clothes' body
+masks, then merges everything into ONE skinned mesh whose textures are packed into one atlas:
+
+    public/chars/<id>.glb      the skinned mesh (no images, no animation)
+    public/chars/<id>.jpg      colour atlas (clothes recoloured to the outfit, hair to its colour)
+    public/chars/<id>_n.jpg    normal atlas (half size)
+    public/chars/<id>_m.png    mask atlas (half size): R alpha, G roughness, B skin
+
+so every person costs one draw call. Everything used is CC0 (see docs/ASSET_CREDITS.md).
+"""
+import bpy, os, sys, math, json
+import numpy as np
+import addon_utils
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'public', 'chars')
+
+C, H = 'clothes/', 'hair/'
+# outfit pieces: mhclo path under MPFB data, then how to colour it: None keeps the texture,
+# ('mul', rgb) multiplies, ('re', rgb) recolours (keeps the texture's shading, replaces its hue)
+POLO = C + 'cc_male_polo_shirt/Polo_t-shirt.mhclo'
+SHIRT = C + 'cc_bth_shirt_white/Shirt_White.mhclo'
+TEE = C + 'cc_t_shirt_basic_tucked/t_shirt_basic_tucked.mhclo'
+LOOSE_TEE = C + 'cc_loosed_t_shirt/laced.mhclo'
+TANK = C + 'cc_keyhole_tank_top/tank_keyhole_neck.mhclo'
+CAMI = C + 'cc_camisole_top/camisole_top.mhclo'
+TIEDYE = C + 'cc_tie_dye_shirt_for_females/tie_dye_shirt_female.mhclo'
+HALTER = C + 'cc_butterfly_halter/butterfly_halter.mhclo'
+JOG_TOP = C + 'cc_jogging_shirt_2/Jogging_Shirt_2.mhclo'
+SPORTS_BRA = C + 'cc_sports_bra/Light_Sports_Bra.mhclo'
+JSHORTS = C + 'cc_jean_shorts/jean_shorts.mhclo'
+CARGO = C + 'cc_cargo_pants/cargo_pants.mhclo'
+CASUAL = C + 'cc_casual_pants/Casual_Pants.mhclo'
+JOG_PANTS = C + 'cc_jogging_pants_2/Jogging_Pants_2.mhclo'
+TIGHTS = C + 'cc_sports_tights_1/Sports_Tights_1.mhclo'
+JAMMERS = C + 'cc_jammers_swimsuit_3/jammers3.mhclo'
+JEANS = C + 'cc_bootcut_jeans/jeans.mhclo'
+TIER_SKIRT = C + 'cc_tiered_skirt_mini/tier_skirt_mini.mhclo'
+MINI = C + 'cc_mini_skirt_01/mini_skirt_01.mhclo'
+SUMMER = C + 'cc_summer_dress_one/summerdress.mhclo'
+SHIFT = C + 'cc_shift_dress/dress_shift.mhclo'
+HALTER_DRESS = C + 'cc_knee_length_halter_dress/dress_knee_halter.mhclo'
+BIKINI_TOP = C + 'cc_bikini_a1_bra/bikini_a1_bra.mhclo'
+BIKINI_SLIP = C + 'cc_bikini_a1_slip/bikini_a1_slip.mhclo'
+ONEPIECE = C + 'cc_female_one_piece_swimsuit_2/f_one_piece_swimsuit_2.mhclo'
+TBAR = C + 'cc_t_bar/tbar.mhclo'
+FLATS = C + 'cc_flats/flats.mhclo'
+LOAFERS = C + 'cc_men_s_loafers/shoes_loafers.mhclo'
+CLOTH_SHOES = C + 'cc_mj_cloth_shoes/mj_shoes.mhclo'
+BALLET = C + 'cc_ballet_flats/flats_ballet.mhclo'
+GLASSES = C + "cc_sagerfrog_s_glasses_01/Sagerfrog's_Glasses_01.mhclo"
+WATCH = C + 'cc_wristwatch/Wristwatch.mhclo'
+SUIT_M = C + 'male_elegantsuit01/male_elegantsuit01.mhclo'
+SUIT_F = C + 'female_elegantsuit01/female_elegantsuit01.mhclo'
+CASUAL_M2 = C + 'male_casualsuit02/male_casualsuit02.mhclo'
+CASUAL_M4 = C + 'male_casualsuit04/male_casualsuit04.mhclo'
+CASUAL_M6 = C + 'male_casualsuit06/male_casualsuit06.mhclo'
+CASUAL_F1 = C + 'female_casualsuit01/female_casualsuit01.mhclo'
+SPORT_F = C + 'female_sportsuit01/female_sportsuit01.mhclo'
+WORK = C + 'male_worksuit01/male_worksuit01.mhclo'
+SHOES = [C + f'shoes0{i}/shoes0{i}.mhclo' for i in range(1, 7)]
+
+def hair(name):
+    for d in ('', 'cc_'):
+        p = os.path.join(DATA, 'hair', name)
+        if os.path.isdir(p):
+            f = [x for x in os.listdir(p) if x.endswith('.mhclo')][0]
+            return H + name + '/' + f
+    raise SystemExit('no hair ' + name)
+
+BLACK, DARK, BROWN, AUBURN, BLONDE, GREY, WHITE_H = (0.03, 0.025, 0.02), (0.07, 0.045, 0.03), (0.16, 0.1, 0.06), (0.28, 0.11, 0.05), (0.62, 0.48, 0.3), (0.46, 0.45, 0.43), (0.78, 0.77, 0.74)
+
+def M(gender, age, muscle, weight, height, race, prop=0.5):
+    """phenotype: gender 0 female .. 1 male, age 0.5 = 25 y, 0.75 = ~50, 0.9 = ~70"""
+    return {'gender': gender, 'age': age, 'muscle': muscle, 'weight': weight, 'height': height, 'proportions': prop}, race
+
+LAT = {'caucasian': 0.55, 'african': 0.25, 'asian': 0.2}
+AFR = {'caucasian': 0.1, 'african': 0.85, 'asian': 0.05}
+CAU = {'caucasian': 0.9, 'african': 0.05, 'asian': 0.05}
+ASI = {'caucasian': 0.1, 'african': 0.05, 'asian': 0.85}
+
+# id: phenotype, skin, hair (name, colour), brows, eyes, outfit [(mhclo, colour)], sex for the game
+ROSTER = {
+    # the player: early thirties, athletic, the established pink shirt and cream trousers, shades
+    'player': dict(p=M(1.0, 0.6, 0.68, 0.52, 0.55, LAT), skin='middleage_caucasian_male', tan=(1.0, 0.86, 0.72), hair=('short02', DARK), brows='eyebrow010', eyes='brown',
+                   wear=[(SHIRT, ('re', (0.95, 0.32, 0.52))), (CARGO, ('re', (0.86, 0.82, 0.72))), (LOAFERS, ('re', (0.32, 0.2, 0.12))), (GLASSES, ('mul', (0.25, 0.25, 0.25))), (WATCH, None)], atlas=4096),
+    'jogger_m': dict(p=M(1.0, 0.52, 0.75, 0.42, 0.56, AFR), skin='young_african_male', hair=('short04', BLACK), brows='eyebrow006', eyes='brown',
+                     wear=[(JOG_TOP, ('re', (0.1, 0.45, 0.75))), (JOG_PANTS, ('re', (0.12, 0.12, 0.14))), (SHOES[0], None)]),
+    'beach_f': dict(p=M(0.0, 0.5, 0.5, 0.45, 0.5, CAU), skin='young_caucasian_female', tan=(1.0, 0.9, 0.8), hair=('cc_messy_bun', BLONDE), brows='eyebrow002', eyes='blue',
+                    wear=[(BIKINI_TOP, ('re', (0.95, 0.35, 0.3))), (BIKINI_SLIP, ('re', (0.95, 0.35, 0.3))), (FLATS, ('re', (0.9, 0.85, 0.75)))]),
+    'dress_f': dict(p=M(0.0, 0.68, 0.45, 0.6, 0.52, AFR), skin='middleage_african_female', hair=('afro01', BLACK), brows='eyebrow003', eyes='brown',
+                    wear=[(SUMMER, ('re', (0.98, 0.7, 0.2))), (BALLET, ('re', (0.75, 0.55, 0.35)))]),
+    'retiree_m': dict(p=M(1.0, 0.9, 0.4, 0.62, 0.45, CAU), skin='old_caucasian_male', hair=('short02', WHITE_H), brows='eyebrow011', eyes='grey',
+                      wear=[(POLO, ('re', (0.55, 0.78, 0.92))), (CARGO, ('re', (0.75, 0.68, 0.52))), (LOAFERS, ('re', (0.35, 0.22, 0.13))), (GLASSES, None), (WATCH, None)]),
+    'casual_m': dict(p=M(1.0, 0.62, 0.55, 0.5, 0.5, ASI), skin='middleage_asian_male', hair=('short01', BLACK), brows='eyebrow007', eyes='brown',
+                     wear=[(TEE, ('re', (0.92, 0.92, 0.9))), (JEANS, None), (CLOTH_SHOES, ('re', (0.85, 0.85, 0.85)))]),
+    'skirt_f': dict(p=M(0.0, 0.5, 0.45, 0.4, 0.55, ASI), skin='young_asian_female', hair=('long01', BLACK), brows='eyebrow001', eyes='brown',
+                    wear=[(CAMI, ('re', (0.98, 0.95, 0.9))), (TIER_SKIRT, ('re', (0.2, 0.55, 0.6))), (BALLET, ('re', (0.9, 0.85, 0.8)))]),
+    'swimmer_m': dict(p=M(1.0, 0.5, 0.8, 0.4, 0.55, CAU), skin='young_caucasian_male2', tan=(1.0, 0.85, 0.7), hair=('cc_male_short_hair', BROWN), brows='eyebrow008', eyes='green',
+                      wear=[(JAMMERS, ('re', (0.1, 0.55, 0.65)))]),
+    'business_f': dict(p=M(0.0, 0.68, 0.5, 0.48, 0.55, CAU), skin='middleage_caucasian_female', hair=('bob01', AUBURN), brows='eyebrow004', eyes='green',
+                       wear=[(SUIT_F, None), (SHOES[3], None)]),
+    'business_m': dict(p=M(1.0, 0.7, 0.5, 0.58, 0.52, AFR), skin='middleage_african_male', hair=('short03', BLACK), brows='eyebrow009', eyes='brown',
+                       wear=[(SUIT_M, None), (SHOES[1], None), (WATCH, None)]),
+    'runner_f': dict(p=M(0.0, 0.52, 0.65, 0.35, 0.55, AFR), skin='young_african_female', hair=('ponytail01', BLACK), brows='eyebrow005', eyes='brown',
+                     wear=[(SPORTS_BRA, ('re', (0.95, 0.3, 0.6))), (TIGHTS, ('re', (0.1, 0.1, 0.12))), (SHOES[4], None)]),
+    'tee_m': dict(p=M(1.0, 0.55, 0.55, 0.55, 0.55, LAT), skin='young_caucasian_male', tan=(0.96, 0.8, 0.64), hair=('cc_mhair02', BLACK), brows='eyebrow012', eyes='brown',
+                  wear=[(LOOSE_TEE, ('re', (0.95, 0.55, 0.25))), (CARGO, ('re', (0.35, 0.38, 0.3))), (CLOTH_SHOES, ('re', (0.15, 0.15, 0.15)))]),
+    'granny_f': dict(p=M(0.0, 0.92, 0.35, 0.65, 0.38, CAU), skin='old_caucasian_female', hair=('bob02', GREY), brows='eyebrow001', eyes='blue',
+                     wear=[(SHIFT, ('re', (0.6, 0.85, 0.75))), (FLATS, ('re', (0.92, 0.9, 0.85))), (GLASSES, None)]),
+    'elder_m': dict(p=M(1.0, 0.88, 0.45, 0.55, 0.5, AFR), skin='old_african_male', hair=('short04', GREY), brows='eyebrow011', eyes='brown',
+                    wear=[(SHIRT, ('re', (0.97, 0.95, 0.88))), (CASUAL, ('re', (0.55, 0.5, 0.42))), (LOAFERS, ('re', (0.25, 0.15, 0.1)))]),
+    'tiedye_f': dict(p=M(0.0, 0.62, 0.45, 0.5, 0.56, ASI), skin='middleage_asian_female', hair=('cc_blunt_bob', BLACK), brows='eyebrow002', eyes='brown',
+                     wear=[(TIEDYE, None), (JSHORTS, None), (TBAR, ('re', (0.85, 0.7, 0.5)))]),
+    'heavy_m': dict(p=M(1.0, 0.66, 0.4, 0.85, 0.52, CAU), skin='middleage_caucasian_male', hair=('short03', BROWN), brows='eyebrow010', eyes='blue',
+                    wear=[(TEE, ('re', (0.2, 0.3, 0.55))), (CARGO, ('re', (0.6, 0.55, 0.45))), (SHOES[1], None)]),
+    'swim_f': dict(p=M(0.0, 0.55, 0.5, 0.5, 0.58, LAT), skin='young_caucasian_female2', tan=(0.95, 0.8, 0.65), hair=('cc_hair_05', DARK), brows='eyebrow003', eyes='brown',
+                   wear=[(ONEPIECE, ('re', (0.15, 0.6, 0.7))), (FLATS, ('re', (0.95, 0.5, 0.4)))]),
+    'worker_m': dict(p=M(1.0, 0.64, 0.7, 0.6, 0.52, LAT), skin='young_caucasian_male', tan=(0.92, 0.76, 0.6), hair=('short02', BLACK), brows='eyebrow006', eyes='brown',
+                     wear=[(WORK, None), (SHOES[2], None)]),
+}
+
+KIND_ROUGH = {'body': 0.55, 'eyes': 0.12, 'brows': 0.8, 'lashes': 0.8, 'hair': 0.72, 'clothes': 0.82}
+
+def init():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    addon_utils.enable('bl_ext.user_default.mpfb', default_set=True)
+    from bl_ext.user_default.mpfb.services.humanservice import HumanService
+    from bl_ext.user_default.mpfb.services.locationservice import LocationService
+    return HumanService, LocationService.get_user_data()
+
+HS, DATA = init()
+
+def make(spec):
+    pheno, race = spec['p']
+    info = HS._create_default_human_info_dict()
+    info['phenotype'].update(pheno)
+    info['phenotype']['race'] = race
+    info['skin_mhmat'] = f"skins/{spec['skin']}/{spec['skin']}.mhmat"
+    info['skin_material_type'] = 'MAKESKIN'
+    info['eyes'] = 'eyes/low-poly/low-poly.mhclo'
+    info['eyes_material_type'] = 'MAKESKIN'
+    info['eyebrows'] = f"eyebrows/{spec['brows']}/{spec['brows']}.mhclo"
+    info['eyelashes'] = 'eyelashes/eyelashes02/eyelashes02.mhclo'
+    info['hair'] = hair(spec['hair'][0])
+    info['clothes'] = [w for w, _ in spec['wear']]
+    info['proxy'] = ''
+    info['rig'] = 'game_engine'
+    info['alternative_materials'] = {}
+    s = HS.get_default_deserialization_settings()
+    s['subdiv_levels'] = 0
+    s['override_skin_model'] = 'MAKESKIN'
+    s['override_eyes_model'] = 'MAKESKIN'
+    HS.deserialize_from_dict(info, s)
+
+def kind(o):
+    t = (o.get('MhObjectType') or '').lower()
+    return {'basemesh': 'body', 'eyes': 'eyes', 'eyebrows': 'brows', 'eyelashes': 'lashes', 'hair': 'hair'}.get(t, 'clothes')
+
+def images(o):
+    diff = norm = None
+    for m in o.data.materials:
+        if not (m and m.use_nodes): continue
+        for n in m.node_tree.nodes:
+            if n.type != 'TEX_IMAGE' or not n.image or not n.image.filepath: continue
+            p = n.image.filepath.lower()
+            base = os.path.basename(p)
+            if any(k in base for k in ('norm', 'normal', '_nm', 'nrm')): norm = norm or n.image
+            elif any(k in base for k in ('spec', 'rough', 'bump', 'height', 'disp', '_ao', 'occlusion', 'trans', 'litsphere')): continue
+            else: diff = diff or n.image
+    return diff, norm
+
+def pixels(img, w, h):
+    """image as float32 (h, w, 4), rows bottom-up (Blender's order), resampled to w x h"""
+    im = img.copy()
+    if im.size[0] != w or im.size[1] != h: im.scale(w, h)
+    a = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(a)
+    bpy.data.images.remove(im)
+    return a.reshape(h, w, 4)
+
+def dilate(px):
+    """fill fully transparent texels with the colour of their opaque neighbours (push-pull), so mips
+    and filtering never bleed the garbage colour behind alpha-tested hair and lace"""
+    a = px[..., 3:4]
+    if a.min() > 0.99: return px
+    levels = [np.concatenate([px[..., :3] * a, a], -1)]
+    while min(levels[-1].shape[:2]) > 2:
+        L = levels[-1]
+        h, w = L.shape[0] // 2 * 2, L.shape[1] // 2 * 2
+        L = L[:h, :w]
+        levels.append((L[0::2, 0::2] + L[1::2, 0::2] + L[0::2, 1::2] + L[1::2, 1::2]) / 4)
+    up = levels[-1]
+    for L in reversed(levels[:-1]):
+        u = np.repeat(np.repeat(up, 2, 0), 2, 1)
+        u = np.pad(u, ((0, L.shape[0] - u.shape[0]), (0, L.shape[1] - u.shape[1]), (0, 0)), mode='edge')
+        w = np.clip(L[..., 3:4], 0, 1)
+        up = L + u * (1 - w)
+    col = up[..., :3] / np.maximum(up[..., 3:4], 1e-5)
+    out = px.copy()
+    hole = px[..., 3] < 0.5
+    out[hole, :3] = col[hole]
+    return out
+
+def recolor(px, how):
+    if not how: return px
+    mode, rgb = how
+    rgb = np.array(rgb, np.float32)
+    if mode == 'mul':
+        px[..., :3] *= rgb
+        return px
+    lum = px[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    sel = px[..., 3] > 0.5
+    ref = np.percentile(lum[sel], 80) if sel.any() else 1.0
+    shade = np.clip(lum / max(ref, 1e-3), 0, 1.25)[..., None]
+    px[..., :3] = np.clip(rgb * shade, 0, 1)
+    return px
+
+def tiles(n, size):
+    """atlas layout (image rows top-down): the body takes the top-left quarter, everything else a size/4 tile"""
+    q = size // 4
+    slots = [(x, y) for y in range(4) for x in range(4) if not (x < 2 and y < 2)]
+    return q, slots
+
+def build(cid, spec):
+    make(spec)
+    rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+    # bake shape keys and the clothes' body masks, keep the armature deform
+    for o in meshes:
+        bpy.context.view_layer.objects.active = o
+        if o.data.shape_keys:
+            o.select_set(True)
+            bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+        for m in list(o.modifiers):
+            if m.type != 'ARMATURE':
+                try: bpy.ops.object.modifier_apply(modifier=m.name)
+                except Exception as e: print('  modifier', o.name, m.name, e); o.modifiers.remove(m)
+    # some community pieces are far denser than they need to be (flats at 29k vertices): decimate
+    for o in meshes:
+        n = len(o.data.vertices)
+        if kind(o) == 'clothes' and n > 6000:
+            bpy.context.view_layer.objects.active = o
+            d = o.modifiers.new('dec', 'DECIMATE'); d.ratio = 2500 / n
+            bpy.ops.object.modifier_move_to_index(modifier='dec', index=0)
+            bpy.ops.object.modifier_apply(modifier='dec')
+            print('  decimated', o.name, n, '->', len(o.data.vertices))
+    # float clothes a few millimetres off the skin so the body never pokes through when it bends
+    for o in meshes:
+        if kind(o) != 'clothes': continue
+        n = len(o.data.vertices)
+        co = np.empty(n * 3, np.float32); o.data.vertices.foreach_get('co', co)
+        nm = np.empty(n * 3, np.float32); o.data.vertices.foreach_get('normal', nm)
+        o.data.vertices.foreach_set('co', co + nm * 0.004)
+        o.data.update()
+    size = spec.get('atlas', 2048)
+    q, slots = tiles(len(meshes), size)
+    pad = max(4, size // 512)
+    col = np.zeros((size, size, 4), np.float32); col[..., 3] = 1
+    nrm = np.zeros((size, size, 3), np.float32); nrm[:] = (0.5, 0.5, 1.0)
+    msk = np.zeros((size, size, 3), np.float32)
+    si = 0
+    for o in sorted(meshes, key=lambda o: kind(o) != 'body'):
+        k = kind(o)
+        diff, norm = images(o)
+        name = (o.get('MPFB_GEN_asset_source') or o.name)
+        if k == 'body': x0, y0, tw = 0, size // 2, size // 2
+        else:
+            sx, sy = slots[si]; si += 1
+            x0, y0, tw = sx * q, (3 - sy) * q, q
+        inner = tw - 2 * pad
+        uv = o.data.uv_layers.active.data
+        a2 = np.empty(len(uv) * 2, np.float32); uv.foreach_get('uv', a2)
+        a2 = a2.reshape(-1, 2)
+        # a tiling fabric (UVs far outside 0..1) or a missing texture: a plain tile in the piece's colour
+        flat = not diff or a2.min() < -0.05 or a2.max() > 1.05
+        if flat:
+            print('  plain tile for', name)
+            px = np.ones((inner, inner, 4), np.float32); px[..., :3] = 0.85
+            # squeeze the UVs into the tile (not to one point: the normal map needs UV gradients)
+            lo, hi = a2.min(0), a2.max(0)
+            a2 = 0.1 + 0.8 * (a2 - lo) / np.maximum(hi - lo, 1e-6)
+        else: px = pixels(diff, inner, inner)
+        if k == 'body' and spec.get('tan'): px[..., :3] *= np.array(spec['tan'], np.float32)
+        if k == 'hair': px = recolor(px, ('re', spec['hair'][1]))
+        if k == 'brows': px = recolor(px, ('re', tuple(c * 0.8 for c in spec['hair'][1])))
+        how = next((h for w, h in spec['wear'] if name.endswith(w.split('/', 2)[2]) or w.split('/')[1] in name), None) if k == 'clothes' else None
+        if how: px = recolor(px, how)
+        px = dilate(px)
+        px = np.pad(px, ((pad, pad), (pad, pad), (0, 0)), mode='edge')
+        col[y0:y0 + tw, x0:x0 + tw] = px
+        if norm and not flat:
+            n = pixels(norm, inner, inner)[..., :3]
+            nrm[y0:y0 + tw, x0:x0 + tw] = np.pad(n, ((pad, pad), (pad, pad), (0, 0)), mode='edge')
+        a = px[..., 3] if k in ('hair', 'brows', 'lashes', 'clothes', 'eyes') else np.ones(px.shape[:2], np.float32)
+        msk[y0:y0 + tw, x0:x0 + tw, 0] = a
+        rough = KIND_ROUGH[k]
+        if 'glasses' in name.lower(): rough = 0.15
+        if 'shoe' in name.lower() or 'loafer' in name.lower(): rough = 0.5
+        msk[y0:y0 + tw, x0:x0 + tw, 1] = rough
+        msk[y0:y0 + tw, x0:x0 + tw, 2] = 1.0 if k == 'body' else 0.0
+        # UVs into the tile's inner rectangle
+        a2 = np.clip(a2, 0, 1)
+        a2[:, 0] = (x0 + pad + a2[:, 0] * inner) / size
+        a2[:, 1] = (y0 + pad + a2[:, 1] * inner) / size
+        uv.foreach_set('uv', a2.ravel())
+        print(f'  {k:8s} {name}  verts {len(o.data.vertices)}  tile {tw}')
+    # one mesh, no materials
+    bpy.ops.object.select_all(action='DESELECT')
+    body = next(o for o in meshes if kind(o) == 'body')
+    for o in meshes: o.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    body.data.materials.clear()
+    body.name = cid
+    print('  merged verts', len(body.data.vertices), 'tris', sum(len(p.vertices) - 2 for p in body.data.polygons))
+    os.makedirs(OUT, exist_ok=True)
+    save(col, os.path.join(OUT, cid + '.jpg'), 'JPEG', 88)
+    half = lambda a: (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) / 4
+    save(np.concatenate([half(nrm), np.ones((size // 2, size // 2, 1), np.float32)], -1), os.path.join(OUT, cid + '_n.jpg'), 'JPEG', 90)
+    save(np.concatenate([half(msk), np.ones((size // 2, size // 2, 1), np.float32)], -1), os.path.join(OUT, cid + '_m.png'), 'PNG', 0)
+    bpy.ops.object.select_all(action='DESELECT')
+    body.select_set(True); rig.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, cid + '.glb'), export_format='GLB', use_selection=True,
+        export_apply=False, export_animations=False, export_skins=True, export_morph=False, export_materials='NONE',
+        export_texcoords=True, export_normals=True, export_yup=True)
+    pheno, _ = spec['p']
+    return {'id': cid, 'female': pheno['gender'] < 0.5, 'age': pheno['age'], 'verts': len(body.data.vertices)}
+
+def save(arr, path, fmt, quality):
+    h, w = arr.shape[:2]
+    im = bpy.data.images.new(os.path.basename(path), w, h, alpha=arr.shape[2] == 4)
+    im.pixels.foreach_set(np.ascontiguousarray(arr, np.float32).ravel())
+    im.filepath_raw = path
+    im.file_format = fmt
+    s = bpy.context.scene.render.image_settings
+    s.file_format = fmt; s.color_mode = 'RGB'
+    if fmt == 'JPEG': s.quality = quality
+    else: s.compression = 90
+    im.save_render(path)
+    bpy.data.images.remove(im)
+
+if __name__ == '__main__':
+    want = [a for a in sys.argv[1:] if a in ROSTER] or list(ROSTER)
+    manifest_path = os.path.join(OUT, 'people.json')
+    manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
+    for cid in want:
+        print('building', cid)
+        global_ = init()
+        manifest[cid] = build(cid, ROSTER[cid])
+    manifest = {k: manifest[k] for k in ROSTER if k in manifest}
+    with open(manifest_path, 'w', newline='') as f: json.dump(manifest, f, indent=1)
+    print('done', len(manifest))
