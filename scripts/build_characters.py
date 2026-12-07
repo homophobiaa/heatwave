@@ -138,7 +138,9 @@ ROSTER = {
                      wear=[(WORK, None), (SHOES[2], None)]),
 }
 
-KIND_ROUGH = {'body': 0.55, 'eyes': 0.12, 'brows': 0.8, 'lashes': 0.8, 'hair': 0.72, 'clothes': 0.82}
+KIND_ROUGH = {'body': 0.55, 'eyes': 0.12, 'brows': 0.8, 'lashes': 0.8, 'hair': 0.72, 'clothes': 0.82, 'teeth': 0.55, 'tongue': 0.5, 'cavity': 0.95}
+# teeth, tongue and the mouth cavity share one atlas tile: (u, v, width, height) inside it
+MOUTH_TILE = {'teeth': (0, 0.5, 1, 0.5), 'tongue': (0, 0, 0.5, 0.5), 'cavity': (0.5, 0, 0.5, 0.5)}
 
 def init():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -160,6 +162,8 @@ def make(spec):
     info['eyes_material_type'] = 'MAKESKIN'
     info['eyebrows'] = f"eyebrows/{spec['brows']}/{spec['brows']}.mhclo"
     info['eyelashes'] = 'eyelashes/eyelashes02/eyelashes02.mhclo'
+    info['teeth'] = TEETH
+    info['tongue'] = TONGUE
     info['hair'] = hair(spec['hair'][0])
     info['clothes'] = [w for w, _ in spec['wear']]
     info['proxy'] = ''
@@ -171,8 +175,28 @@ def make(spec):
     s['override_eyes_model'] = 'MAKESKIN'
     HS.deserialize_from_dict(info, s)
 
-# face shapes from MakeHuman's expression units, exported as glTF morph targets (blinking, talking, smiling)
-FACE = {'blink_l': 'eye-left-closure', 'blink_r': 'eye-right-closure', 'mouth': 'mouth-part-later', 'smile': 'mouth-corner-puller'}
+# face shapes from MakeHuman's expression units (summed when a shape lists several), exported as glTF
+# morph targets: blinking, talking and the resting smile, plus what the game mixes into anger
+# (brow_down, squint, snarl, press), fear (brow_inner, eyes_wide, stretch, jaw) and surprise
+# (brow_up, eyes_wide, jaw)
+FACE = {
+    'blink_l': ['eye-left-closure'], 'blink_r': ['eye-right-closure'],
+    'mouth': ['mouth-part-later'], 'smile': ['mouth-corner-puller'],
+    'jaw': ['mouth-open'],
+    'brow_down': ['eyebrows-left-down', 'eyebrows-right-down'],
+    'brow_inner': ['eyebrows-left-inner-up', 'eyebrows-right-inner-up'],
+    'brow_up': ['eyebrows-left-up', 'eyebrows-right-up'],
+    'eyes_wide': ['eye-left-opened-up', 'eye-right-opened-up'],
+    'squint': ['eye-left-slit', 'eye-right-slit'],
+    'snarl': ['mouth-upward-retraction'],
+    'stretch': ['mouth-retraction'],
+    'frown': ['mouth-depression'],
+    'press': ['mouth-compression'],
+}
+# the mouth: MakeHuman's teeth and tongue, fitted to the basemesh's mouth helpers (so the lower teeth
+# and the tongue follow the jaw), and a dark cavity behind them so an open mouth is not see-through
+TEETH, TONGUE = 'teeth/teeth_base/teeth_base.mhclo', 'tongue/tongue01/tongue01.mhclo'
+CAVITY = (0.09, 0.02, 0.022)
 
 def face_deltas(body):
     """each face shape's per-vertex offset on the base body, kept as a point attribute (masks and the
@@ -182,11 +206,113 @@ def face_deltas(body):
     units = os.path.join(os.path.dirname(mpfb.__file__), 'data', 'targets', 'expression', 'units', 'caucasian')
     n = len(body.data.vertices)
     b = np.empty(n * 3, np.float32); body.data.shape_keys.key_blocks[0].data.foreach_get('co', b)
-    for attr, unit in FACE.items():
-        k = TargetService.load_target(body, os.path.join(units, unit + '.target.gz'), weight=0.0, name='face_' + attr)
-        c = np.empty(n * 3, np.float32); k.data.foreach_get('co', c)
-        body.data.attributes.new(attr, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', c - b)
-        print('  face', attr, 'max offset', float(np.abs(c - b).max()))
+    for attr, names in FACE.items():
+        d = np.zeros(n * 3, np.float32)
+        for unit in names:
+            k = TargetService.load_target(body, os.path.join(units, unit + '.target.gz'), weight=0.0, name='face_' + unit)
+            c = np.empty(n * 3, np.float32); k.data.foreach_get('co', c)
+            d += c - b
+        body.data.attributes.new(attr, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', d)
+        print('  face', attr, 'max offset', float(np.abs(d).max()))
+
+def mhclo_weights(path):
+    """a proxy's fitting: per proxy vertex, three basemesh vertices and their weights"""
+    idx, w, on = [], [], False
+    for line in open(path, encoding='utf-8', errors='replace'):
+        t = line.split()
+        if not t or t[0].startswith('#'): continue
+        if t[0] == 'verts': on = True; continue
+        if not on: continue
+        if not t[0].isdigit(): break
+        if len(t) == 1: idx.append((int(t[0]),) * 3); w.append((1, 0, 0))
+        elif len(t) >= 6: idx.append(tuple(map(int, t[:3]))); w.append(tuple(map(float, t[3:6])))
+        else: break
+    return np.array(idx), np.array(w, np.float32)
+
+def proxy_deltas(body, objs):
+    """teeth and tongue: each vertex takes its fitting's blend of the basemesh's face offsets (the
+    expression units move the mouth helpers, so the lower teeth and the tongue drop with the jaw)"""
+    n = len(body.data.vertices)
+    src = {a: np.empty(n * 3, np.float32) for a in FACE}
+    for a in FACE: body.data.attributes[a].data.foreach_get('vector', src[a])
+    for o in objs:
+        idx, w = mhclo_weights(os.path.join(DATA, TEETH if kind(o) == 'teeth' else TONGUE))
+        m = len(o.data.vertices)
+        if len(idx) != m:
+            print('  !! fitting of', o.name, 'has', len(idx), 'vertices, the mesh', m, ': it stays still')
+            continue
+        for a in FACE:
+            d = (src[a].reshape(-1, 3)[idx] * w[..., None]).sum(1)
+            o.data.attributes.new(a, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', d.ravel())
+        j = np.empty(m * 3, np.float32); o.data.attributes['jaw'].data.foreach_get('vector', j)
+        print('  mouth piece', o.name, m, 'vertices, jaw drop up to', round(float(np.abs(j).max()), 4))
+
+def cavity(rig, teeth):
+    """
+    The inside of the mouth: a dark shell around the teeth arch, open at the front, weighted to the
+    head, its faces turned inwards. It is no wider or deeper than the teeth arch, so it stays inside
+    the head; its floor takes the nearest tooth's offsets, so it drops with the lower teeth.
+    """
+    import bmesh
+    from mathutils.kdtree import KDTree
+    mw = teeth.matrix_world
+    co = np.array([tuple(mw @ v.co) for v in teeth.data.vertices])
+    lo, hi = co.min(0), co.max(0)
+    c, r = (lo + hi) / 2, (hi - lo) / 2
+    me = bpy.data.meshes.new('cavity')
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1.0)
+    for v in bm.verts:
+        v.co.x = c[0] + v.co.x * r[0] * 0.92
+        v.co.y = c[1] + 0.1 * r[1] + v.co.y * r[1] * 0.95
+        v.co.z = c[2] + v.co.z * r[2] * 1.15
+    # the face looks down -Y: cut the shell open just behind the front teeth
+    front = c[1] - r[1] * 0.55
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.y < front for v in f.verts)], context='FACES')
+    bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    uv = bm.loops.layers.uv.new(teeth.data.uv_layers.active.name)   # the same name, or the join makes a second UV set
+    for f in bm.faces:
+        for l in f.loops: l[uv].uv = (0.5, 0.5)
+    bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new('cavity', me)
+    bpy.context.scene.collection.objects.link(o)
+    o['MhObjectType'] = 'cavity'
+    g = o.vertex_groups.new(name='head'); g.add(list(range(len(me.vertices))), 1.0, 'REPLACE')
+    o.modifiers.new('arm', 'ARMATURE').object = rig
+    t = KDTree(len(co))
+    for i, p in enumerate(co): t.insert(p, i)
+    t.balance()
+    near = np.array([t.find(v.co)[1] for v in me.vertices])
+    for a in FACE:
+        s = np.empty(len(co) * 3, np.float32); teeth.data.attributes[a].data.foreach_get('vector', s)
+        me.attributes.new(a, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', s.reshape(-1, 3)[near].ravel())
+    print('  cavity', len(me.vertices), 'vertices, teeth arch', np.round(r * 2, 3))
+    return o
+
+def eye_bones(rig, eyes):
+    """two bones (eye_l, eye_r) at the eyeballs' centres, under the head, carrying the eye mesh, so the
+    game can turn the eyes towards what a person looks at"""
+    from mathutils import Vector
+    mw = eyes.matrix_world
+    co = np.array([tuple(mw @ v.co) for v in eyes.data.vertices])
+    left = co[:, 0] > 0      # MakeHuman faces -Y: the body's left is +X
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = rig.data.edit_bones
+    inv = rig.matrix_world.inverted()
+    for name, sel in (('eye_l', left), ('eye_r', ~left)):
+        p = co[sel]; ctr = (p.min(0) + p.max(0)) / 2
+        b = eb.new(name)
+        b.head = inv @ Vector(tuple(ctr)); b.tail = inv @ Vector(tuple(ctr + np.array([0, -0.02, 0])))
+        b.roll = 0; b.parent = eb['head']; b.use_deform = True
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for g in list(eyes.vertex_groups): eyes.vertex_groups.remove(g)
+    gl, gr = eyes.vertex_groups.new(name='eye_l'), eyes.vertex_groups.new(name='eye_r')
+    gl.add([i for i in range(len(co)) if left[i]], 1.0, 'REPLACE')
+    gr.add([i for i in range(len(co)) if not left[i]], 1.0, 'REPLACE')
+    print('  eye bones', np.round(co[left].mean(0), 3), np.round(co[~left].mean(0), 3))
 
 def lash_deltas(body, lashes):
     """eyelashes ride on the lid: each takes the offset of the nearest skin vertex"""
@@ -218,7 +344,8 @@ def face_keys(body):
 
 def kind(o):
     t = (o.get('MhObjectType') or '').lower()
-    return {'basemesh': 'body', 'eyes': 'eyes', 'eyebrows': 'brows', 'eyelashes': 'lashes', 'hair': 'hair'}.get(t, 'clothes')
+    return {'basemesh': 'body', 'eyes': 'eyes', 'eyebrows': 'brows', 'eyelashes': 'lashes', 'hair': 'hair',
+            'teeth': 'teeth', 'tongue': 'tongue', 'cavity': 'cavity'}.get(t, 'clothes')
 
 def images(o):
     diff = norm = None
@@ -339,6 +466,7 @@ def build(cid, spec):
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
     face_deltas(next(o for o in meshes if kind(o) == 'body'))
+    proxy_deltas(next(o for o in meshes if kind(o) == 'body'), [o for o in meshes if kind(o) in ('teeth', 'tongue')])
     # bake shape keys and the clothes' body masks, keep the armature deform
     for o in meshes:
         bpy.context.view_layer.objects.active = o
@@ -350,6 +478,18 @@ def build(cid, spec):
                 try: bpy.ops.object.modifier_apply(modifier=m.name)
                 except Exception as e: print('  modifier', o.name, m.name, e); o.modifiers.remove(m)
     lash_deltas(next(o for o in meshes if kind(o) == 'body'), [o for o in meshes if kind(o) == 'lashes'])
+    teeth = next((o for o in meshes if kind(o) == 'teeth'), None)
+    if teeth:
+        # MakeHuman's teeth are sculpted (3.9k vertices) for close-ups: a quarter reads the same in game
+        n = len(teeth.data.vertices)
+        bpy.context.view_layer.objects.active = teeth
+        d = teeth.modifiers.new('dec', 'DECIMATE'); d.ratio = 1000 / n
+        bpy.ops.object.modifier_move_to_index(modifier='dec', index=0)
+        bpy.ops.object.modifier_apply(modifier='dec')
+        j = np.empty(len(teeth.data.vertices) * 3, np.float32); teeth.data.attributes['jaw'].data.foreach_get('vector', j)
+        print('  decimated teeth', n, '->', len(teeth.data.vertices), 'jaw drop still up to', round(float(np.abs(j).max()), 4))
+        meshes.append(cavity(rig, teeth))
+    eye_bones(rig, next(o for o in meshes if kind(o) == 'eyes'))
     # some community pieces are far denser than they need to be (flats at 29k vertices): decimate
     for o in meshes:
         n = len(o.data.vertices)
@@ -384,11 +524,32 @@ def build(cid, spec):
     col = np.zeros((size, size, 4), np.float32); col[..., 3] = 1
     nrm = np.zeros((size, size, 3), np.float32); nrm[:] = (0.5, 0.5, 1.0)
     msk = np.zeros((size, size, 3), np.float32)
-    si = 0
+    si, mouth = 0, None
     for o in sorted(meshes, key=lambda o: kind(o) != 'body'):
         k = kind(o)
         diff, norm = images(o)
         name = (o.get('MPFB_GEN_asset_source') or o.name)
+        if k in MOUTH_TILE:
+            # teeth, tongue and cavity: their own corners of one shared tile
+            if mouth is None: mouth = slots[si]; si += 1
+            su, sv, sw, sh = MOUTH_TILE[k]
+            rx, ry = mouth[0] * q + int(su * q), (3 - mouth[1]) * q + int(sv * q)
+            w_, h_ = int(sw * q), int(sh * q)
+            iw, ih = w_ - 2 * pad, h_ - 2 * pad
+            if k == 'cavity' or not diff: px = np.ones((ih, iw, 4), np.float32); px[..., :3] = CAVITY if k == 'cavity' else 0.85
+            else: px = dilate(pixels(diff, iw, ih))
+            # the texture is a cool grey that the sky tints blue in the open: warm it to ivory
+            if k == 'teeth' and diff: px[..., :3] = np.clip(px[..., :3] * np.array((1.1, 1.0, 0.82), np.float32), 0, 1)
+            col[ry:ry + h_, rx:rx + w_] = np.pad(px, ((pad, pad), (pad, pad), (0, 0)), mode='edge')
+            msk[ry:ry + h_, rx:rx + w_] = (1.0, KIND_ROUGH[k], 0.0)
+            uv = o.data.uv_layers.active.data
+            a2 = np.empty(len(uv) * 2, np.float32); uv.foreach_get('uv', a2)
+            a2 = np.clip(a2.reshape(-1, 2), 0, 1)
+            a2[:, 0] = (rx + pad + a2[:, 0] * iw) / size
+            a2[:, 1] = (ry + pad + a2[:, 1] * ih) / size
+            uv.foreach_set('uv', a2.ravel())
+            print(f'  {k:8s} {name}  verts {len(o.data.vertices)}  in the mouth tile')
+            continue
         if k == 'body': x0, y0, tw = 0, size // 2, size // 2
         else:
             sx, sy = slots[si]; si += 1

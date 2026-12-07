@@ -3,108 +3,108 @@
   "id": "player",
   "female": false,
   "age": 0.6,
-  "verts": 21664
+  "verts": 23181
  },
  "jogger_m": {
   "id": "jogger_m",
   "female": false,
   "age": 0.52,
-  "verts": 17293
+  "verts": 18809
  },
  "beach_f": {
   "id": "beach_f",
   "female": true,
   "age": 0.5,
-  "verts": 22701
+  "verts": 24218
  },
  "dress_f": {
   "id": "dress_f",
   "female": true,
   "age": 0.68,
-  "verts": 22617
+  "verts": 24133
  },
  "retiree_m": {
   "id": "retiree_m",
   "female": false,
   "age": 0.9,
-  "verts": 22650
+  "verts": 24168
  },
  "casual_m": {
   "id": "casual_m",
   "female": false,
   "age": 0.62,
-  "verts": 21700
+  "verts": 23216
  },
  "skirt_f": {
   "id": "skirt_f",
   "female": true,
   "age": 0.5,
-  "verts": 28709
+  "verts": 30226
  },
  "swimmer_m": {
   "id": "swimmer_m",
   "female": false,
   "age": 0.5,
-  "verts": 16259
+  "verts": 17774
  },
  "business_f": {
   "id": "business_f",
   "female": true,
   "age": 0.68,
-  "verts": 18305
+  "verts": 19822
  },
  "business_m": {
   "id": "business_m",
   "female": false,
   "age": 0.7,
-  "verts": 14897
+  "verts": 16413
  },
  "runner_f": {
   "id": "runner_f",
   "female": true,
   "age": 0.52,
-  "verts": 22341
+  "verts": 23856
  },
  "tee_m": {
   "id": "tee_m",
   "female": false,
   "age": 0.55,
-  "verts": 19855
+  "verts": 21372
  },
  "granny_f": {
   "id": "granny_f",
   "female": true,
   "age": 0.92,
-  "verts": 19852
+  "verts": 21370
  },
  "elder_m": {
   "id": "elder_m",
   "female": false,
   "age": 0.88,
-  "verts": 17515
+  "verts": 19031
  },
  "tiedye_f": {
   "id": "tiedye_f",
   "female": true,
   "age": 0.62,
-  "verts": 16654
+  "verts": 18170
  },
  "heavy_m": {
   "id": "heavy_m",
   "female": false,
   "age": 0.66,
-  "verts": 18799
+  "verts": 20317
  },
  "swim_f": {
   "id": "swim_f",
   "female": true,
   "age": 0.55,
-  "verts": 20002
+  "verts": 21519
  },
  "worker_m": {
   "id": "worker_m",
   "female": false,
   "age": 0.64,
-  "verts": 16638
+  "verts": 18155
  }
 }
