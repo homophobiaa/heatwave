@@ -136,7 +136,8 @@ export class StaticColliders {
   }
 
   /** ray (2D with height) – returns hit fraction 0..1 or 1 if none */
-  raycast(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, pad = 0.3) {
+  /** first hit (0..1 along the segment, 1 for none) of a ray padded by `pad` sideways and `padY` vertically (a sphere cast uses both) */
+  raycast(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, pad = 0.3, padY = 0) {
     const cands = this.query(Math.min(x0, x1) - 2, Math.max(x0, x1) + 2, Math.min(z0, z1) - 2, Math.max(z0, z1) + 2, this.tmp);
     let best = 1;
     const dx = x1 - x0, dz = z1 - z0;
@@ -166,8 +167,9 @@ export class StaticColliders {
         t = (-b - Math.sqrt(disc)) / (2 * a);
         if (t < 0 || t > 1) continue;
       }
+      // padY: a sphere skimming over a wall top or under an overhang still touches it
       const y = y0 + (y1 - y0) * t;
-      if (y < col.y0 || y > col.y1) continue;
+      if (y < col.y0 - padY || y > col.y1 + padY) continue;
       if (t < best) best = t;
     }
     return best;

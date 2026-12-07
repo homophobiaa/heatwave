@@ -199,14 +199,16 @@ export class ChaseCamera {
       desired.set(car.ix + Math.sin(car.ih) * 0.6, car.iy + m.height, car.iz + Math.cos(car.ih) * 0.6);
       if (this.lookBack) desired.set(car.ix - Math.sin(car.ih) * 2.5, car.iy + m.height + 0.2, car.iz - Math.cos(car.ih) * 2.5);
     }
-    // collision avoidance: pull camera in front of obstacles
+    // collision: sweep the camera's sphere out from the car; pulled in at once, eased back out
     if (!bumper) {
-      const t = this.col.raycast(focus.x, focus.y, focus.z, desired.x, desired.y, desired.z, 0.4);
-      if (t < 1) desired.lerpVectors(focus, desired, Math.max(0.15, t - 0.05));
+      this.carFree = this.reach(this.carFree, this.col.raycast(focus.x, focus.y, focus.z, desired.x, desired.y, desired.z, CC.sphere.car, CC.sphere.car), dt, 0.15);
+      if (this.carFree < 1) desired.lerpVectors(focus, desired, this.carFree);
     }
     const k = bumper || !this.initialized ? 1 : damp(CC.posStiffness, dt);
     this.pos.lerp(desired, k);
     if (!this.initialized) this.pos.copy(desired);
+    // the smoothing must not carry the camera through a wall: if the eased spot is blocked, use the safe one
+    else if (!bumper && this.col.raycast(focus.x, focus.y, focus.z, this.pos.x, this.pos.y, this.pos.z, CC.sphere.car * 0.9, CC.sphere.car * 0.9) < 1) this.pos.copy(desired);
     this.pos.y = Math.max(this.pos.y, car.iy + 0.4);
 
     // look target ahead of the car
@@ -243,6 +245,19 @@ export class ChaseCamera {
   private footIdle = 0;
   private footPos = new THREE.Vector3();
   private footInit = false;
+  /** share of the wanted distance the camera may use (collision), car and on foot */
+  private carFree = 1;
+  private footFree = 1;
+
+  /**
+   * The share of the wanted distance to use from a sphere-cast hit `t` (0..1): straight in to just
+   * short of the hit, then back out gradually once the way is clear
+   */
+  private reach(cur: number, t: number, dt: number, min: number) {
+    const want = t < 1 ? Math.max(min, t - 0.03) : 1;
+    if (want < cur) return want;
+    return cur + (want - cur) * damp(CC.sphere.release, dt);
+  }
 
   footLook(dx: number, dy: number) {
     if (dx === 0 && dy === 0) return;
@@ -272,14 +287,21 @@ export class ChaseCamera {
     const targetDist = (3.6 + Math.min(p.speed, 7) * 0.12) * (1 - aim) + COMBAT_CONFIG.aimDistance * aim;
     this.footDist += (targetDist - this.footDist) * damp(aim > 0 ? 9 : 3, dt);
     const sh = 0.45 + (COMBAT_CONFIG.aimShoulder - 0.45) * aim;
-    const focus = new THREE.Vector3(p.x + rx * sh, p.y + 1.55 + 0.08 * aim, p.z + rz * sh);
+    // the over-the-shoulder point, kept out of a wall beside the player (sweep from the head out)
+    const hy = p.y + 1.55 + 0.08 * aim, R = CC.sphere.foot;
+    const ts = this.col.raycast(p.x, hy, p.z, p.x + rx * sh, hy, p.z + rz * sh, R, R);
+    const s2 = sh * Math.max(0, Math.min(1, ts - 0.05));
+    const focus = new THREE.Vector3(p.x + rx * s2, hy, p.z + rz * s2);
     const horiz = this.footDist * Math.cos(this.footPitch);
     const desired = new THREE.Vector3(focus.x - fx * horiz, focus.y + this.footDist * Math.sin(this.footPitch), focus.z - fz * horiz);
-    const t = this.col.raycast(focus.x, focus.y, focus.z, desired.x, desired.y, desired.z, 0.25);
-    if (t < 1) desired.lerpVectors(focus, desired, Math.max(0.1, t - 0.05));
+    // the camera's sphere swept out from the shoulder: pulled in at once on a hit, eased back out
+    this.footFree = this.reach(this.footFree, this.col.raycast(focus.x, focus.y, focus.z, desired.x, desired.y, desired.z, R, R), dt, 0.08);
+    if (this.footFree < 1) desired.lerpVectors(focus, desired, this.footFree);
     desired.y = Math.max(desired.y, p.y + 0.4);
     if (!this.footInit) { this.footPos.copy(desired); this.footInit = true; }
     this.footPos.lerp(desired, damp(aim > 0 ? 30 : 16, dt));
+    // the smoothing must not carry the camera through a wall: if the eased spot is blocked, use the safe one
+    if (this.col.raycast(focus.x, focus.y, focus.z, this.footPos.x, this.footPos.y, this.footPos.z, R * 0.9, R * 0.9) < 1) this.footPos.copy(desired);
     this.camera.position.copy(this.footPos);
     this.camera.lookAt(focus.x + fx * 3, focus.y - this.footPitch * 1.5, focus.z + fz * 3);
     // gunfire and explosion shake

@@ -193,6 +193,12 @@ export const CAMERA_CONFIG = {
   shakeAmount: 0.035,
   freeLookReturnDelay: 1.4,
   mouseSensitivity: 0.0026,
+  /**
+   * collision: the camera is a sphere of this radius (m) swept from the target out to where it
+   * wants to be; a hit pulls it in at once, a clear path lets it back out at `release` (share of the
+   * way per second, eased) so it never sits inside a wall and does not pop back out
+   */
+  sphere: { car: 0.4, foot: 0.28, release: 2.2 },
 };
 
 /** first-person views: in the driver's seat and on foot */
