@@ -19,8 +19,11 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 > - **Strafe and backpedal while aiming** (`CharacterVisual.steer`, `Human.twist/back`): legs follow the direction of travel, the chest stays on the aim. Planted-foot speed at 1.4 m/s: strafe 1.48 -> 0.68 m/s, backwards 2.06 -> 0.85 (floor walking straight 0.52).
 > - **Turning on the spot steps the feet** instead of pivoting.
 > - Dev: `lab.sheet()` contact sheets of all bodies (`src/dev/charLab.ts`).
+> - **Faces:** MakeHuman expression units baked into every body as glTF morph targets (`blink_l`, `blink_r`, `mouth` = lips parting, `smile`; `build_characters.py` `FACE`, ~+30 KB per body). `Human.expressions()`: blinks every 2-6 s, a mouth that talks in syllables during talking idles (or `Human.talk`), a resting smile per person. Dancers keep the morphs. Draw calls and triangles unchanged; the morphs' GPU vertex cost is not measured.
+> - **Gaze:** walkers and standing beach-goers turn their head to the player within 7 m in front of them (`Life.glance`); head within 0.06 rad of the player at 3 m.
+> - **Walkers step round the on-foot player** (`Life.sidestep`, sideways to their walk, eases back): closest 0.55 m, no more walking through.
 >
-> **Not done yet:** start/stop clips, walk-backward/strafe mocap (the Quaternius library has none; candidates need a CC0/CC-BY licence check), falls that recover by final orientation, two-handed weapon support hand, camera and people-to-people clipping, faces (blinking, gaze, talking mouth), offline body morphs for more builds, nightclub patrons. Known: a skin seam on the upper thigh, the pistol clip leans back a little, the driving and sitting clips are not used by a driver body yet, beach-goers cannot be shot or knocked down.
+> **Not done yet:** start/stop clips, walk-backward/strafe mocap (the Quaternius library has none; candidates need a CC0/CC-BY licence check), falls that recover by final orientation (the library has one fall and one get-up, both face-up), two-handed weapon support hand, camera clipping into people, walkers avoiding each other, eye gaze (the eyes have no bones), offline body morphs for more builds, nightclub patrons. The mouth shows no teeth or inner mouth (MakeHuman's base mesh has none; MPFB teeth/tongue proxies would fix it). Known: a skin seam on the upper thigh, the pistol clip leans back a little, the driving and sitting clips are not used by a driver body yet, beach-goers cannot be shot or knocked down.
 
 > **HANDOFF: character overhaul, second session.** Owner's request (top priority): realistic people for the player and pedestrians, a full animation set, then pedestrian navigation, traffic AI, a collision audit, camera collision, prop placement and a regression pass. The first session built the people pipeline (MakeHuman bodies, Quaternius clips, `Human`, see ARCHITECTURE "Characters"). This session checked it in play and fixed what was wrong.
 >
@@ -135,7 +138,7 @@ See [ROADMAP](ROADMAP.md) near-term list: hand-test feel (now including guns), w
 - `ctest()` sometimes reports "parked car at 640,-541 became 2 cars" on the first run after a load and passes on the second; it fails the same way on commit 230521d, before first person.
 - First person: a few jagged slivers of body trim can show along the A-pillar from inside; the arms are simple tubes; the mirror shows the world but not your own car's rear.
 - Highway billboards and overhead signs look blank/dark from behind (single-sided faces); seen in the drift screenshot.
-- Pedestrians react to the car and to gunfire, but not to the walker bumping into them. Traffic stops for the walker but does not steer around them.
+- Walkers step round the on-foot player but not round each other or standing people. Traffic stops for the walker but does not steer around them.
 - Guns: no shooting from cars; beach-goers cannot be hit; no bullet decals.
 - Character open-shirt sleeves in a contrasting accent colour can read as slightly puffy at a distance; crowd shadows are cast only by the near and medium LODs.
 - Carjacking has no visible driver; the traffic car simply becomes yours.
