@@ -36,6 +36,8 @@ interface Ped {
   retT: number;
   /** down as a skinned ragdoll: x, z are the pelvis rather than the feet */
   rag: boolean;
+  /** their own walk (a clip name, Human.walkStyle), or null for the standard one */
+  style: string | null;
   /** appearance, held pose, gait phase (rad) and smoothed gait speed (0 stand, 1 walk, 2 run) */
   look: CrowdLook; pose: Pose; anim: number; gait: number;
   /** which realistic person this is (index into People.kinds), -1 before they load */
@@ -80,6 +82,24 @@ const SEAT = 0.42;
 const SIT_HIP_Z = -0.1;
 
 const TAU = Math.PI * 2;
+/**
+ * Walk styles (100STYLE takes): who walks how, by person, and the walking speeds (m/s) each style
+ * keeps its feet planted at. Measured in the inspector (casual_m and dress_f, slide of the planted
+ * foot): every style slid 0.25-0.8 m/s below these speeds and 0.01-0.02 m/s from them up to 1.3+
+ */
+const STYLE_SPEED: Record<string, [number, number]> = {
+  Walk_Proud_Loop: [1.3, 1.45], Walk_Strut_Loop: [1.0, 1.2], Walk_Heavy_Loop: [0.92, 1.15], Walk_Pockets_Loop: [1.1, 1.3], Walk_Phone_Loop: [1.05, 1.25],
+};
+function pickStyle(kind: string, x: number): string | null {
+  switch (kind) {
+    case 'heavy_m': return 'Walk_Heavy_Loop';
+    case 'business_m': return x < 0.7 ? 'Walk_Proud_Loop' : null;
+    case 'business_f': case 'dress_f': case 'skirt_f': case 'beach_f': case 'swim_f': return x < 0.55 ? 'Walk_Strut_Loop' : null;
+    case 'tee_m': case 'casual_m': case 'worker_m': case 'swimmer_m': return x < 0.4 ? 'Walk_Pockets_Loop' : x < 0.6 ? 'Walk_Proud_Loop' : null;
+    case 'elder_m': case 'retiree_m': case 'granny_f': return x < 0.35 ? 'Walk_Heavy_Loop' : null;
+    default: return null;
+  }
+}
 /** a body whose person has this clip can fall as a ragdoll and get up from it */
 const GETUP_CLIP = 'GetUp_Back';
 /** gait phase speed for a ground speed: one stride cycle per ~1.3 m walking, longer strides running */
@@ -119,7 +139,7 @@ export class Life {
       const lk = randomLook(r);
       const pose = standing ? r.pick([Pose.None, Pose.PhoneCall, Pose.PhoneCall, Pose.HandsOnHips, Pose.ArmsCrossed, Pose.Texting]) : r.chance(0.1) ? Pose.Texting : Pose.None;
       if (pose === Pose.PhoneCall || pose === Pose.Texting) lk.mask |= bit(Part.Phone);
-      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.05, 1.45), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, sx: 0, sz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, rag: false, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
+      this.peds.push({ e, s: r.range(0, e.length), off, dir: r.pick([-1, 1]), speed: r.range(1.05, 1.45), phase: r.range(0, 10), x: 0, y: 0, z: 0, ang: 0, flee: 0, fvx: 0, fvz: 0, standing, down: 0, fall: 0, kx: 0, kz: 0, ky: 0, kvx: 0, kvz: 0, panic: 0, ret: 0, rx: 0, rz: 0, sx: 0, sz: 0, hp: MELEE_CONFIG.pedHealth, hurt: 0, male: !lk.female, fight: 0, atk: -1, cd: 0, atkHit: false, retT: 0.8, rag: false, style: null, tw: 0, limp: 0, look: packLook(lk), pose, anim: r.range(0, TAU), gait: standing ? 0 : 1, kind: -1 });
     }
     // beach-goers: sunbathers on towels, people in beach chairs, people looking out to sea and
     // groups standing and talking (the sea is to the east: heading pi/2 faces it)
@@ -611,6 +631,9 @@ export class Life {
       p.kind = pool[Math.floor(r.next() * pool.length)];
       const lk = lookOf(p.kind, p.pose === Pose.PhoneCall || p.pose === Pose.Texting ? bit(Part.Phone) : 0);
       if (lk) p.look = lk;
+      // their own walk, at a speed its feet stay planted at
+      const st = p.pose === Pose.PhoneCall ? 'Walk_Phone_Loop' : pickStyle(K[p.kind].id, r.next());
+      if (st && !p.standing) { p.style = st; p.speed = r.range(STYLE_SPEED[st][0], STYLE_SPEED[st][1]); }
     }
     for (const b of this.beach) {
       if (!beach.length) break;
@@ -717,6 +740,7 @@ export class Life {
       if (h.playing !== 'Roll') h.play('Roll', { rate: m ? m.duration / 0.9 : 1, fade: 0.08, restart: true });
     } else {
       h.setLoco(0.3);
+      h.walkStyle = p.style;
       h.speed = v;
       h.idle = (p.standing && Life.IDLES[p.pose]) || 'Idle_Loop';
       if (p.fight > 0) {
@@ -946,6 +970,7 @@ export class Life {
       }
       this.nearCount++;
       let tilt = 0, v = 0;
+      const ox = p.x, oz = p.z;
       const fl = this.falls.get(i);
       if (fl) {
         // a skinned body down as a ragdoll: lies until the knock-down time is up, then gets up from
@@ -1078,6 +1103,9 @@ export class Life {
         v = Math.max(v, Math.min(1.2, nudge), this.sidestep(p, px, pz, dt, !car));
         // react to the player car
         if (car && d2 < 196) this.carCheck(i, car);
+        // the legs step at the speed actually covered: drifting aside (avoidance, a sidestep) and
+        // easing back add to the walk along the path (capped: an edge turn-round is not a sprint)
+        if (dt > 0) v = Math.max(v, Math.min(v + 0.8, Math.hypot(p.x - ox, p.z - oz) / dt));
       }
       // gait: phase advances with the distance covered; speed eases between stand, walk and run
       p.anim = (p.anim + strideRate(v) * dt) % (TAU * 64);

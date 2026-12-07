@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BVHLoader } from 'three/examples/jsm/loaders/BVHLoader.js';
 import { canonicalize, encodeLibrary, decodeLibrary, ANATOMY, type CanonClip, type CanonLibrary } from '../characters/retarget';
-import { MOCAP, type MocapCut, type MocapSource } from './mocapList';
+import { MOCAP, RETIRED, type MocapCut, type MocapSource } from './mocapList';
 
 /**
  * Dev-only: imports motion-capture BVH files (CMU, 100STYLE; see docs/ASSET_CREDITS.md) into the
@@ -305,7 +305,7 @@ export function installAnimImport() {
     async build(post = true) {
       const lib = decodeLibrary(await (await fetch('/chars/anims.bin?' + Date.now())).arrayBuffer());
       const names = new Set(MOCAP.flatMap((s) => s.cuts.map((c) => c.name)));
-      const out: CanonLibrary = { dirs: lib.dirs, clips: lib.clips.filter((c) => !names.has(c.name)) };
+      const out: CanonLibrary = { dirs: lib.dirs, clips: lib.clips.filter((c) => !names.has(c.name) && !RETIRED.has(c.name)) };
       // clips sampled before canonicalize held the end: their last frame wrapped to the first
       const repaired: string[] = [];
       for (const c of out.clips) {

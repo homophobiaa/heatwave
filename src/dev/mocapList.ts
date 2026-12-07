@@ -29,6 +29,12 @@ export interface MocapSource {
 }
 
 const PI = Math.PI;
+/** clips once imported and since dropped from the library (`anims.build` removes them) */
+export const RETIRED = new Set([
+  'Walk_Old_Loop', // 100STYLE "Old": a hunched shuffle at 0.2 m/s, a caricature next to the real elderly bodies
+  'Walk_Wiggle_Loop', // 100STYLE "WiggleHips": the hands held out in front the whole way
+]);
+
 export const MOCAP: MocapSource[] = [
   {
     skeleton: 'cmu', ref: 0, cuts: [
@@ -50,6 +56,12 @@ export const MOCAP: MocapSource[] = [
       { name: 'Run_Strafe_R_Loop', file: '100style/Neutral_SR.bvh', start: 340, end: 3066, loop: true, period: [16, 28], travel: -PI / 2 },
       { name: 'Walk_Fwd_Mocap_Loop', file: '100style/Neutral_FW.bvh', start: 327, end: 7445, loop: true, period: [26, 42], travel: 0 },
       { name: 'Idle_Mocap_Loop', file: '100style/Neutral_ID.bvh', start: 655, end: 1555, loop: true, period: [90, 150], travel: 0 },
+      // walk styles for townspeople (Human.walkStyle): forward walk cycles from 100STYLE
+      { name: 'Walk_Proud_Loop', file: '100style/Proud_FW.bvh', start: 497, end: 6181, loop: true, period: [26, 44], travel: 0 },
+      { name: 'Walk_Strut_Loop', file: '100style/Strutting_FW.bvh', start: 508, end: 8453, loop: true, period: [26, 46], travel: 0 },
+      { name: 'Walk_Heavy_Loop', file: '100style/Heavyset_FW.bvh', start: 566, end: 7086, loop: true, period: [28, 48], travel: 0 },
+      { name: 'Walk_Pockets_Loop', file: '100style/HandsInPockets_FW.bvh', start: 421, end: 6936, loop: true, period: [26, 44], travel: 0 },
+      { name: 'Walk_Phone_Loop', file: '100style/OnPhoneLeft_FW.bvh', start: 411, end: 6955, loop: true, period: [26, 44], travel: 0 },
     ],
   },
 ];

@@ -171,6 +171,10 @@ export class Human {
 
   private legs: THREE.Bone[][] | null = null;
   private locoMs: (Motion | null)[] | null = null;
+  private style: string | null = null;
+  /** a walk clip to walk with instead of the standard one (a person's own gait), or null */
+  get walkStyle() { return this.style; }
+  set walkStyle(name: string | null) { if (name !== this.style) { this.style = name; this.locoMs = null; } }
   private wts = [0, 0, 0, 0];
   private pts = [0, 0, 0, 0];
 
@@ -411,7 +415,7 @@ export class Human {
    */
   private locomotion(dt: number, out: Float32Array, hips: THREE.Vector3, w: number) {
     const v = this.speed;
-    const ms = this.locoMs ?? (this.locoMs = LOCO.map((n) => this.motion(n)));
+    const ms = this.locoMs ?? (this.locoMs = LOCO.map((n, i) => (i === 0 && this.style ? this.motion(this.style) : null) ?? this.motion(n)));
     const idle = this.motion(this.idle) ?? this.motion('Idle_Loop');
     this.idleT += dt;
     this.stepMs.length = 0; this.stepWs.length = 0;
