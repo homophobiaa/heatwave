@@ -220,7 +220,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'gtrs', make: 'Kessler', model: '9R GT RS', class: 'sports', price: 245000,
     blurb: 'A rear-engined track weapon with a 9,000 rpm flat six and a wing taller than some cars.',
-    shape: body('coupe', 4.57, 1.9, 1.32, 2.45, 0.35, { cabinFront: 1.135, cabinRear: -1.385, windshield: 0.78, fastback: 1.35, hood: 0.78, nose: 0.6, deck: 0.98, tail: 0.92, belt: 0.86, frontTaper: 0.3, rearTaper: 0.14, roofWidth: 0.6, flare: 0.06, style: { front: 'intake', head: 'round', rear: 'bar', doors: 2, exhaust: 3, spoiler: 5, louvres: false, skirts: true, splitter: true, diffuser: true } }),
+    shape: body('coupe', 4.572, 1.905, 1.32, 2.461, 0.361, { baked: 'gt3rs', frontAxle: 1.247, rearAxle: -1.214, track: 1.597, cabinFront: 1.135, cabinRear: -1.385, windshield: 0.78, fastback: 1.35, hood: 0.78, nose: 0.6, deck: 0.98, tail: 0.92, belt: 0.86, frontTaper: 0.3, rearTaper: 0.14, roofWidth: 0.6, flare: 0.06, style: { front: 'intake', head: 'round', rear: 'bar', doors: 2, exhaust: 3, spoiler: 5, louvres: false, skirts: true, splitter: true, diffuser: true } }),
     spec: { mass: 1450, frontWeight: 0.39, cgHeight: 0.45, powerKw: 386, torqueNm: 465, curve: 'naHigh', idleRpm: 950, redline: 9000, gears: [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84], finalDrive: 4.47, shiftTime: 0.1, drive: 'RWD', topSpeed: 296, mu: 1.3, brakeG: 1.3, steer: 0.62, downforce: 2.2, roll: 0.7, drift: 0.6, tc: 0.5 },
     audio: eng(6, 'flat', 'na', 950, 9000),
     traffic: { weight: 0.25, districts: { beach: 2, marina: 2 }, paints: [WHITE, 0x4a8f2a, 0xc4122e, 0x1b6fd6, BLACK, 0xff9f1c, GREY], customChance: 0.1 },

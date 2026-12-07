@@ -190,7 +190,7 @@ def glow_texture(m):
     return None
 
 
-def split_by_glow(ch, glow, uvc):
+def split_by_glow(ch, glow, uvc, above=0.16, plain=False):
     """a lamp unit drawn with one material and a glow map: the triangles that light up become lamps, told
     apart by the colour they glow (white, amber, red); the rest stays as the housing, in its own colours"""
     h, w = glow.shape[:2]
@@ -202,12 +202,15 @@ def split_by_glow(ch, glow, uvc):
     g = g[np.arange(len(g)), g.max(axis=2).argmax(axis=1)]  # the brightest of the corners and the middle
     lum = g.max(axis=1)
     r, gr, b = g[:, 0], g[:, 1], g[:, 2]
-    lit = lum > 0.16
+    lit = lum > above
     white = lit & (gr > 0.6 * r) & (b > 0.45 * r)
     amber = lit & ~white & (gr > 0.18 * r)
     red = lit & ~white & ~amber
     out = []
-    for sel, role in ((~lit, 'trim'), (white, 'white'), (amber, 'indicator'), (red, 'tail')):
+    if plain:
+        # a grey lamp atlas says what is lit, not in which colour: the place on the car decides (front white, rear red)
+        white, amber, red = lit, lit & False, lit & False
+    for sel, role in ((~lit, 'trim'), (white, 'lamp' if plain else 'white'), (amber, 'indicator'), (red, 'tail')):
         if not sel.any():
             continue
         k = ch.take(np.repeat(sel, 3))
@@ -312,16 +315,20 @@ def gather(recipe):
                 ix = np.clip((np.mod(uvc[:, 0], 1) * w).astype(int), 0, w - 1)
                 iy = np.clip((np.mod(uvc[:, 1], 1) * h).astype(int), 0, h - 1)
                 ch.C = tex[iy, ix].astype(np.float64) * np.array(flat if max(flat) <= 1 else (1, 1, 1))
+                if opts.get('grey'):
+                    # a livery colour in the texture (wheels, cage, stitching) becomes its own brightness
+                    ch.C = np.repeat(ch.C @ np.array([[0.3], [0.59], [0.11]]), 3, axis=1)
                 if 'gain' in opts:
                     ch.C = np.clip(ch.C * opts['gain'], 0, 1)
             else:
                 ch.C = np.tile(np.array(fixed or flat, float), (len(ch.P), 1))
-            glow = glow_texture(m) if opts.get('glow') and UV is not None else None
+            base = opts.get('glow') == 'base'  # no glow map: the bright parts of the base texture are the lamps
+            glow = (base_texture(m) if base else glow_texture(m)) if opts.get('glow') and UV is not None else None
             if glow is not None:
                 uvc = UV[sel].reshape(-1, 3, 2)
                 if flip:
                     uvc = uvc[:, ::-1]
-                chunks.extend(split_by_glow(ch, glow, uvc))
+                chunks.extend(split_by_glow(ch, glow, uvc, opts.get('above', 0.16), base))
                 continue
             chunks.append(ch)
         ob.to_mesh_clear()
@@ -547,7 +554,7 @@ def islands(P, N=None):
 
 
 def erase(chunks, recipe):
-    """recipe "erase": [{"names": regex, "x": [a, b], "y": [a, b], "z": [a, b]}, ...] (game space). Whole
+    """recipe "erase": [{"names": regex, "x": [a, b], "y": [a, b], "z": [a, b], "fill": 0}, ...] (game space). Whole
     connected pieces lying inside a box are removed: raised lettering and badges modelled on a panel."""
     for box in recipe.get('erase', []):
         rx = re.compile(box['names'], re.I) if box.get('names') else None
@@ -564,7 +571,7 @@ def erase(chunks, recipe):
             keep = np.ones(len(T), bool)
             for i in np.unique(ids):
                 q = T[ids == i].reshape(-1, 3)
-                if (q.min(axis=0) >= lo).all() and (q.max(axis=0) <= hi).all():
+                if (q.min(axis=0) >= lo).all() and (q.max(axis=0) <= hi).all() and ((q.max(axis=0) - q.min(axis=0)) >= box.get('fill', 0) * (hi - lo)).all():
                     keep[ids == i] = False
             if not keep.all():
                 gone += int((~keep).sum())
@@ -572,6 +579,68 @@ def erase(chunks, recipe):
                 c.P, c.N, c.C = c.P[k3], c.N[k3], c.C[k3]
         log(f'  erased {gone} tris in {box}')
     chunks[:] = [c for c in chunks if len(c.P)]
+
+
+def assign(chunks, recipe):
+    """recipe "assign": [{"names": regex, "x": .., "y": .., "z": .., "role": "head", "mirror": true, "facing": 0.6}, ...] (game
+    space). Whole connected pieces inside a box take a role: the lit modules of a lamp unit that has no glow map."""
+    boxes = []
+    for b in recipe.get('assign', []):
+        boxes.append(b)
+        if b.get('mirror'):
+            boxes.append({**b, 'x': [-b['x'][1], -b['x'][0]]})
+    for box in boxes:
+        rx = re.compile(box['names'], re.I) if box.get('names') else None
+        lo = np.array([box.get(a, [-1e9, 1e9])[0] for a in 'xyz'])
+        hi = np.array([box.get(a, [-1e9, 1e9])[1] for a in 'xyz'])
+        role, n = box['role'], 0
+        for c in list(chunks):
+            if (rx and not rx.search(c.name)) or not len(c.P) or c.role == role:
+                continue
+            if (c.P.max(axis=0) < lo).any() or (c.P.min(axis=0) > hi).any():
+                continue
+            ids = islands(c.P)
+            T = c.P.reshape(-1, 3, 3)
+            pick = np.zeros(len(T), bool)
+            for i in np.unique(ids):
+                q = T[ids == i].reshape(-1, 3)
+                if (q.min(axis=0) >= lo).all() and (q.max(axis=0) <= hi).all():
+                    pick[ids == i] = True
+            if 'facing' in box:
+                # of those pieces, only the faces that look along the car (lenses), not the bodies behind them
+                nz = c.N.reshape(-1, 3, 3)[:, :, 2].mean(axis=1)
+                pick &= (nz * np.sign(lo[2] + hi[2]) >= box['facing'])
+            if pick.any():
+                k = c.take(np.repeat(pick, 3))
+                k.role = role
+                if role in LAMP:
+                    k.C = np.tile(np.array(LAMP[role], float), (len(k.P), 1))
+                k3 = np.repeat(~pick, 3)
+                c.P, c.N, c.C = c.P[k3], c.N[k3], c.C[k3]
+                chunks.append(k)
+                n += int(pick.sum())
+        log(f'  assigned {n} tris to {role} in {box}')
+
+
+def flatten(chunks, recipe):
+    """recipe "flatten": [{"names": regex, "x": .., "y": .., "z": ..}, ...] (game space). Lettering pressed into
+    a panel shows only in its normals: inside a box they are replaced by a smooth fit across the box."""
+    for box in recipe.get('flatten', []):
+        rx = re.compile(box['names'], re.I) if box.get('names') else None
+        lo = np.array([box.get(a, [-1e9, 1e9])[0] for a in 'xyz'])
+        hi = np.array([box.get(a, [-1e9, 1e9])[1] for a in 'xyz'])
+        n = 0
+        for c in chunks:
+            if (rx and not rx.search(c.name)) or not len(c.P):
+                continue
+            sel = ((c.P >= lo) & (c.P <= hi)).all(axis=1)
+            if sel.sum() < 12:
+                continue
+            A = np.column_stack([np.ones(sel.sum()), c.P[sel, 0], c.P[sel, 1], c.P[sel, 0] ** 2, c.P[sel, 1] ** 2])
+            fit = A @ np.linalg.lstsq(A, c.N[sel], rcond=None)[0]
+            c.N[sel] = fit / np.maximum(np.linalg.norm(fit, axis=1, keepdims=True), 1e-9)
+            n += int(sel.sum())
+        log(f'  flattened {n} corners in {box}')
 
 
 def recolour(chunks, recipe):
@@ -1089,6 +1158,8 @@ def build(cid):
     chunks = gather(recipe)
     scale = to_game_space(chunks, recipe)
     erase(chunks, recipe)
+    assign(chunks, recipe)
+    flatten(chunks, recipe)
     recolour(chunks, recipe)
     rest, wheel, info = split_wheels(chunks)
     dims = measure(rest, info)

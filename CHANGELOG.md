@@ -17,6 +17,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Turn signals: hold a turn at low speed and that side flashes until the wheel is straight again.
 - Fixed: garage exhausts and backfire flames on the real cars sat on two made-up pipes under the bumper. They now use each car's own tailpipes: four on the R3 and R1, two on the A340, the centre pair on the Jarl. The electric Pulse N has none. The A340's boot and wing lettering is gone too.
 - New real car: the AMW XR5, a big luxury SUV. All four doors open, the bonnet lifts over a modelled engine and the tailgate over a real boot; its lamps light in their real shapes at night. Private use only, like the other four.
+- New real car: the Kessler 9R GT RS, the winged track car. Four-point headlights and the full-width tail light bar light up at night, the doors open, and in the cockpit the steering wheel turns under the driver's hands with the map on the real centre display. Private use only.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.
