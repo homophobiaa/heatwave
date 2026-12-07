@@ -85,6 +85,22 @@ function maskAlpha(sh: { fragmentShader: string }) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', '#ifdef USE_ALPHAMAP\n diffuseColor.a *= texture2D( alphaMap, vAlphaMapUv ).r;\n#endif');
 }
 
+/**
+ * Per-vertex tangents for the normal map. Without them three builds a tangent frame per pixel from
+ * screen-space derivatives, which on these low-poly bodies shows each triangle as a hard-edged
+ * shard (worst in the soft, low light indoors). Vertices whose UVs collapse (squeezed atlas tiles)
+ * get a neutral tangent instead of NaN, which would spread through the bloom as a black square.
+ */
+export function addTangents(g: THREE.BufferGeometry) {
+  if (g.attributes.tangent || !g.index || !g.attributes.uv || !g.attributes.normal) return;
+  g.computeTangents();
+  const t = g.getAttribute('tangent').array as Float32Array;
+  for (let i = 0; i < t.length; i += 4) {
+    const l = Math.hypot(t[i], t[i + 1], t[i + 2]);
+    if (!(l > 1e-6)) { t[i] = 1; t[i + 1] = 0; t[i + 2] = 0; t[i + 3] = 1; }
+  }
+}
+
 export function personMaterial(map: THREE.Texture, normalMap: THREE.Texture, mask: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: mask, alphaMap: mask, roughness: 1, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
   m.alphaToCoverage = true;
@@ -154,6 +170,7 @@ export class People {
     scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !mesh) mesh = o as THREE.SkinnedMesh; });
     if (!mesh) throw new Error('no skinned mesh in ' + id);
     const sm = mesh as THREE.SkinnedMesh;
+    addTangents(sm.geometry);
     const { m, d } = personMaterial(map, nrm, mask);
     sm.material = m;
     sm.customDepthMaterial = d;
