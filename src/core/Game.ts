@@ -6,7 +6,7 @@ import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { SKY_UNIFORMS } from '../rendering/Sky';
 import { Input } from '../input/Input';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
-import { CarVisual, configureHeadlight, type CarShape } from '../vehicles/CarModel';
+import { CarVisual, configureHeadlight, setLeanCars, type CarShape } from '../vehicles/CarModel';
 import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE } from '../vehicles/Vehicles';
 import { GarageMenu } from '../garage/GarageMenu';
 import { Cockpit, Viewmodel } from '../camera/FirstPerson';
@@ -161,6 +161,7 @@ export class Game {
     const people = People.load({ ...pq, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
     // car bodies built on an earlier visit (the slowest part of loading otherwise)
     progress(0.01, 'Opening the garage');
+    setLeanCars(settings.get('gfx.vehicles') === 'low');
     await loadCarCache();
     await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);

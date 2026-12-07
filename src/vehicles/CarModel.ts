@@ -166,8 +166,17 @@ function authoredPanels(S: CarShape, mods: CarMods) {
   };
 }
 
+/**
+ * Low vehicle detail: parked and traffic cars use the simple model even up close. The detailed
+ * build is about three times the work and four times the memory, which matters most on weak PCs.
+ * Set before the world builds; the player's car (detail >= 1) is never affected.
+ */
+let leanCars = false;
+export function setLeanCars(on: boolean) { leanCars = on; }
+
 export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
-  const lod = opts.lod ?? (detail >= 0.8 ? 0 : 1);
+  let lod = opts.lod ?? (detail >= 0.8 ? 0 : 1);
+  if (leanCars && detail < 1 && !opts.mods) lod = 1;
   if (S.model && MODELS[S.model]) {
     const ws = wheelSpec(S, withStock(opts.mods), detail >= 1);
     return { ...buildAuthored(S, lod, withStock(opts.mods)), wheel: buildWheelGeometry(ws), shape: S };

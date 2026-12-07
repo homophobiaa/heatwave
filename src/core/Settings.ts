@@ -166,6 +166,37 @@ export function presetValues(q: Quality): Record<string, Value> {
 
 const KEY = 'heatwave.settings.v1';
 
+/** what the first-run preset was picked from (shown in the console, for bug reports) */
+export const hardware = { gpu: 'unknown', cores: 0, memory: 0, preset: 'high' as Quality };
+
+/**
+ * First run only: guess a preset from the GPU name, CPU cores and memory. Software renderers and
+ * older integrated graphics get Low, newer integrated graphics and small machines get Medium,
+ * everything else High (Ultra is always a manual choice). The player can change it any time.
+ */
+export function detectPreset(): Quality {
+  let gpu = '';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
+    if (gl) {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  } catch { /* no WebGL info: judge by CPU and memory */ }
+  const cores = navigator.hardwareConcurrency || 4;
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
+  const g = gpu.toLowerCase();
+  let q: Quality = 'high';
+  if (/swiftshader|llvmpipe|softpipe|basic render|microsoft basic/.test(g)) q = 'low';
+  else if (/intel.*(hd|uhd) graphics|mali|adreno|powervr|gma/.test(g)) q = 'low';
+  else if (/intel|iris|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics/.test(g)) q = 'medium';
+  if (cores <= 2 || memory <= 2) q = 'low';
+  else if ((cores <= 4 || memory <= 4) && q === 'high') q = 'medium';
+  Object.assign(hardware, { gpu: gpu || 'unknown', cores, memory, preset: q });
+  return q;
+}
+
 export class Settings {
   private values: Record<string, Value> = {};
   private listeners: ((id: string) => void)[] = [];
@@ -183,7 +214,8 @@ export class Settings {
   /** first run with the new menu: carry over the old separate keys */
   private migrate() {
     const q = (localStorage.getItem('heatwave.quality') ?? localStorage.getItem('leonida.quality')) as Quality | null;
-    if (q && QUALITY_PRESETS[q]) { this.values['gfx.preset'] = q; Object.assign(this.values, presetValues(q)); }
+    const pick = q && QUALITY_PRESETS[q] ? q : detectPreset();
+    this.values['gfx.preset'] = pick; Object.assign(this.values, presetValues(pick));
     const rs = localStorage.getItem('heatwave.renderScale');
     if (rs && +rs) this.values['gfx.scale'] = +rs;
     const sm = localStorage.getItem('heatwave.smoke');
