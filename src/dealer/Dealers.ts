@@ -5,7 +5,7 @@ import { findPlot, plotToWorld, worldToPlot } from '../world/plots';
 import { StaticColliders, type Col } from '../physics/Colliders';
 import { CharacterVisual } from '../characters/CharacterRig';
 import { Part, bit, type Look } from '../characters/Body';
-import { CarVisual, buildCarGeometry, placedWheel } from '../vehicles/CarModel';
+import { CarVisual, buildCarGeometry, placedWheel, isLeanCars } from '../vehicles/CarModel';
 import { mergeGeos } from '../utils/mergeGeos';
 import { VEHICLES } from '../vehicles/Vehicles';
 import type { VehicleDef } from '../vehicles/VehicleDef';
@@ -356,7 +356,8 @@ export class Dealers {
       const def = picks[Math.floor(((i + 1) * picks.length) / (DISPLAY.length + 1)) % picks.length];
       if (!def) return;
       const S = def.shape;
-      const cg = buildCarGeometry(S, 1.0, { lod: 0 });
+      // low vehicle detail shows the simple model here too, as on parked and traffic cars
+      const cg = isLeanCars() ? buildCarGeometry(S, 0.6, { lod: 1 }) : buildCarGeometry(S, 1.0, { lod: 0 });
       const m = new THREE.Matrix4().makeTranslation(lx, 0, lz).multiply(new THREE.Matrix4().makeRotationY(a));
       paint.push(tint(cg.body.clone(), new THREE.Color(def.traffic.paints[i % def.traffic.paints.length])).applyMatrix4(m));
       glass.push(cg.glass.clone().applyMatrix4(m));
