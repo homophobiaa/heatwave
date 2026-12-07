@@ -10,6 +10,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Guns sit properly in the hand with the fingers wrapped round the grip, at a realistic size; hands close into fists when you put your guard up.
 - People only off screen are no longer animated, which keeps crowds cheap.
 
+### The Velvet Peach
+- A strip club near the beach: a pole stage with a runway, mirrored wall and stage lights, chairs round the rail, a neon bar, sofas, and a curtained private booth at the back. Its music carries through the walls like the nightclub's.
+- Three dancers work the stage, swaying, dancing, turning and circling the poles, and one waits by the booth. Soft tissue moves on springs, so chests and hips jiggle with every move.
+- Sit in the booth and press E for a private dance, seen in first person from the sofa; look round with the mouse and press E (or walk) to get up.
+- The dancers perform topless; the new Nudity setting (Gameplay) keeps their bikini tops on instead.
+- Everyone stands up straight: the skinned people no longer hunch forward or stand on bent knees when idle or walking.
+
 ### Fist fights, reworked
 - Right mouse (LT on a pad) with no gun now locks on to the nearest person in front: the camera swings over your shoulder onto them and zooms in a little, a pink marker sits over their head, and your punches and kicks go at them. Guard (fists up) moved to the middle mouse button (R3), rebindable in the controls menu.
 - The kick (Q) is quicker: the knee comes up and the leg snaps out in about a fifth of a second.

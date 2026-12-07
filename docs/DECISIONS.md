@@ -106,3 +106,13 @@ In drift mode the angle limiter starts later (`driftMaxAngle`) and only resists 
 **Guns are held from a solved grip and hands close procedurally.** (Agent.) `GRIP.r` is derived from the pistol aim pose (handle at the palm, barrel along the forearm), and `Human.curlL/curlR` bend the fingers about the knuckle line because the clips keep hands open.
 
 **The loading screen shows work continuously; load time itself is unchanged.** (Owner: it looked frozen.) Compositor-driven spinner and shimmer, ~75 progress updates, per-model reporting in the slow car steps, `compileAsync`. Most of the ~18 s is generating car bodies (parked cars ~9.7 s, hero bodies ~3.6 s); baking them at build time is the suggested next step, not done yet.
+
+## Strip club
+
+**Dancers are the existing bikini body made topless at load, not a new offline build.** (Owner asked for a GTA-style strip club with topless dancers, jiggle physics and a first-person lap dance.) Blender is not available on every machine, and the body already has textured skin under the bikini top: the top's triangles are dropped and the few holes cut under the cups are fanned closed. Repainting the atlas was tried and rejected: the atlas is fine, the patches were holes. Nudity is a setting (`gp.nudity`, on by default) so it can be turned off.
+
+**Jiggle is a spring per soft region applied in the vertex shader.** (Agent.) The skeleton has no breast or glute bones, so each region's centre trails its anchor bone on a damped spring and the offset moves nearby vertices (smooth falloff) in bind space before skinning. Cheap (four springs per dancer) and needs no rig changes. The same shader pushes those regions outward (owner asked for a fuller chest and seat), so the shape change needs no new mesh either.
+
+## Posture
+
+**Upright stance is a procedural pass, not new clips.** (Owner said everyone looked bent over.) The UAL clips lean the spine forward about 10° and bend the knees about 25° on the MakeHuman bodies. `Human.posture()` measures the pelvis-to-neck lean each frame and turns most of it back over the three spine bones, and the pelvis is raised a little while standing or walking so leg IK straightens the knees. Idle now leans about 5° with about 5° of knee bend.
