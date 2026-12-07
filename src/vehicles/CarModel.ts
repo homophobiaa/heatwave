@@ -77,12 +77,20 @@ const authoredBodies = new Map<string, BodyShape>();
 /** the lofted body a car was built from (after its geometry has been built once) */
 export function authoredBody(S: CarShape) { return S.model ? bodyOf(S) : undefined; }
 
-/** the lofted body of an authored car; geometry read from the cache comes without it, so build it then */
+/**
+ * The lofted body of an authored car. Geometry read from the cache or built in a worker comes
+ * without it: then set up just the body (its derived window outlines), with no geometry built.
+ */
 function bodyOf(S: CarShape) {
   let b = authoredBodies.get(S.model!);
   if (!b) {
-    buildAuthoredNow(S, 0, STOCK_MODS, `${S.model}:0:`);
-    b = authoredBodies.get(S.model!);
+    const M = MODELS[S.model!];
+    const none = new GeoBuilder();
+    const k = new Kit(M.body, { body: none, glass: none, trim: none, chrome: none, lights: none }, 1);
+    k.mods = STOCK_MODS;
+    M.setup?.(k);
+    b = k.b;
+    authoredBodies.set(S.model!, b);
   }
   return b;
 }
