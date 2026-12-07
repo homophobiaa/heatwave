@@ -171,6 +171,51 @@ def make(spec):
     s['override_eyes_model'] = 'MAKESKIN'
     HS.deserialize_from_dict(info, s)
 
+# face shapes from MakeHuman's expression units, exported as glTF morph targets (blinking, talking, smiling)
+FACE = {'blink_l': 'eye-left-closure', 'blink_r': 'eye-right-closure', 'mouth': 'mouth-part-later', 'smile': 'mouth-corner-puller'}
+
+def face_deltas(body):
+    """each face shape's per-vertex offset on the base body, kept as a point attribute (masks and the
+    join carry attributes along; shape keys would not survive the bake)"""
+    import bl_ext.user_default.mpfb as mpfb
+    from bl_ext.user_default.mpfb.services.targetservice import TargetService
+    units = os.path.join(os.path.dirname(mpfb.__file__), 'data', 'targets', 'expression', 'units', 'caucasian')
+    n = len(body.data.vertices)
+    b = np.empty(n * 3, np.float32); body.data.shape_keys.key_blocks[0].data.foreach_get('co', b)
+    for attr, unit in FACE.items():
+        k = TargetService.load_target(body, os.path.join(units, unit + '.target.gz'), weight=0.0, name='face_' + attr)
+        c = np.empty(n * 3, np.float32); k.data.foreach_get('co', c)
+        body.data.attributes.new(attr, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', c - b)
+        print('  face', attr, 'max offset', float(np.abs(c - b).max()))
+
+def lash_deltas(body, lashes):
+    """eyelashes ride on the lid: each takes the offset of the nearest skin vertex"""
+    from mathutils.kdtree import KDTree
+    mw = body.matrix_world
+    n = len(body.data.vertices)
+    tree = KDTree(n)
+    for i, v in enumerate(body.data.vertices): tree.insert(mw @ v.co, i)
+    tree.balance()
+    src = {a: np.empty(n * 3, np.float32) for a in FACE}
+    for a in FACE: body.data.attributes[a].data.foreach_get('vector', src[a])
+    for o in lashes:
+        m = len(o.data.vertices)
+        near = np.array([tree.find(o.matrix_world @ v.co)[1] for v in o.data.vertices])
+        for a in FACE:
+            d = src[a].reshape(-1, 3)[near]
+            o.data.attributes.new(a, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', d.ravel())
+
+def face_keys(body):
+    """after the join: the offsets become shape keys (zero where a piece had none)"""
+    n = len(body.data.vertices)
+    co = np.empty(n * 3, np.float32); body.data.vertices.foreach_get('co', co)
+    body.shape_key_add(name='Basis', from_mix=False)
+    for attr in FACE:
+        d = np.zeros(n * 3, np.float32)
+        a = body.data.attributes.get(attr)
+        if a: a.data.foreach_get('vector', d); body.data.attributes.remove(body.data.attributes[attr])
+        body.shape_key_add(name=attr, from_mix=False).data.foreach_set('co', co + d)
+
 def kind(o):
     t = (o.get('MhObjectType') or '').lower()
     return {'basemesh': 'body', 'eyes': 'eyes', 'eyebrows': 'brows', 'eyelashes': 'lashes', 'hair': 'hair'}.get(t, 'clothes')
@@ -293,6 +338,7 @@ def build(cid, spec):
     make(spec)
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+    face_deltas(next(o for o in meshes if kind(o) == 'body'))
     # bake shape keys and the clothes' body masks, keep the armature deform
     for o in meshes:
         bpy.context.view_layer.objects.active = o
@@ -303,6 +349,7 @@ def build(cid, spec):
             if m.type != 'ARMATURE':
                 try: bpy.ops.object.modifier_apply(modifier=m.name)
                 except Exception as e: print('  modifier', o.name, m.name, e); o.modifiers.remove(m)
+    lash_deltas(next(o for o in meshes if kind(o) == 'body'), [o for o in meshes if kind(o) == 'lashes'])
     # some community pieces are far denser than they need to be (flats at 29k vertices): decimate
     for o in meshes:
         n = len(o.data.vertices)
@@ -391,6 +438,7 @@ def build(cid, spec):
     bpy.ops.object.join()
     body.data.materials.clear()
     body.name = cid
+    face_keys(body)
     print('  merged verts', len(body.data.vertices), 'tris', sum(len(p.vertices) - 2 for p in body.data.polygons))
     os.makedirs(OUT, exist_ok=True)
     save(col, os.path.join(OUT, cid + '.jpg'), 'JPEG', 88)
@@ -400,7 +448,7 @@ def build(cid, spec):
     bpy.ops.object.select_all(action='DESELECT')
     body.select_set(True); rig.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, cid + '.glb'), export_format='GLB', use_selection=True,
-        export_apply=False, export_animations=False, export_skins=True, export_morph=False, export_materials='NONE',
+        export_apply=False, export_animations=False, export_skins=True, export_morph=True, export_morph_normal=False, export_materials='NONE',
         export_texcoords=True, export_normals=True, export_yup=True)
     pheno, _ = spec['p']
     return {'id': cid, 'female': pheno['gender'] < 0.5, 'age': pheno['age'], 'verts': len(body.data.vertices)}
