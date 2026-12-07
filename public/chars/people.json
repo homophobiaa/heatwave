@@ -51,7 +51,7 @@
   "id": "business_f",
   "female": true,
   "age": 0.68,
-  "verts": 19822
+  "verts": 20119
  },
  "business_m": {
   "id": "business_m",
@@ -75,7 +75,7 @@
   "id": "granny_f",
   "female": true,
   "age": 0.92,
-  "verts": 21370
+  "verts": 21732
  },
  "elder_m": {
   "id": "elder_m",

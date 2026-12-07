@@ -369,6 +369,70 @@ def pixels(img, w, h):
     bpy.data.images.remove(im)
     return a.reshape(h, w, 4)
 
+# Anatomy (the game is for adults): MakeHuman's skins paint the groin plain, and the body under a
+# garment is cut away. For women, the vulva and pubic hair from the CC0 "Alana" skin (skins01) are
+# blended onto each body's own skin, matched to its tone, with the hair tinted to the head hair.
+# Under skirts and dresses (OPEN_BELOW) the body is kept from the crotch down, so a look up a skirt
+# finds a body and not the inside of the clothes.
+ANATOMY_SKIN = 'skins/spreadcore_alana_caucasian_female_with_genitals_skin/Alana_Caucasian_Female_with_Genitals_skin.png'
+# the region in the shared MakeHuman UV layout: centre (u, v) and radii, feathered at the edge
+ANATOMY_UV = (0.380, 0.432, 0.052, 0.062)
+OPEN_BELOW = {SUIT_F, SHIFT, SUMMER, HALTER_DRESS, TIER_SKIRT, MINI}
+
+def blur(a, r):
+    """three box passes along each axis (close to a gaussian of radius ~r), edges clamped"""
+    for ax in (0, 1):
+        for _ in range(3):
+            pad = [(0, 0)] * a.ndim; pad[ax] = (r + 1, r)
+            c = np.cumsum(np.pad(a, pad, mode='edge'), axis=ax, dtype=np.float64)
+            n = c.shape[ax]
+            a = ((np.take(c, range(2 * r + 1, n), axis=ax) - np.take(c, range(0, n - 2 * r - 1), axis=ax)) / (2 * r + 1)).astype(np.float32)
+    return a
+
+def anatomy(px, spec):
+    """blend the anatomy region onto a female body's skin texture px (h, w, 4, rows bottom-up)"""
+    path = os.path.join(DATA, ANATOMY_SKIN)
+    if not os.path.exists(path): print('  !! no anatomy skin, skipped'); return px
+    h, w = px.shape[:2]
+    img = bpy.data.images.load(path)
+    G = pixels(img, w, h)[..., :3]
+    bpy.data.images.remove(img)
+    cu, cv, ru, rv = ANATOMY_UV
+    x0, x1 = int((cu - ru * 1.6) * w), int((cu + ru * 1.6) * w)
+    y0, y1 = int((cv - rv * 1.6) * h), int((cv + rv * 1.6) * h)
+    S, Gc = px[y0:y1, x0:x1, :3], G[y0:y1, x0:x1]
+    r = max(4, w // 160)
+    # tone: the source's detail over its own smooth tone, times this skin's smooth tone
+    bs, bg = blur(S, r * 3), blur(Gc, r * 3)
+    out = Gc / np.maximum(bg, 1e-3) * bs
+    # hair: texels well darker than the skin round them take the head hair's colour, keeping their shading
+    lum = lambda a: a @ np.array([0.3, 0.59, 0.11], np.float32)
+    hair = np.clip((1 - lum(Gc) / np.maximum(lum(bg), 1e-3) - 0.08) * 2.2, 0, 1)[..., None]
+    tint = np.array(spec['hair'][1], np.float32)
+    out = out * (1 - hair) + tint * (0.55 + 0.45 * lum(Gc)[..., None] / max(float(lum(Gc).max()), 1e-3)) * hair
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    d = np.sqrt(((xx / w - cu) / ru) ** 2 + ((yy / h - cv) / rv) ** 2)
+    m = np.clip((1.25 - d) / 0.5, 0, 1)[..., None]
+    m = m * m * (3 - 2 * m)
+    px = px.copy()
+    px[y0:y1, x0:x1, :3] = S * (1 - m) + np.clip(out, 0, 1) * m
+    print('  anatomy blended', (x1 - x0), 'x', (y1 - y0), 'texels')
+    return px
+
+def keep_below(body, meshes, spec):
+    """under skirts and dresses, keep the body from the crotch down (their masks would cut it away)"""
+    gi = body.vertex_groups.get('helper-genital')
+    if gi is None: return
+    z = [v.co.z for v in body.data.vertices if any(g.group == gi.index and g.weight > 0.5 for g in v.groups)]
+    cut = max(z) + 0.03
+    low = [v.index for v in body.data.vertices if v.co.z < cut]
+    for o in meshes:
+        if kind(o) != 'clothes' or garment(o, spec) not in OPEN_BELOW: continue
+        for m in body.modifiers:
+            if m.type == 'MASK' and m.vertex_group.startswith('Delete.') and m.vertex_group.split('.', 1)[1] in o.name:
+                body.vertex_groups[m.vertex_group].remove(low)
+                print('  kept the body below', round(cut, 3), 'm under', o.name)
+
 def dilate(px):
     """fill fully transparent texels with the colour of their opaque neighbours (push-pull), so mips
     and filtering never bleed the garbage colour behind alpha-tested hair and lace"""
@@ -467,6 +531,7 @@ def build(cid, spec):
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
     face_deltas(next(o for o in meshes if kind(o) == 'body'))
     proxy_deltas(next(o for o in meshes if kind(o) == 'body'), [o for o in meshes if kind(o) in ('teeth', 'tongue')])
+    keep_below(next(o for o in meshes if kind(o) == 'body'), meshes, spec)
     # bake shape keys and the clothes' body masks, keep the armature deform
     for o in meshes:
         bpy.context.view_layer.objects.active = o
@@ -567,6 +632,7 @@ def build(cid, spec):
             lo, hi = a2.min(0), a2.max(0)
             a2 = 0.1 + 0.8 * (a2 - lo) / np.maximum(hi - lo, 1e-6)
         else: px = pixels(diff, inner, inner)
+        if k == 'body' and spec['p'][0]['gender'] < 0.5: px = anatomy(px, spec)
         if k == 'body' and spec.get('tan'): px[..., :3] *= np.array(spec['tan'], np.float32)
         if k == 'hair': px = recolor(px, ('re', spec['hair'][1]))
         if k == 'brows': px = recolor(px, ('re', tuple(c * 0.8 for c in spec['hair'][1])))
