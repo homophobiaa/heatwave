@@ -1717,6 +1717,10 @@ export class Game {
 
   private syncVisual(dt: number) {
     const c = this.car, v = this.visual;
+    // doors, bonnet and boot swing shut once the car is properly under way (not in the garage, which poses them)
+    if (!this.garageAt && c.speed > INDICATOR_CONFIG.panelShutSpeed && v.panels.some((p) => p.target > 0)) {
+      for (const p of v.panels) p.target = 0;
+    }
     v.animatePanels(dt);
     v.root.position.set(c.ix, c.iy, c.iz);
     v.root.rotation.set(0, c.ih, 0);

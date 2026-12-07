@@ -114,6 +114,8 @@ export const INDICATOR_CONFIG = {
   release: 0.05, releaseTime: 0.7,
   /** flashes per second */
   rate: 1.5,
+  /** above this speed (m/s) open doors, bonnet and boot shut themselves */
+  panelShutSpeed: 5,
 };
 
 /**
