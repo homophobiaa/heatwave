@@ -8,40 +8,28 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
-> **HANDOFF: character overhaul in progress (session stopped by usage limits).** Owner's request (top priority): realistic people for the player and pedestrians, a full animation set, then pedestrian navigation, traffic AI and an on-foot collision audit. State:
+> **HANDOFF: character overhaul, second session.** Owner's request (top priority): realistic people for the player and pedestrians, a full animation set, then pedestrian navigation, traffic AI, a collision audit, camera collision, prop placement and a regression pass. The first session built the people pipeline (MakeHuman bodies, Quaternius clips, `Human`, see ARCHITECTURE "Characters"). This session checked it in play and fixed what was wrong.
 >
-> **Done and committed (playable, typecheck and build pass):**
-> - `scripts/build_characters.py` (headless Blender `bpy` 4.5 + MPFB 2 + CC0 MakeHuman assets; the tool setup lives outside the repo under `%LOCALAPPDATA%/heatwave-tools`: a venv with `bpy==4.5.17`, MPFB installed into Blender's `user_default` extensions, CC0 community clothes/hair downloaded by a `fetch_mh.py` helper). It builds 18 people (`ROSTER`: `player` plus 17 townspeople of varied age, build, height, sex and ethnicity in beach, casual, sport and formal outfits) into `public/chars/<id>.glb` (one skinned mesh, `game_engine` skeleton with Unreal-mannequin bone names), `<id>.jpg` colour atlas, `<id>_n.jpg` normal, `<id>_m.png` mask (R alpha, G roughness, B skin), and `people.json`. It applies clothes masks, decimates pieces over 6k vertices, floats clothes 4 mm off the skin, and recolours clothes and hair. Note: Blender exits with code 5 at teardown; that is harmless.
-> - `public/chars/anims.bin`: 48 clips from Quaternius' Universal Animation Library 1 and 2 (CC0) in canonical form (`src/characters/retarget.ts`: `canonicalize`, `encodeLibrary`/`decodeLibrary`, `bindSkeleton`, `buildTracks`; each clip's step speed is measured so playback matches ground speed). It was generated in the browser with `src/dev/charLab.ts` (`window.lab`) from the UAL glbs, which are kept out of git in `scripts/.cache/chars/`.
-> - `src/characters/people.ts`: loads everything and builds the atlas material (alpha to coverage, skin wrap light, a depth material for shadows). Retargeted motions are cached per body. Returns null on any failure, so the procedural bodies remain as the fallback. Texture caps per quality: `QUALITY_PRESETS.*.people`.
-> - `src/characters/Human.ts`: a pose blender with:
->   - phase-locked idle, walk, jog and sprint (plus crouch), cross-fades between base clips, and masked upper-body overlays;
->   - procedural spine pitch, recoil, head look and a leg kick;
->   - two-bone foot IK with a pelvis drop, used only for kerb-sized height differences.
-> - `CharacterVisual` (`CharacterRig.ts`) keeps its whole API and moves onto a skinned `Human` once `CharacterVisual.adopt(people)` runs (Game.load). The player uses the `player` body; venue, dealer and garage staff use townspeople. It drives jump start/air/land, climbing, the gun hold and pistol aim up/neutral/down, reload, guard, punches and a procedural kick. `GRIP` (gun position in the hand) is a first guess and **has not been calibrated visually**.
-> - `Life.adoptPeople`, `chooseNear` and `drive` (`src/world/Life.ts`):
->   - Walkers get a body matched to their sex. Their mid-distance crowd look is taken from `src/characters/peopleLooks.ts`.
->   - The nearest `crowd.nearMax` within `crowd.near` get pooled skinned bodies, with hysteresis.
->   - State is mapped to clips: walk and idle (phone, fold arms, talk); dive → `Roll`; stagger → `Hit_Knockback`; knock-down → `Death01` scrubbed by the topple; get-up → `LayToIdle`; fights → guard and punches.
->   - `Life.frustum` (posing only visible people) exists but **Game does not set it yet**.
->
-> **Not verified:** almost nothing was checked in real play. Unchecked:
-> - pedestrian bodies up close in game, and the knock-down, get-up and roll sequences;
-> - gun-in-hand placement, first person, performance (draw calls, CPU per `Human.update`), night lighting on skin, and `ctest()`/`itest()`.
->
-> Verified so far: renders of the player and a contact sheet of clips. The game loads with no errors, and the player and pedestrians receive skinned bodies.
+> **Done this session (committed and pushed; typecheck and build pass):**
+> - **Feet no longer skate.** Foot locking in `Human.feet` (per-foot contact height at the ball, two-bone IK, release past 0.3 m). `ftest()` (`src/dev/footTest.ts`, renders nothing so it runs in ~1.5 s): player walk slide 0.40-0.46 m/s -> 0.13-0.22, sprint 0.50-0.61 -> 0-0.17, pedestrians in view 0-0.16.
+> - **Walking speeds match the clips:** player walk 2.4 -> 1.5 m/s, pedestrians 1.1-1.7 -> 1.05-1.45 (the clip set cannot plant feet between ~1.6 and ~3 m/s; see DECISIONS). The owner has not seen this yet: a slower walk is a gameplay change. Alternative: a jog tier with a suitable clip.
+> - **Gun grip and hands:** `GRIP.r` solved from the aim pose, guns 0.9x on skinned bodies, `Human.curlL/curlR` close fingers round the grip and into fists on guard. Checked in renders (aim, hold, guard). `GRIP.l` (reload prop in the left hand) is still the first guess and not checked.
+> - **Performance:** Game sets `life.frustum`; foot pass only within 18 m; no per-frame allocations in `Human`. Life.update on High at the spawn: 3.16 ms -> 0.8 ms.
+> - **Knock-down chain** checked in renders: fall, lying, getting up.
+> - **Loading screen** (owner: looked frozen): spinner and shimmer on the compositor, ~75 updates with step names and seconds, per-model reporting for parked cars and hero bodies, `compileAsync`, no waiting in hidden tabs. Step timings in `window.__loadLog`.
 >
 > **Next steps (in order):**
-> 1. Run the game on foot. Check the player (walk, run, jump, crouch, aim, reload, punches) and calibrate `GRIP`.
-> 2. Set `life.frustum` from the camera each frame. Measure performance with Ultra nearMax 56 and cut allocations in `Human.update` (`procedural`/`twoBone` allocate vectors).
-> 3. Check pedestrians: walk speed and foot sliding, and the knock-down → lie → get-up chain (`Life.measureLie`).
-> 4. Beach-goers still use the crowd shader only (they have kinds assigned).
-> 5. Vehicle enter/exit animation: `Game.toggleVehicle` is still a teleport. `Sitting_Enter` and `Driving_Loop` clips are available.
-> 6. Atlas memory: Ultra loads 2048 atlases for 17 people (~430 MB of textures uncompressed). Consider runtime DXT compression or fewer people.
-> 7. Docs: ASSET_CREDITS (MakeHuman CC0 assets, Quaternius UAL CC0), ARCHITECTURE, DECISIONS (procedural → MakeHuman bodies) and CHANGELOG still need entries.
-> 8. Then the rest of the owner's request: pedestrian navigation (avoid props and cars, pathfinding, recovery, no vanishing in view, spawn/despawn, reactions to gunfire and crashes); traffic intelligence (going around wrecks, lane changes, reversing when blocked); and a collision audit (the walker must not pass through traffic or parked cars; foot clipping on top of objects). The owner's message was cut off at item 4.
+> 1. Owner decision pending: keep the 1.5 m/s walk, or add a jog tier.
+> 2. Load time: ~13 of ~18 s is generating car bodies (parked ~9.7 s, hero ~3.6 s). Suggested: bake them at build time into binary files (or cache in IndexedDB). Proposed to the owner, not started.
+> 3. Beach-goers still use the shader crowd only.
+> 4. Vehicle enter/exit animation: `Game.toggleVehicle` is still a teleport (`Sitting_Enter`, `Driving_Loop` clips exist).
+> 5. Check the first-person view, the reload sequence (`GRIP.l`), crouch and jump with the skinned player; night lighting on skin.
+> 6. Atlas memory: Ultra loads 2048 atlases for 17 people (~430 MB uncompressed); consider compressed textures or fewer.
+> 7. The rest of the owner's request, not started: pedestrian navigation (props, cars, pathfinding, recovery, no vanishing in view), traffic recovery (wrecks, lane changes, reversing), the on-foot collision audit, camera collision, prop exclusion zones and validation, a regression pass.
 >
-> Known look issues: the walk clip has bouncy bent knees (the library's style); some community clothes had missing textures and got plain recoloured tiles; hair reads a bit flat.
+> **Known look issues:** the walk clip has slightly bent knees (the library's style); shirt hems show skin-coloured patches at the waist on the player (clothing mask or alpha in the atlas); some community clothes have plain recoloured tiles; hair reads a bit flat; the pistol model itself is blocky.
+>
+> **Testing notes:** the in-app preview often reports `document.hidden`, which throttles timers; step the game with `game.frame()` and stub `game.env.render` when only poses or physics matter. Scripted views of people must disable `life.frustum`, or people outside the game camera are not drawn.
 
 1. **Revving whistle and lawn sparkles** (owner report: both still there). *Whistle*: the engine worklet's intake noise envelope summed every firing with a 15 ms decay, so it grew with the firing rate (about 10x from idle to the V10 redline) and its 1.6 kHz two-pole filter let it fill 1-4 kHz: a hiss that climbed with the revs. The envelope is now normalised by the firing interval (square root, so busy engines keep some breath), the intake band sits at 650-1000 Hz, the flow noise is two-pole at half the muffler cutoff (max 700-1600 Hz), the rasp resonator gets a quarter of the noise, and the output gains up to 45% with rpm to keep loudness. Offline renders (octave bands relative to the loudest, Saetta V10 at 8,075 rpm full load): 2 kHz -5 to -10 dB, 4 kHz -12 to -19 dB, 8 kHz -22 to -28 dB; RMS 0.736 to 0.548 (-2.6 dB). Across layouts the 2-4 kHz octaves drop 5-14 dB and full-load loudness now lands between 0.55 and 0.63 RMS for V10, V8 and I4s. `wtest()`: inharmonic tonal share still ~0. Not listened to by ear. *Sparkles*: measured with the game loop stopped (pairs of frames with blades shown and hidden, on a lawn at afternoon while driving): the blades added 17.7 isolated bright pixels per frame (1.8 near-white), now 3.9 (0.3), after removing the remaining sky reflection (Fresnel at grazing angles made single tip pixels near-white) and clamping blade colour with centroid interpolation. The rest came from the lawn scan's thin white straws, sub-pixel at a distance: their highlights are now compressed as the pixel footprint grows from 4 mm to 2 cm (up close they stay as scanned); ground-only bright isolated pixels 178 to 70 per frame (near-white 73 to 11). Lawn look checked in frames. Not checked: golden hour and Ultra, and by eye in real play.
 

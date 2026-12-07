@@ -4,6 +4,15 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Real people
+- The player and nearby pedestrians are now realistic people: 18 MakeHuman bodies (player plus 17 townspeople of different ages, builds, heights and ethnicities in beachwear, casual, sport and formal outfits) animated with motion-captured-style clips for idling, walking, jogging, sprinting, crouching, jumping, landing, climbing, aiming, reloading, punching, falling and getting up. Distant crowds keep the lighter shader people, coloured to match.
+- Feet stay planted: walking and running no longer skate. Walking is now a real walking pace (1.5 m/s; pedestrians 1.05-1.45) so steps match the ground; sprint is unchanged.
+- Guns sit properly in the hand with the fingers wrapped round the grip, at a realistic size; hands close into fists when you put your guard up.
+- People only off screen are no longer animated, which keeps crowds cheap.
+
+### A loading screen that shows it is working
+- A spinning ring and a moving shimmer keep going the whole time, the text names each step (down to each car model being built) with the percentage and elapsed seconds, and the longest pause between updates fell from about 10 s to under 2 s. Loading no longer slows down if you switch to another tab.
+
 ### Quieter top end, calmer lawns
 - Revving no longer brings up a whistling hiss: the engine's intake noise used to swell with the revs and fill the upper mids. Engines are darker and rounder at high rpm while staying about as loud.
 - Lawns no longer sparkle in the sun: grass blades stay matte at a distance and the white straws in the ground texture stop flickering as you move.

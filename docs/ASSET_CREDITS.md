@@ -2,9 +2,18 @@
 
 ## Summary
 
-Heatwave contains **no externally sourced models, HDRIs or music**. The only external assets are the CC0 ground scans and CC0 sound recordings listed below. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and the engines, music and most other audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
+Heatwave contains **no externally sourced HDRIs or music**. The external assets are the CC0 people and animations, CC0 ground scans and CC0 sound recordings listed below. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and the engines, music and most other audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
 
 No assets from Grand Theft Auto or any other commercial game are used. "Vice City" and "Leonida" are used only as fictional setting names.
+
+## People and animation
+
+| Files | Source | License |
+| --- | --- | --- |
+| `public/chars/*.glb`, `*.jpg`, `*_n.jpg`, `*_m.png`, `people.json` | Built by `scripts/build_characters.py` from the [MakeHuman](http://www.makehumancommunity.org/) base mesh, skeleton, skins, eyes and brows (MakeHuman system assets) and MakeHuman community clothes and hair from the CC0 asset packs (the `cc_*` items and the `*_casualsuit*`, `*_elegantsuit*`, `*sportsuit*`, `*worksuit*` and `shoes0*` system clothes listed in the script) | CC0 1.0 |
+| `public/chars/anims.bin` | 48 clips from [Quaternius' Universal Animation Library 1 and 2](https://quaternius.com/), retargeted and re-encoded in the browser by `src/dev/charLab.ts` (the source glbs are kept out of Git in `scripts/.cache/chars/`) | CC0 1.0 |
+
+The bodies are assembled with the [MPFB 2](https://github.com/makehumancommunity/mpfb2) Blender extension (GPL-3.0), which is a build tool only: no MPFB code ships in the game. Clothes and hair are recoloured, masked, decimated and packed into one atlas per person. The licence of each pack was recorded by the session that built them; this file lists them as CC0 on that basis, and the script's asset paths are the authoritative list of what was used. Without these files the game falls back to its procedural bodies.
 
 ## Textures
 
