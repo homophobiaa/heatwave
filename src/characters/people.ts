@@ -48,7 +48,14 @@ export interface PersonInstance {
 }
 
 /** clips that keep the pelvis's travel (root motion) instead of playing in place */
-const ROOT_MOTION = new Set(['ClimbUp_1m_RM', 'Roll', 'Hit_Knockback', 'Death01', 'LayToIdle']);
+const ROOT_MOTION = new Set(['Roll', 'Hit_Knockback', 'Death01', 'LayToIdle']);
+/**
+ * Clips whose travel the game moves the body along itself: the hips stay where the first frame puts
+ * them, so the clip only supplies the pose. Climbing: OnFoot moves the walker up and over the car on
+ * its own path; keeping the clip's ~1.2 m rise on top of that lifted the body to ~2.7 m (feet) and
+ * ~3.9 m (head) above the start before it dropped back.
+ */
+const NO_TRAVEL = new Set(['ClimbUp_1m_RM']);
 
 async function loadTexture(url: string, max: number, srgb: boolean, aniso: number) {
   const img = await new Promise<HTMLImageElement>((res, rej) => {
@@ -165,6 +172,10 @@ export class People {
     if (m !== undefined) return m;
     const c = this.lib.clips.find((x) => x.name === name);
     m = c ? { name, duration: c.duration, fps: c.fps, frames: c.frames, speed: c.speed * kind.hipH, tracks: buildTracks(kind.bind, kind.skeleton, c, { inPlace: !ROOT_MOTION.has(name) }) } : null;
+    if (m && NO_TRAVEL.has(name)) {
+      const h = m.tracks.hips;
+      for (let f = 1; f < m.frames; f++) { h[f * 3] = h[0]; h[f * 3 + 1] = h[1]; h[f * 3 + 2] = h[2]; }
+    }
     kind.motions.set(name, m);
     return m;
   }
