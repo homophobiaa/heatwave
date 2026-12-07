@@ -47,7 +47,7 @@ for (const l of ['l', 'r']) {
  * shoulders and arms pulled back), so they keep their own rest rotation as the reference pose.
  * Limbs are different: T-pose against A-pose is a real difference in pose, so they are aligned.
  */
-const ANATOMY = new Set(['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r']);
+export const ANATOMY = new Set(['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r']);
 
 export interface CanonClip {
   name: string;
@@ -99,7 +99,8 @@ export function canonicalize(gltf: { scene: THREE.Object3D; animations: THREE.An
   const mixer = new THREE.AnimationMixer(scene);
   const sample = (clip: THREE.AnimationClip, t: number) => {
     mixer.stopAllAction();
-    const a = mixer.clipAction(clip); a.reset().play(); mixer.setTime(t);
+    // play once and hold the end: a repeating action wraps the clip's last moment back to its first frame
+    const a = mixer.clipAction(clip); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.reset().play(); mixer.setTime(t);
     scene.updateMatrixWorld(true);
   };
   const inv = new THREE.Matrix4();

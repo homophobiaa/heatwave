@@ -50,6 +50,17 @@ const RELAX = 0.7;
 
 /** blend-space points: idle, walk, jog, sprint */
 const LOCO = ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
+/**
+ * Directional stepping (motion capture, see docs/ASSET_CREDITS.md): walking and running to each
+ * side and backwards, slowest first. The travel direction picks a blend of the two nearest sets;
+ * forwards is LOCO. A set that did not load falls back to forwards (run in reverse for backwards).
+ */
+const DIRECTIONS: { ang: number; clips: string[] }[] = [
+  { ang: 0, clips: ['Walk_Fwd_Mocap_Loop', 'Jog_Fwd_Loop'] },
+  { ang: Math.PI / 2, clips: ['Strafe_L_Loop', 'Run_Strafe_L_Loop'] },
+  { ang: Math.PI, clips: ['Walk_Bwd_Loop', 'Run_Bwd_Loop'] },
+  { ang: -Math.PI / 2, clips: ['Strafe_R_Loop', 'Run_Strafe_R_Loop'] },
+];
 /** clips during which the mouth moves */
 const TALKING = new Set(['Idle_Talking_Loop', 'Sitting_Talking_Loop', 'Idle_TalkingPhone_Loop']);
 /** seconds between blinks (min + random), and how far the jaw drops while talking (0..1) */
@@ -60,6 +71,8 @@ export class Human {
   static upright = true;
   /** dev: the hip rise on/off */
   static straighten = true;
+  /** dev: directional stepping clips on/off (off: forward clips twisted and reversed, as before) */
+  static directionalClips = true;
   readonly root = new THREE.Group();
   readonly inst: PersonInstance;
   readonly kind: PersonKind;
@@ -98,6 +111,18 @@ export class Human {
   /** walking backwards: the stepping clips run in reverse, so the feet keep pace going back */
   back = false;
   /**
+   * direction of travel relative to the body's facing (rad, same sense as heading: + is to the
+   * left, PI backwards). Picks the directional stepping clips when they are loaded.
+   */
+  moveDir = 0;
+  /** whether the directional stepping clips loaded (else callers twist the legs instead) */
+  get directional() {
+    if (!Human.directionalClips) return false;
+    if (this.dirMs === null) this.dirMs = DIRECTIONS.map((d) => d.clips.map((n) => this.motion(n)));
+    return this.dirMs.every((set) => set.every((m) => m));
+  }
+  private dirMs: (Motion | null)[][] | null = null;
+  /**
    * how far the legs are turned from where the upper body faces (rad, about up, same sense as heading).
    * The owner yaws the root by it so the stride follows the direction of travel; the spine turns
    * the chest back by the same amount, so the arms and aim stay on the original heading.
@@ -135,7 +160,7 @@ export class Human {
    * each foot's contact height above the root: the lowest the locomotion clips put it. Per foot,
    * because a body's two feet need not touch down at the same height (shoes, rest pose).
    */
-  private footH = [-1, -1];
+  private footH = [NaN, NaN];
   private lockOn = [false, false];
   private lockX = [0, 0]; private lockZ = [0, 0]; private lockY = [0, 0];
   /** anchored feet: how far each must rise to stay at its locked height */
@@ -222,6 +247,9 @@ export class Human {
     if (m) this.overlays.push({ motion: m, time, w: Math.min(1, w), mask: this.masks.get(mask)! });
   }
 
+  /** cross-fade from the current pose over t seconds (a change the blend itself cannot smooth) */
+  blendFrom(t: number) { this.startFade(t); }
+
   private startFade(t: number) {
     this.from.set(this.pose); this.fromHips.copy(this.hips);
     this.fade = t > 0 ? 1 : 0; this.fadeT = t;
@@ -256,22 +284,113 @@ export class Human {
   private acc = new Float32Array(0);
   private accH = new THREE.Vector3();
 
-  /** the locomotion blend: idle → walk → jog → sprint by speed, crouched versions by `crouch` */
+  /**
+   * Measure a stepping clip on this skeleton (once per body and clip), by posing it frame by frame:
+   * - strike: where in the cycle (0..1) the left foot strikes, the frame its ball of the foot is
+   *   furthest along the clip's direction of travel. Stepping clips start on different feet;
+   *   phase-locking them by strike keeps a blend of two from scissoring the legs.
+   * - stance: how fast a planted foot moves back under the body (m/s at rate 1), the median over
+   *   frames where a ball of the foot is within 1.5 cm of its lowest. That is the ground speed the
+   *   clip is made for on this body; the libraries' own speed figures were off by up to 50% here,
+   *   which let planted feet drift out of their locks.
+   */
+  private calibrate(m: Motion) {
+    if (m.strike !== undefined) return;
+    const balls = [this.bone('ball_l') ?? this.bone('foot_l'), this.bone('ball_r') ?? this.bone('foot_r')], pel = this.bone('pelvis');
+    if (!balls[0] || !balls[1] || !pel) { m.strike = 0; m.stance = m.speed; return; }
+    const keep = this.bones.map((b) => b.quaternion.clone()), keepP = pel.position.clone();
+    const dx = Math.sin(m.dir), dz = Math.cos(m.dir);
+    const inv = new THREE.Matrix4();
+    const P: number[][] = [[], []];
+    let best = -Infinity, at = 0;
+    for (let f = 0; f < m.frames; f++) {
+      for (let i = 0; i < this.nb; i++) { const tr = m.tracks.q[i]; if (tr) this.bones[i].quaternion.fromArray(tr, f * 4); }
+      pel.position.fromArray(m.tracks.hips, f * 3);
+      this.inst.root.updateMatrixWorld(true);
+      inv.copy(this.inst.root.matrixWorld).invert();
+      for (let k = 0; k < 2; k++) {
+        balls[k].getWorldPosition(_v).applyMatrix4(inv);
+        P[k].push(_v.x, _v.y, _v.z);
+        if (k === 0) { const along = _v.x * dx + _v.z * dz; if (along > best) { best = along; at = f; } }
+      }
+    }
+    this.bones.forEach((b, i) => b.quaternion.copy(keep[i]));
+    pel.position.copy(keepP);
+    void at;
+    // strike: the start of the left foot's longest stretch on the ground (cyclic)
+    {
+      const t = P[0], F = m.frames - 1; // the last frame repeats the first
+      let lo = Infinity; for (let i = 1; i < t.length; i += 3) lo = Math.min(lo, t[i]);
+      const on = (f: number) => t[((f % F) * 3) + 1] < lo + 0.03;
+      let bestLen = 0, bestAt = 0;
+      for (let f = 0; f < F; f++) {
+        if (!on(f) || on(f + F - 1)) continue; // a run starts here
+        let n = 0; while (n < F && on(f + n)) n++;
+        if (n > bestLen) { bestLen = n; bestAt = f; }
+      }
+      m.strike = bestLen ? bestAt / F : 0;
+    }
+    const sp: number[] = [];
+    for (let k = 0; k < 2; k++) {
+      const t = P[k];
+      let lo = Infinity; for (let i = 1; i < t.length; i += 3) lo = Math.min(lo, t[i]);
+      for (let f = 1; f < m.frames; f++) {
+        const a = (f - 1) * 3, b = f * 3;
+        if (t[a + 1] < lo + 0.015 && t[b + 1] < lo + 0.015) sp.push(Math.hypot(t[b] - t[a], t[b + 2] - t[a + 2]) * m.fps);
+      }
+    }
+    sp.sort((a, b) => a - b);
+    m.stance = sp.length >= 3 ? sp[sp.length >> 1] : m.speed;
+    if (m.speed > 0 && m.stance < 0.15) m.stance = m.speed;
+  }
+  private strikeOf(m: Motion) { if (!Human.alignStrike) return 0; if (m.strike === undefined) this.calibrate(m); return m.strike!; }
+  /** dev: phase-align stepping clips by their left foot strike */
+  static alignStrike = true;
+  /** the ground speed (m/s) a stepping clip's feet stay planted at, on this body */
+  private natural(m: Motion) { if (m.stance === undefined) this.calibrate(m); return m.stance!; }
+
+  private stepMs: Motion[] = [];
+  private stepWs: number[] = [];
+
+  /** weights along one direction's speed points (idle at 0): adds the stepping clips, returns the idle share */
+  private speedBlend(ms: (Motion | null)[], v: number, w: number) {
+    const pts = this.pts, wts = this.wts, n = ms.length;
+    pts[0] = 0; for (let k = 0; k < n; k++) { const m = ms[k]; pts[k + 1] = m ? this.natural(m) || 1 : 1; }
+    for (let k = 0; k <= n; k++) wts[k] = 0;
+    if (v <= 0.05) wts[0] = 1;
+    else if (v >= pts[n]) wts[n] = 1;
+    else for (let k = 0; k < n; k++) if (v <= pts[k + 1]) { const t = (v - pts[k]) / (pts[k + 1] - pts[k]); wts[k] = 1 - t; wts[k + 1] = t; break; }
+    for (let k = 1; k <= n; k++) { const m = ms[k - 1]; if (m && wts[k] > 0) { this.stepMs.push(m); this.stepWs.push(wts[k] * w); } }
+    return wts[0] * w;
+  }
+
+  /**
+   * The locomotion blend: idle → walk → jog → sprint by speed, in the direction of travel
+   * (forwards, to either side, backwards, and blends between neighbours), crouched versions by
+   * `crouch`. Every stepping clip runs on one shared phase, offset so their left feet strike
+   * together, advancing so the blended stride covers the ground speed.
+   */
   private locomotion(dt: number, out: Float32Array, hips: THREE.Vector3, w: number) {
     const v = this.speed;
     const ms = this.locoMs ?? (this.locoMs = LOCO.map((n) => this.motion(n)));
     const idle = this.motion(this.idle) ?? this.motion('Idle_Loop');
     this.idleT += dt;
-    // weights along the blend space
-    const pts = this.pts, wts = this.wts;
-    pts[0] = 0; for (let k = 0; k < 3; k++) pts[k + 1] = ms[k]?.speed ?? 1;
-    wts[0] = wts[1] = wts[2] = wts[3] = 0;
-    if (v <= 0.05) wts[0] = 1;
-    else if (v >= pts[3]) wts[3] = 1;
-    else for (let k = 0; k < 3; k++) if (v <= pts[k + 1]) { const t = (v - pts[k]) / (pts[k + 1] - pts[k]); wts[k] = 1 - t; wts[k + 1] = t; break; }
-    // the stepping clips share one phase: it advances so the blended stride covers the ground speed
+    this.stepMs.length = 0; this.stepWs.length = 0;
+    let idleW = 0;
+    // direction: forwards plus the side or backwards set the travel leans to
+    const dirOk = this.directional && !this.back;
+    const c = Math.cos(this.moveDir), s = Math.sin(this.moveDir);
+    if (dirOk && v > 0.05 && Math.abs(this.moveDir) > 0.02) {
+      const wf = Math.max(0, c), wb = Math.max(0, -c), wl = Math.max(0, s), wr = Math.max(0, -s), sum = wf + wb + wl + wr;
+      if (wf > 0) idleW += this.speedBlend(this.dirMs![0], v, wf / sum);
+      if (wl > 0) idleW += this.speedBlend(this.dirMs![1], v, wl / sum);
+      if (wb > 0) idleW += this.speedBlend(this.dirMs![2], v, wb / sum);
+      if (wr > 0) idleW += this.speedBlend(this.dirMs![3], v, wr / sum);
+    } else idleW = this.speedBlend(ms, v, 1);
+    // the shared phase advances so the blended stride covers the ground speed
     let dur = 0, nat = 0, sw = 0;
-    for (let k = 1; k < 4; k++) if (wts[k] > 0 && ms[k - 1]) { dur += wts[k] * ms[k - 1]!.duration; nat += wts[k] * ms[k - 1]!.speed; sw += wts[k]; }
+    const S = this.stepMs, W = this.stepWs;
+    for (let k = 0; k < S.length; k++) { dur += W[k] * S[k].duration; nat += W[k] * this.natural(S[k]); sw += W[k]; }
     if (sw > 0) {
       dur /= sw; nat /= sw;
       const rate = nat > 0.01 ? Math.max(0.55, v / nat) : 1;
@@ -279,8 +398,11 @@ export class Human {
     }
     const cw = this.crouch;
     const stand = (1 - cw) * w;
-    if (idle && wts[0] > 0) this.sample(idle, this.idleT, true, out, hips, wts[0] * stand);
-    for (let k = 1; k < 4; k++) { const m = ms[k - 1]; if (m && wts[k] > 0) this.sample(m, this.phase * m.duration, true, out, hips, wts[k] * stand); }
+    if (idle && idleW > 0) this.sample(idle, this.idleT, true, out, hips, idleW * stand);
+    for (let k = 0; k < S.length; k++) {
+      const m = S[k], p = (this.phase + this.strikeOf(m)) % 1;
+      this.sample(m, p * m.duration, true, out, hips, W[k] * stand);
+    }
     if (cw > 0.001) {
       const ci = this.motion('Crouch_Idle_Loop'), cf = this.motion('Crouch_Fwd_Loop');
       const mv = cf ? Math.min(1, v / Math.max(0.3, cf.speed)) : 0;
@@ -478,7 +600,13 @@ export class Human {
     }
     if (f.m >= 0) f.inf[f.m] += (mo - f.inf[f.m]) * (1 - Math.exp(-dt * 25));
     if (f.s >= 0) f.inf[f.s] = this.smile;
+    if (this.faceOverride) {
+      const d = this.inst.mesh.morphTargetDictionary!;
+      for (const [k, v] of this.faceOverride) if (d[k] !== undefined) f.inf[d[k]] = v;
+    }
   }
+  /** dev: morph influences forced each frame (the inspector's face sliders) */
+  faceOverride: Map<string, number> | null = null;
 
   /** turn the spine back towards upright (see UPRIGHT_*) */
   private posture(rq: THREE.Quaternion, right: THREE.Vector3) {
@@ -563,7 +691,7 @@ export class Human {
       for (let i = 0; i < 2; i++) {
         legs[i][3].getWorldPosition(_v2);
         const h = _v2.y - rootY;
-        this.footH[i] = this.footH[i] < 0 ? h : Math.min(this.footH[i] + dt * 0.002, h);
+        this.footH[i] = Number.isNaN(this.footH[i]) ? h : Math.min(this.footH[i] + dt * 0.002, h);
       }
     }
     const anchored = this.anchor;
@@ -583,7 +711,7 @@ export class Human {
         off[i] = Math.abs(d) > 0.32 ? 0 : d;
       }
       // planted: the animation has this foot down
-      const down = anchored || (lockable && this.footH[i] >= 0 && _v2.y - rootY < this.footH[i] + LOCK_CONTACT);
+      const down = anchored || (lockable && !Number.isNaN(this.footH[i]) && _v2.y - rootY < this.footH[i] + LOCK_CONTACT);
 
       if (down) {
         if (!this.lockOn[i]) { this.lockOn[i] = true; this.lockX[i] = _v2.x + this.offX[i]; this.lockZ[i] = _v2.z + this.offZ[i]; this.lockY[i] = _v2.y + (anchored ? this.dip - this.lift : 0); }

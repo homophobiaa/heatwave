@@ -98,6 +98,8 @@ const STRAFE_TWIST = 1.2, STRAFE_FLIP = 0.17;
 /** turning on the spot faster than TURN_STEP_MIN (rad/s) steps the feet, at GAIN m/s per rad/s up to MAX m/s */
 const TURN_STEP_MIN = 1.2, TURN_STEP_GAIN = 0.35, TURN_STEP_MAX = 0.9;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** 1/s: how fast the stepping direction follows the direction of travel */
+const STRAFE_EASE = 9;
 
 /** where the support hand's wrist goes on each gun (gun space: +Z barrel, +Y up, metres before scaling) */
 const SUPPORT: Record<WeaponId, THREE.Vector3> = {
@@ -163,8 +165,11 @@ export class CharacterVisual {
   private offHand = new THREE.Group();
   private props = new Map<WeaponId, THREE.Mesh>();
 
-  constructor(look: Look = PLAYER_LOOK) {
+  /** which person to wear (dev tools); default: the player's body, or the next townsperson for staff */
+  private kindId: string | null;
+  constructor(look: Look = PLAYER_LOOK, kindId: string | null = null) {
     this.isPlayer = look === PLAYER_LOOK;
+    this.kindId = kindId;
     const parts = buildBodyParts(LODS[0], look);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
     for (let b = 0; b < BONE_COUNT; b++) {
@@ -205,7 +210,7 @@ export class CharacterVisual {
   private upgrade() {
     const P = CharacterVisual.people;
     if (!P || this.human) return;
-    let kind: PersonKind | null = this.isPlayer ? P.player : null;
+    let kind: PersonKind | null = this.kindId ? (this.kindId === 'player' ? P.player : P.kinds.find((k) => k.id === this.kindId) ?? null) : this.isPlayer ? P.player : null;
     if (!kind) kind = P.kinds[(CharacterVisual.staffN++ * 7) % P.kinds.length];
     if (!kind) return;
     this.guns.forEach((g) => (g.rotation.z = GRIP_ROLL));
@@ -233,6 +238,27 @@ export class CharacterVisual {
    * from flipping between forwards and backwards.
    */
   private steer(h: Human, dt: number, speed: number, off: boolean, dir: number) {
+    if (h.directional) {
+      // real side and backward steps: the stepping set is the nearest of forwards, left, back and
+      // right (hysteresis at the boundaries, a short cross-fade on a change), and the legs turn
+      // by what is left over (at most ~half a quadrant), the chest staying on the aim
+      h.back = false;
+      const moving = !off && speed > 0.3;
+      this.travel = moving ? wrap(this.travel + wrap(dir - this.travel) * (1 - Math.exp(-dt * STRAFE_EASE))) : 0;
+      let sec = this.sector;
+      if (!moving) sec = 0;
+      else {
+        const rel = wrap(this.travel - sec * (Math.PI / 2));
+        if (Math.abs(rel) > Math.PI / 4 + STRAFE_FLIP) sec = (((Math.round(this.travel / (Math.PI / 2)) % 4) + 4) % 4);
+      }
+      if (sec !== this.sector) { this.sector = sec; h.blendFrom(0.22); }
+      h.moveDir = wrap(sec * (Math.PI / 2));
+      const want = moving ? THREE.MathUtils.clamp(wrap(this.travel - h.moveDir), -STRAFE_TWIST, STRAFE_TWIST) : 0;
+      this.twist += (want - this.twist) * (1 - Math.exp(-dt * 14));
+      if (Math.abs(this.twist) < 1e-3) this.twist = 0;
+      h.twist = this.twist; h.root.rotation.y = this.twist;
+      return;
+    }
     let want = 0;
     if (!off && speed > 0.3) {
       const a = Math.abs(dir);
@@ -249,6 +275,9 @@ export class CharacterVisual {
   }
   private twist = 0;
   private backing = false;
+  /** directional stepping: smoothed travel direction (rad, relative to the facing) and its quadrant (0 fwd, 1 left, 2 back, 3 right) */
+  private travel = 0;
+  private sector = 0;
   private lastYaw = 0;
   private turnRate = 0;
 

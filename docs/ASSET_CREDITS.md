@@ -2,7 +2,7 @@
 
 ## Summary
 
-Heatwave contains **no externally sourced HDRIs or music**. The external assets are the CC0 people and animations, CC0 ground scans and CC0 sound recordings listed below. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and the engines, music and most other audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
+Heatwave contains **no externally sourced HDRIs or music**. The external assets are the CC0 people and animations, the CMU and 100STYLE motion capture (below), CC0 ground scans and CC0 sound recordings listed below. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and the engines, music and most other audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
 
 No assets from Grand Theft Auto or any other commercial game are used. "Vice City" and "Leonida" are used only as fictional setting names.
 
@@ -11,7 +11,9 @@ No assets from Grand Theft Auto or any other commercial game are used. "Vice Cit
 | Files | Source | License |
 | --- | --- | --- |
 | `public/chars/*.glb`, `*.jpg`, `*_n.jpg`, `*_m.png`, `people.json` | Built by `scripts/build_characters.py` from the [MakeHuman](http://www.makehumancommunity.org/) base mesh, skeleton, skins, eyes and brows (MakeHuman system assets) and MakeHuman community clothes and hair from the CC0 asset packs (the `cc_*` items and the `*_casualsuit*`, `*_elegantsuit*`, `*sportsuit*`, `*worksuit*` and `shoes0*` system clothes listed in the script) | CC0 1.0 |
-| `public/chars/anims.bin` | 48 clips from [Quaternius' Universal Animation Library 1 and 2](https://quaternius.com/), retargeted and re-encoded in the browser by `src/dev/charLab.ts` (the source glbs are kept out of Git in `scripts/.cache/chars/`) | CC0 1.0 |
+| `public/chars/anims.bin` (Quaternius clips) | 48 clips from [Quaternius' Universal Animation Library 1 and 2](https://quaternius.com/), retargeted and re-encoded in the browser by `src/dev/charLab.ts` (the source glbs are kept out of Git in `scripts/.cache/chars/`) | CC0 1.0 |
+| `public/chars/anims.bin` (`GetUp_*`, `Fall_*`, `Stumble`) | Motion capture from the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (subjects 90, 91 and 140), via [Bruce Hahne's BVH conversion](https://github.com/sfd158/cmu-mocap). Cut, retargeted and re-encoded by `src/dev/animImport.ts` from the list in `src/dev/mocapList.ts` | Free for research and commercial use; may not be resold as motion data. "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." |
+| `public/chars/anims.bin` (`Walk_Bwd_Loop`, `Run_Bwd_Loop`, `Strafe_*`, `Run_Strafe_*`, `Walk_Fwd_Mocap_Loop`, `Idle_Mocap_Loop`) | **The 100STYLE Dataset - Ian Mason** ([project page](https://www.ianxmason.com/100style/), [Zenodo](https://zenodo.org/record/8127870)), "Neutral" style. Single cycles found and cut by `src/dev/animImport.ts` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): credit "The 100STYLE Dataset - Ian Mason" |
 
 The bodies are assembled with the [MPFB 2](https://github.com/makehumancommunity/mpfb2) Blender extension (GPL-3.0), which is a build tool only: no MPFB code ships in the game. Clothes and hair are recoloured, masked, decimated and packed into one atlas per person. The licence of each pack was recorded by the session that built them; this file lists them as CC0 on that basis, and the script's asset paths are the authoritative list of what was used. Without these files the game falls back to its procedural bodies.
 

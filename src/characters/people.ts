@@ -21,6 +21,15 @@ export interface Motion {
   /** the ground speed its steps are made for, m/s on this body (0 when standing) */
   speed: number;
   tracks: BoneTracks;
+  /** direction the clip travels in (rad about up from +Z, the body's forward), for stepping clips */
+  dir: number;
+  /** where in the cycle (0..1) the left foot strikes the ground, measured on this body (lazily, by Human) */
+  strike?: number;
+  /**
+   * how fast a planted foot moves back under the body at rate 1 (m/s), measured on this body
+   * (lazily, by Human): the ground speed at which the feet do not slide
+   */
+  stance?: number;
 }
 
 export interface PersonKind {
@@ -188,7 +197,12 @@ export class People {
     let m = kind.motions.get(name);
     if (m !== undefined) return m;
     const c = this.lib.clips.find((x) => x.name === name);
-    m = c ? { name, duration: c.duration, fps: c.fps, frames: c.frames, speed: c.speed * kind.hipH, tracks: buildTracks(kind.bind, kind.skeleton, c, { inPlace: !ROOT_MOTION.has(name) }) } : null;
+    let dir = 0;
+    if (c) {
+      const n = c.frames - 1, dx = c.hips[n * 3] - c.hips[0], dz = c.hips[n * 3 + 2] - c.hips[2];
+      if (Math.hypot(dx, dz) > 0.1 * c.duration) dir = Math.atan2(dx, dz);
+    }
+    m = c ? { name, duration: c.duration, fps: c.fps, frames: c.frames, speed: c.speed * kind.hipH, dir, tracks: buildTracks(kind.bind, kind.skeleton, c, { inPlace: !ROOT_MOTION.has(name) }) } : null;
     if (m && NO_TRAVEL.has(name)) {
       const h = m.tracks.hips;
       for (let f = 1; f < m.frames; f++) { h[f * 3] = h[0]; h[f * 3 + 1] = h[1]; h[f * 3 + 2] = h[2]; }
