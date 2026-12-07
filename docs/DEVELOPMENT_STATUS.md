@@ -8,6 +8,20 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+> **CHARACTER OVERHAUL (third session, 2026-12-07; owner's brief "Comprehensive Character System Overhaul"). Progress log; keep it current.** Plan in order: audit -> anatomy/rig/normals/posture -> locomotion -> falls and combat -> camera and clipping -> legacy migration -> faces and secondary motion -> diversity and clothing -> optimise and validate.
+>
+> **Done (committed, pushed; typecheck and build pass; checked in rendered frames, not played by hand):**
+> - **Posture at the root cause** (`retarget.ts` `ANATOMY`): retargeting forced the bodies' pelvis, spine, neck and collarbones into the mannequin's directions (pelvis off by 46°, collarbones by 38°), which made the curved backs, pushed-out chests and arms held back. Those bones now keep their own bind. `Human.posture()` was reworked to give the correction back to the collarbones and neck. Measured lean with posture on vs off (casual_m): idle 3.3 vs 11°, walk 6.5 vs 13.5°, sprint 18.7 vs 35°.
+> - **Hands no longer permanently clenched** (`Human.relaxHands`: fingers ease toward the rest pose, less at speed and never against a grip or fist).
+> - **Clothes:** coarse garments are subdivided at build time and layered clothes are fitted (outer pushed out past inner, inner tucked under outer) in `scripts/build_characters.py`; belt loops and shirt hems no longer poke through. Vertex counts +10-20% (player 18.7k -> 21.7k).
+> - **Faceted shading under indoor light fixed:** per-vertex tangents for the normal maps (`people.ts` `addTangents`, NaN-guarded); 7.6 ms per body at load.
+> - **Beach people are real bodies** (`Life.ts` `driveBeach`): sunbathers on their backs or fronts on towels, sitters in new instanced beach chairs, standing groups of 2-3 talking, folding arms or looking out to sea. They share the walkers' near-avatar budget (`crowd.nearMax`); the far crowd shader draws the rest. Measured at the busiest spot: 12 beach avatars, +0.75M triangles, +5-15 draw calls.
+> - **Strafe and backpedal while aiming** (`CharacterVisual.steer`, `Human.twist/back`): legs follow the direction of travel, the chest stays on the aim. Planted-foot speed at 1.4 m/s: strafe 1.48 -> 0.68 m/s, backwards 2.06 -> 0.85 (floor walking straight 0.52).
+> - **Turning on the spot steps the feet** instead of pivoting.
+> - Dev: `lab.sheet()` contact sheets of all bodies (`src/dev/charLab.ts`).
+>
+> **Not done yet:** start/stop clips, walk-backward/strafe mocap (the Quaternius library has none; candidates need a CC0/CC-BY licence check), falls that recover by final orientation, two-handed weapon support hand, camera and people-to-people clipping, faces (blinking, gaze, talking mouth), offline body morphs for more builds, nightclub patrons. Known: a skin seam on the upper thigh, the pistol clip leans back a little, the driving and sitting clips are not used by a driver body yet, beach-goers cannot be shot or knocked down.
+
 > **HANDOFF: character overhaul, second session.** Owner's request (top priority): realistic people for the player and pedestrians, a full animation set, then pedestrian navigation, traffic AI, a collision audit, camera collision, prop placement and a regression pass. The first session built the people pipeline (MakeHuman bodies, Quaternius clips, `Human`, see ARCHITECTURE "Characters"). This session checked it in play and fixed what was wrong.
 >
 > **Done this session (committed and pushed; typecheck and build pass):**
