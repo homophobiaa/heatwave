@@ -4,7 +4,6 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createSky, SKY_UNIFORMS } from './Sky';
 import { WATER_UNIFORMS } from '../world/Terrain';
 import { GLOBAL_UNIFORMS } from './shaderChunks';
@@ -58,6 +57,9 @@ const GradeShader = {
       c *= v;
       c += (h(vUv * 1000.0 + uTime) - 0.5) * 0.012 * (1.0 - lt);
       gl_FragColor = vec4(c, 1.0);
+      // the last pass: tone mapping and the output colour space here save a separate full-screen pass
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`,
 };
 
@@ -113,7 +115,6 @@ export class Environment {
     this.bloom.enabled = q.bloom;
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.grade);
-    this.composer.addPass(new OutputPass());
   }
 
   /** player's render-scale override (0 = the preset's pixel ratio); shown by the perf overlay */
