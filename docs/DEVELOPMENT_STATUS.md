@@ -27,6 +27,12 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 > - **Player:** landing faster than 17 m/s (about a 4.5 m drop) or standing near an explosion knocks the player over. They lie for 1.1 s, get up, and take control again. No shooting, fighting or entering cars while down; none of it in water.
 > - **Beach-goers can be hit** (`Life.knockBeach`, `carBeach`, `hitTest`, `blast`): shots, the player's car and blasts knock sunbathers, sitters and standers over as ragdolls; they get up and then stand where they rose (far bodies just lie down). Checked in frames: a shot sunbather getting up on her towel, and a car driven into a standing group. Not covered: punches and kicks (melee only targets walkers), and panicking or fleeing (beach-goers have no movement).
 > - **Walkers avoid each other** (`Life.avoid`, `buildGrid`): a 2 m grid of the walkers within 70 m, rebuilt each frame; each walker checks the 3x3 cells around it, drifts aside from anyone ahead on its line (keeping right when dead on) and pushes apart on contact, at most 0.9 m off its path. Staged head-on meeting: closest 0.02 m without, 0.54 m with (frames checked). `Life.update` timing was 0.55-0.77 ms either way (noise; no measurable cost). `ctest()` passes.
+> - **Walk styles** (`Human.walkStyle`, `Life` `pickStyle`, `STYLE_SPEED`):
+>   - Five 100STYLE forward walks: proud, strutting, heavyset, hands in pockets, on the phone.
+>   - Picked per person: of the 950 walkers, 139 strut, 83 heavy, 82 pockets and 72 proud; the rest use the standard walk.
+>   - Each style walks at speeds where its feet stayed planted in the inspector (0.01-0.02 m/s); below those speeds every style slid 0.25-0.8.
+>   - In-game `ftest('peds')` shows occasional 0.2-1.0 m/s spikes, with or without styles and avoidance. Most likely when walkers turn round at the end of their path; not fixed.
+>   - "Old" and "WiggleHips" were imported, looked at and retired.
 > - **Camera collision** (`ChaseCamera.reach`, `CAMERA_CONFIG.sphere`, `Colliders.raycast` `padY`):
 >   - Both cameras sweep a sphere from the target out (padded vertically too). A hit pulls the camera in at once; once clear it eases back out.
 >   - The on-foot shoulder offset is swept from the head first, and smoothing can never carry the camera through a wall.
@@ -43,7 +49,7 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 >
 > **Partial / workarounds:** the CMU `Fall_*` takes are a stunt dive and a rug-pull, so falls use the ragdoll instead. Ragdolls collide only with the ground: props, cars, walls and other bodies are passed through, so people knocked down together can overlap while they get up. The 100STYLE backward walk keeps its actor's lowered head.
 >
-> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; walk styles per NPC; body and clothing diversity (MPFB morphs); teeth, expressions and eye gaze; punches on beach-goers; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
+> **Not done yet (from the brief):** start/stop, turn and jump transitions from mocap; body and clothing diversity (MPFB morphs); teeth, expressions and eye gaze; punches on beach-goers; nightclub patrons; per-state weapon polish; character LODs and the performance pass with per-preset budgets.
 
 > **CHARACTER OVERHAUL (third session, 2026-12-07; owner's brief "Comprehensive Character System Overhaul"). Progress log; keep it current.** Plan in order: audit -> anatomy/rig/normals/posture -> locomotion -> falls and combat -> camera and clipping -> legacy migration -> faces and secondary motion -> diversity and clothing -> optimise and validate.
 >
