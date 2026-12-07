@@ -89,7 +89,7 @@ class HeatwaveEngine extends AudioWorkletProcessor {
     this.N = c.angles.length;
     this.th = 0; this.next = 0;
     const B = c.pipes.length;
-    this.kick = new Float64Array(B); this.nz = new Float64Array(B); this.att = new Float64Array(B); this.nlp = new Float64Array(B);
+    this.kick = new Float64Array(B); this.nz = new Float64Array(B); this.att = new Float64Array(B); this.nlp = new Float64Array(B); this.nlp2 = new Float64Array(B);
     this.dk = 0.99; this.ak = 0.5; this.post = 0;
     // two band-pass resonators and a low-pass body per bank
     this.r = [];
@@ -169,16 +169,20 @@ class HeatwaveEngine extends AudioWorkletProcessor {
     const mk = 1 - Math.exp(-2 * Math.PI * cut / sampleRate);
     const lpk = 1 - Math.exp(-2 * Math.PI * 180 / sampleRate);
     // gas-flow noise is broadband but rolls off well below the hiss of white noise
-    const nk = 1 - Math.exp(-2 * Math.PI * Math.min(cut * 0.9, 1400 + 2600 * load) / sampleRate);
+    // (two poles, and low enough that the rasp resonator never turns it into a whistle)
+    const nk = 1 - Math.exp(-2 * Math.PI * Math.min(cut * 0.5, 700 + 900 * load) / sampleRate);
     const over = load < 0.06 && rpm > c.idle * 1.45;
     const pops = p.pops[0];
     // bangs: the crack decays in a few ms, the thump rings at the pipe's own note
     const bd = Math.exp(-1 / (sampleRate * 0.006)), btd = Math.exp(-1 / (sampleRate * 0.02));
     const bk = 1 - Math.exp(-2 * Math.PI * (1800 + 3200 * c.crack) / sampleRate);
     const bw = 2 * Math.PI * c.pipes[0][0] * 0.85 / sampleRate;
-    const inK = 1 - Math.exp(-2 * Math.PI * 1600 / sampleRate);
+    const inK = 1 - Math.exp(-2 * Math.PI * (650 + 350 * load) / sampleRate);
+    // the breathing envelope sums every firing: without this it grew tenfold by the redline and the
+    // intake's hiss took over the whole upper-mid (the whistle heard when revving)
+    const inNorm = Math.sqrt(1 - Math.pow(0.9985, sampleRate / fireHz));
     const pk = 1 - Math.exp(-2 * Math.PI * 7500 / sampleRate);
-    const gr0 = c.res[0], gr1 = c.res[1], drive = c.trim * level * 0.6;
+    const gr0 = c.res[0], gr1 = c.res[1], drive = c.trim * level * 0.6 * (1 + 0.45 * Math.min(1, rpm / 8000));
     for (let n = 0; n < o.length; n++) {
       this.th += dth;
       while (this.next < N && this.th >= c.angles[this.next]) { this.fire(this.next, load, over, (this.th - c.angles[this.next]) / dth, pops, fireHz); this.next++; }
@@ -191,11 +195,13 @@ class HeatwaveEngine extends AudioWorkletProcessor {
         const k = this.kick[b];
         this.kick[b] = k * dk; this.nz[b] *= dn;
         const a = (this.att[b] += (k - this.att[b]) * (1 - ak));
-        const z = (this.nlp[b] += (this.nz[b] * (this.rnd() * 2 - 1) - this.nlp[b]) * nk);
+        const z1 = (this.nlp[b] += (this.nz[b] * (this.rnd() * 2 - 1) - this.nlp[b]) * nk);
+        const z = (this.nlp2[b] += (z1 - this.nlp2[b]) * nk);
         const x = a + z * 1.1;
         const R = this.r[b];
         R.lp += (x - R.lp) * lpk;
-        sum += R.lp * 1.6 + this.run(R.a, x) * gr0 + this.run(R.b, x) * gr1 + x * 0.12;
+        // the rasp rings on the pulses; fed noise it sings a pitched hiss that climbs with the revs
+        sum += R.lp * 1.6 + this.run(R.a, x) * gr0 + this.run(R.b, a + z * 0.25) * gr1 + x * 0.12;
       }
       // remove DC (the kicks are one-sided pressure), then the muffler (two poles)
       const hp = sum - this.dcx + 0.995 * this.dc; this.dcx = sum; this.dc = hp;
@@ -204,7 +210,7 @@ class HeatwaveEngine extends AudioWorkletProcessor {
       this.inEnv *= 0.9985;
       // two poles, so the roar stays a roar and does not reach up into a hiss
       this.inN += ((this.rnd() * 2 - 1) - this.inN) * inK; this.inN2 += (this.inN - this.inN2) * inK;
-      const intake = this.inN2 * 1.8 * this.inEnv * c.intake * c.noise * (0.15 + load) * Math.min(1, rpm / 4000);
+      const intake = this.inN2 * 3.3 * this.inEnv * inNorm * c.intake * c.noise * (0.15 + load) * Math.min(1, rpm / 4000);
       // gentle saturation (driven well short of clipping), then smooth off what it adds up top
       this.bE *= bd; this.bT *= btd; this.bPh += bw;
       this.bN += ((this.rnd() * 2 - 1) - this.bN) * bk; this.bN2 += (this.bN - this.bN2) * bk;
