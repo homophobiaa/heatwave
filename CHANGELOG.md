@@ -10,6 +10,8 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Aiming while moving sideways or backwards now strafes and backpedals properly instead of sliding, and turning on the spot takes steps.
 - Faces come alive: people blink, move their lips when they talk, and have their own resting smile; passers-by glance at you as you walk near them.
 - Walking into people no longer passes through them: they step round you and carry on.
+- Guns are held properly again: both hands on the gun when aiming (long guns into the shoulder), the barrel pointing where you aim, and a relaxed low-ready hold the rest of the time.
+- The camera no longer shows the inside of people when it gets too close.
 - The player and nearby pedestrians are now realistic people: 18 MakeHuman bodies (player plus 17 townspeople of different ages, builds, heights and ethnicities in beachwear, casual, sport and formal outfits) animated with motion-captured-style clips for idling, walking, jogging, sprinting, crouching, jumping, landing, climbing, aiming, reloading, punching, falling and getting up. Distant crowds keep the lighter shader people, coloured to match.
 - Feet stay planted: walking and running no longer skate. Walking is now a real walking pace (1.5 m/s; pedestrians 1.05-1.45) so steps match the ground; sprint is unchanged.
 - Guns sit properly in the hand with the fingers wrapped round the grip, at a realistic size; hands close into fists when you put your guard up.
