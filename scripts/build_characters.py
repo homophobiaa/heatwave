@@ -370,13 +370,17 @@ def pixels(img, w, h):
     return a.reshape(h, w, 4)
 
 # Anatomy (the game is for adults): MakeHuman's skins paint the groin plain, and the body under a
-# garment is cut away. For women, the vulva and pubic hair from the CC0 "Alana" skin (skins01) are
-# blended onto each body's own skin, matched to its tone, with the hair tinted to the head hair.
-# Under skirts and dresses (OPEN_BELOW) the body is kept from the crotch down, so a look up a skirt
-# finds a body and not the inside of the clothes.
+# garment is cut away. For women the build paints the anatomy onto each body's own skin (outer
+# lips, a darker centre line and hood, in tones taken from her skin) where the CC0 skins01 skins place
+# it, and adds pubic hair from the CC0 "Alana" skin (skins01), tinted to her head hair and trimmed
+# per GROOM: 'bare', 'strip' (default) or 'natural'. Under skirts and dresses (OPEN_BELOW) the body
+# is kept from the crotch down, so a look up a skirt finds a body and not the inside of the clothes.
 ANATOMY_SKIN = 'skins/spreadcore_alana_caucasian_female_with_genitals_skin/Alana_Caucasian_Female_with_Genitals_skin.png'
-# the region in the shared MakeHuman UV layout: centre (u, v) and radii, feathered at the edge
+# the region in the shared MakeHuman UV layout: centre (u, v) and radii
 ANATOMY_UV = (0.380, 0.432, 0.052, 0.062)
+# the shape: centre line u, top and bottom v, outer half-width, centre line half-width (UV units)
+SHAPE_UV = (0.381, 0.420, 0.386, 0.0085, 0.0019)
+GROOM = {'business_f': 'bare', 'dress_f': 'bare', 'swim_f': 'bare'}
 OPEN_BELOW = {SUIT_F, SHIFT, SUMMER, HALTER_DRESS, TIER_SKIRT, MINI}
 
 def blur(a, r):
@@ -389,8 +393,12 @@ def blur(a, r):
             a = ((np.take(c, range(2 * r + 1, n), axis=ax) - np.take(c, range(0, n - 2 * r - 1), axis=ax)) / (2 * r + 1)).astype(np.float32)
     return a
 
-def anatomy(px, spec):
-    """blend the anatomy region onto a female body's skin texture px (h, w, 4, rows bottom-up)"""
+def smooth(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def anatomy(px, spec, cid):
+    """paint the groin of a female body's skin texture px (h, w, 4, rows bottom-up)"""
     path = os.path.join(DATA, ANATOMY_SKIN)
     if not os.path.exists(path): print('  !! no anatomy skin, skipped'); return px
     h, w = px.shape[:2]
@@ -402,21 +410,43 @@ def anatomy(px, spec):
     y0, y1 = int((cv - rv * 1.6) * h), int((cv + rv * 1.6) * h)
     S, Gc = px[y0:y1, x0:x1, :3], G[y0:y1, x0:x1]
     r = max(4, w // 160)
-    # tone: the source's detail over its own smooth tone, times this skin's smooth tone
     bs, bg = blur(S, r * 3), blur(Gc, r * 3)
-    out = Gc / np.maximum(bg, 1e-3) * bs
-    # hair: texels well darker than the skin round them take the head hair's colour, keeping their shading
+    u = (np.mgrid[y0:y1, x0:x1][1].astype(np.float32) + 0.5) / w
+    v = (np.mgrid[y0:y1, x0:x1][0].astype(np.float32) + 0.5) / h
+    # the shape: t runs 0 at the top (towards the belly) to 1 at the bottom
+    su, vt, vb, ow0, cw0 = SHAPE_UV
+    t = (vt - v) / (vt - vb)
+    du = np.abs(u - su)
+    ow = ow0 * np.sqrt(np.sin(np.pi * np.clip((t + 0.12) / 1.24, 0, 1))) * (0.8 + 0.3 * np.clip(t, 0, 1))
+    outer = smooth(ow, ow * 0.5, du) * (ow > 1e-5)
+    cw = cw0 * np.sqrt(np.sin(np.pi * np.clip(t, 0, 1))) * (0.7 + 0.5 * np.clip(t, 0, 1))
+    cleft = smooth(cw + 0.0013, cw * 0.4, du) * smooth(-0.05, 0.04, t) * smooth(1.05, 0.96, t)
+    hood = np.exp(-(((u - su) / 0.0026) ** 2 + ((v - vt + 0.0015) / 0.0035) ** 2))
+    crest = np.exp(-((du - ow * 0.45) / (ow * 0.25 + 1e-4)) ** 2) * outer
+    crease = np.exp(-((du - ow * 0.95) / (ow * 0.28 + 1e-4)) ** 2) * (ow > 1e-5)
+    lips = bs * np.array((0.88, 0.71, 0.69), np.float32)
+    inner = bs * np.array((0.5, 0.31, 0.32), np.float32)
+    out = S * (1 - outer[..., None]) + lips * outer[..., None]
+    out = out * (1 + 0.12 * crest[..., None]) * (1 - 0.13 * crease[..., None])
+    k = np.maximum(cleft, hood * 0.65)[..., None]
+    out = out * (1 - k) + inner * k
+    # pubic hair: the Alana skin's hair (texels well darker than the skin round them), trimmed
     lum = lambda a: a @ np.array([0.3, 0.59, 0.11], np.float32)
-    hair = np.clip((1 - lum(Gc) / np.maximum(lum(bg), 1e-3) - 0.08) * 2.2, 0, 1)[..., None]
-    tint = np.array(spec['hair'][1], np.float32)
-    out = out * (1 - hair) + tint * (0.55 + 0.45 * lum(Gc)[..., None] / max(float(lum(Gc).max()), 1e-3)) * hair
-    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    d = np.sqrt(((xx / w - cu) / ru) ** 2 + ((yy / h - cv) / rv) ** 2)
-    m = np.clip((1.25 - d) / 0.5, 0, 1)[..., None]
-    m = m * m * (3 - 2 * m)
+    hair = np.clip((1 - lum(Gc) / np.maximum(lum(bg), 1e-3) - 0.08) * 2.2, 0, 1)
+    groom = GROOM.get(cid, 'strip')
+    if groom == 'bare': hair = hair * 0
+    elif groom == 'strip':
+        # a strip narrowing down towards the top of the shape, feathered all round
+        k = np.clip((v - vt) / 0.04, 0, 1)
+        hw = 0.0028 + 0.0055 * k
+        hair = hair * smooth(hw, hw * 0.35, du) * smooth(vt + 0.002, vt + 0.012, v) * 0.75
+    else: hair = hair * smooth(vt - 0.004, vt + 0.006, v)
+    shade = 0.55 + 0.45 * lum(Gc) / max(float(lum(Gc).max()), 1e-3)
+    hc = np.array(spec['hair'][1], np.float32) * shade[..., None]
+    out = out * (1 - hair[..., None]) + hc * hair[..., None]
     px = px.copy()
-    px[y0:y1, x0:x1, :3] = S * (1 - m) + np.clip(out, 0, 1) * m
-    print('  anatomy blended', (x1 - x0), 'x', (y1 - y0), 'texels')
+    px[y0:y1, x0:x1, :3] = np.clip(out, 0, 1)
+    print('  anatomy painted', (x1 - x0), 'x', (y1 - y0), 'texels, hair', groom)
     return px
 
 def keep_below(body, meshes, spec):
@@ -632,7 +662,7 @@ def build(cid, spec):
             lo, hi = a2.min(0), a2.max(0)
             a2 = 0.1 + 0.8 * (a2 - lo) / np.maximum(hi - lo, 1e-6)
         else: px = pixels(diff, inner, inner)
-        if k == 'body' and spec['p'][0]['gender'] < 0.5: px = anatomy(px, spec)
+        if k == 'body' and spec['p'][0]['gender'] < 0.5: px = anatomy(px, spec, cid)
         if k == 'body' and spec.get('tan'): px[..., :3] *= np.array(spec['tan'], np.float32)
         if k == 'hair': px = recolor(px, ('re', spec['hair'][1]))
         if k == 'brows': px = recolor(px, ('re', tuple(c * 0.8 for c in spec['hair'][1])))
