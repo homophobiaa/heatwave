@@ -46,7 +46,7 @@ import { Melee } from '../weapons/Melee';
 import { Weapons, WEAPON_ORDER } from '../weapons/Weapons';
 import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
 import { AUDIO_CONFIG, FOOT_CONFIG, TRACKS_CONFIG, DEFORM_CONFIG } from '../config';
-import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG, MELEE_CONFIG } from '../config';
+import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, INDICATOR_CONFIG, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG, MELEE_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
 import { loadCarCache, flushCarCache, carCacheStats } from '../vehicles/carCache';
 import { prebuildCars, carBuildStats } from '../vehicles/carBuilds';
@@ -97,6 +97,7 @@ export class Game {
   started = false;
   paused = false;
   private acc = 0;
+  private indSide = 0; private indWant = 0; private indHold = 0; private indRelease = 0; private indClock = 0;
   private last = performance.now();
   private district = '';
   private districtTimer = 0;
@@ -1728,6 +1729,18 @@ export class Game {
     v.lightMat.uniforms.uHead.value = lightsOn ? 1 : 0;
     v.lightMat.uniforms.uBrake.value = c.braking || (c.gear === 0 && c.brake > 0) ? 1 : 0;
     v.lightMat.uniforms.uRev.value = c.reversing ? 1 : 0;
+    {
+      // turn signals: a held turn at low speed latches one side; it cancels once the wheel is straight again
+      const I = INDICATOR_CONFIG, side = Math.abs(c.steer) > I.steer && c.speed < I.maxSpeed ? Math.sign(c.steer) : 0;
+      this.indHold = side !== 0 && side === this.indWant ? this.indHold + dt : 0;
+      this.indWant = side;
+      if (this.indHold > I.hold) this.indSide = side;
+      this.indRelease = Math.abs(c.steer) < I.release ? this.indRelease + dt : 0;
+      if (this.indRelease > I.releaseTime || this.onFoot) this.indSide = 0;
+      this.indClock = this.indSide ? this.indClock + dt : 0;
+      const on = this.indSide && (this.indClock * I.rate) % 1 < 0.5 ? 1 : 0;
+      (v.lightMat.uniforms.uInd.value as THREE.Vector2).set(this.indSide > 0 ? on : 0, this.indSide < 0 ? on : 0);
+    }
     if (v.headlight) {
       v.headlight.intensity = lightsOn ? (v.headlight.userData.intensity ?? NIGHT_LIGHT.headlightIntensity) : 0;
       // a dark beam needs no shadow pass (the map stays allocated, so no shader recompile)

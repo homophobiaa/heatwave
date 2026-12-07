@@ -174,5 +174,10 @@
   "licence": "CC-BY-4.0",
   "url": "https://sketchfab.com/3d-models/bmw-m3-g80-2025-bb30c32dc0624ca89bd865aed5214ca3",
   "notes": "Badges, lettering, engine bay and boot lining removed. The mesh reads as a rip from a racing game, so whatever the upload says, treat it as private use only: local file, not committed."
- }
+ },
+ "seat": [
+  0.38,
+  0.47,
+  0.0
+ ]
 }

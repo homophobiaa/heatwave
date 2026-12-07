@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
-import { NIGHT_LIGHT } from '../config';
+import { NIGHT_LIGHT, SCREEN_CONFIG } from '../config';
 import { carProfile } from './CarProfile';
 import { addExterior, buildInterior, styleOf, type CarStyle } from './CarDetails';
 import { fitCabin } from './body/cabin';
@@ -19,6 +19,7 @@ import { collectOutlets, fallbackOutlets, type Outlet } from './exhaustOutlets';
 import { takeCached, rememberBuilt } from './carCache';
 import { buildExhaustHardware, ExhaustFlames } from './ExhaustFx';
 import { bakedOf, type BakedCar } from './baked';
+import { infotainmentTexture, INFOTAINMENT_ASPECT } from './infotainment';
 
 /** Parametric body description. Car forward = +Z, origin at ground under centre. */
 export interface CarShape {
@@ -428,13 +429,13 @@ export class CarVisual {
     const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, vertexColors: true, roughness: 0.16, metalness: 1, envMapIntensity: 1.4 });
     this.lightMat = new THREE.ShaderMaterial({
-      uniforms: { uHead: { value: 1 }, uBrake: { value: 0 }, uRev: { value: 0 }, uSmoke: { value: this.mods.smoked ? 1 : 0 }, uHeadCol: { value: new THREE.Color(1.0, 0.97, 0.9) } },
-      vertexShader: `varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform float uHead; uniform float uBrake; uniform float uRev; uniform float uSmoke; uniform vec3 uHeadCol; varying vec3 vC;
+      uniforms: { uHead: { value: 1 }, uBrake: { value: 0 }, uRev: { value: 0 }, uInd: { value: new THREE.Vector2() }, uSmoke: { value: this.mods.smoked ? 1 : 0 }, uHeadCol: { value: new THREE.Color(1.0, 0.97, 0.9) } },
+      vertexShader: `varying vec3 vC; varying float vX; void main(){ vC = color; vX = position.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform float uHead; uniform float uBrake; uniform float uRev; uniform float uSmoke; uniform vec3 uHeadCol; uniform vec2 uInd; varying vec3 vC; varying float vX;
         void main(){
           vec3 c;
           if (vC.r > 0.9 && vC.g > 0.9) c = uHeadCol * (0.9 + uHead * 4.0);
-          else if (vC.r > 0.9 && vC.g > 0.15) c = vec3(1.0, 0.45, 0.05) * (0.7 + uHead * 0.6);
+          else if (vC.r > 0.9 && vC.g > 0.15) c = vec3(1.0, 0.45, 0.05) * (0.7 + uHead * 0.6 + (vX > 0.0 ? uInd.x : uInd.y) * 5.0);
           else if (vC.r > 0.5) c = vec3(1.0, 0.04, 0.03) * ((0.9 + uHead * 0.8) * (1.0 - 0.72 * uSmoke) + uBrake * (5.0 - 1.5 * uSmoke));
           else c = vec3(1.0) * (0.25 + uRev * 5.0);
           gl_FragColor = vec4(c, 1.0);
@@ -605,6 +606,17 @@ export class CarVisual {
     this.body.add(this.steeringWheel);
     const ez = Math.min(this.seat.z - 0.06, Math.max(this.steeringWheel.position.z - 0.6, this.seat.z - 0.14));
     this.eye.set(this.seat.x, Math.min(this.seat.y + 0.7, S.roof - 0.12), ez);
+    if (B.interior) this.centreScreen(B);
+  }
+
+  /** a lit infotainment screen on a modelled dashboard, where the recipe's cabin has its centre display */
+  private centreScreen(B: BakedCar) {
+    const at = SCREEN_CONFIG.cars[B.manifest.id];
+    if (!at) return;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(at.width, at.width / INFOTAINMENT_ASPECT), new THREE.MeshBasicMaterial({ map: infotainmentTexture(), toneMapped: false }));
+    m.position.fromArray(at.pos);
+    m.rotation.set(-(at.lean ?? 0), Math.PI - (at.turn ?? 0), 0, 'YXZ');
+    this.body.add(m);
   }
 
   setExhaustSystem(level: number) {

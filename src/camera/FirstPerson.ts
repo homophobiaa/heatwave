@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FP_CONFIG as FP, MELEE_CONFIG, WEAPON_CONFIG, type MeleeMove, type WeaponId } from '../config';
 import { buildGun, buildReloadProp, MUZZLE } from '../weapons/GunModel';
 import type { CarVisual } from '../vehicles/CarModel';
+import { bakedOf } from '../vehicles/baked';
 
 /**
  * First person. In the car, `Cockpit` adds what the driver sees and the outside views never
@@ -116,6 +117,29 @@ export class Cockpit {
       // in the binnacle behind the rim, facing the driver and leaning back with the column
       this.gauge.position.set(w.position.x, w.position.y + 0.07, w.position.z + 0.17);
       this.gauge.rotation.set(-0.3, Math.PI, 0, 'YXZ');
+      // a baked cabin has its own instrument panel: find it by looking from the eye over the wheel's hub
+      // and lay the gauges on it, so they do not hang in the air in front of the real dashboard
+      const baked = bakedOf(v.shape), own = baked?.interior, fixed = baked && FP.gaugeAt[baked.manifest.id];
+      if (fixed) {
+        this.gauge.position.fromArray(fixed.pos);
+        this.gauge.rotation.set(-fixed.lean, Math.PI, 0, 'YXZ');
+        this.gauge.scale.setScalar(FP.gaugeBakedScale);
+      } else if (own && v.interior) {
+        const from = v.eye, dir = new THREE.Vector3(w.position.x, w.position.y + FP.gaugeAim, w.position.z).sub(from).normalize();
+        const probe = new THREE.Mesh(v.interior.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+        const hit = new THREE.Raycaster(from, dir, 0.2, 1.6).intersectObject(probe)
+          .find((h) => h.point.z > w.position.z + 0.06 && h.point.z < w.position.z + 0.5);
+        probe.material.dispose();
+        if (hit) {
+          const n = hit.face ? hit.face.normal.clone() : dir.clone().negate();
+          if (n.dot(dir) > 0) n.negate();
+          // a panel seen edge-on gives a useless normal: face the driver instead
+          if (n.dot(dir) > -0.55) n.copy(dir).negate();
+          this.gauge.position.copy(hit.point).addScaledVector(dir, -0.008);
+          this.gauge.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(n, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
+          this.gauge.scale.setScalar(FP.gaugeBakedScale);
+        }
+      }
     }
     this.group.add(this.gauge);
     // rear-view mirror at the top of the windscreen

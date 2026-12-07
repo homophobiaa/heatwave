@@ -104,6 +104,31 @@ export const CAR_CONFIG = {
 };
 
 /** Night lighting on the ground: street lamp pools and the player's headlights. */
+/** turn signals on the driven car: they latch on a held turn at low speed and cancel when the wheel comes back */
+export const INDICATOR_CONFIG = {
+  /** steering angle (rad) that counts as a turn, and the time it must be held (s) */
+  steer: 0.22, hold: 0.35,
+  /** above this speed (m/s) a turn is just a bend in the road */
+  maxSpeed: 13,
+  /** wheel straighter than this (rad) for this long (s) cancels */
+  release: 0.05, releaseTime: 0.7,
+  /** flashes per second */
+  rate: 1.5,
+};
+
+/**
+ * The lit centre screen of a modelled cabin (CarModel.centreScreen), by baked body: its centre in the
+ * car's space (m), picture width, how far it is turned towards the driver and leans back (rad).
+ * Measured off each cabin's own display; a body without an entry gets no screen.
+ */
+export const SCREEN_CONFIG = {
+  cars: {
+    g80: { pos: [0.03, 0.94, 0.548], width: 0.26, turn: 0.13 },
+    g20: { pos: [0, 0.875, 0.548], width: 0.2, lean: 0.42 },
+    ioniq5n: { pos: [0, 0.98, 0.703], width: 0.25 },
+  } as Record<string, { pos: [number, number, number]; width: number; turn?: number; lean?: number }>,
+};
+
 export const NIGHT_LIGHT = {
   lampPool: 22, // how strongly a street lamp lights the ground under it (multiplies the ground's own brightness)
   lampPoolSize: 34, // m across the pool decal (falloff reaches zero at its edge)
@@ -225,6 +250,11 @@ export const FP_CONFIG = {
   mirror: [null, { w: 224, h: 84, every: 2 }, { w: 448, h: 168, every: 1 }] as ({ w: number; h: number; every: number } | null)[],
   /** gauge refresh (Hz) */
   gaugeRate: 20,
+  /** baked cabins: height above the wheel hub the eye looks through to find the instrument panel (m), and the gauge size on it */
+  gaugeAim: 0.075,
+  gaugeBakedScale: 0.8,
+  /** baked cabins whose instrument display was measured: the gauges' centre (m) and lean (rad) */
+  gaugeAt: { g80: { pos: [0.382, 0.945, 0.555], lean: 0 }, ioniq5n: { pos: [0.39, 0.985, 0.7], lean: 0 } } as Record<string, { pos: [number, number, number]; lean: number }>,
 };
 
 export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'rpg';
