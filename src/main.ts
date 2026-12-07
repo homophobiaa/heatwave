@@ -22,6 +22,7 @@ async function boot() {
   (window as any).hbench = (preset?: string) => Benchmark.launch(preset as any);
   if (import.meta.env.DEV) import('./dev/worldTest').then((m) => ((window as any).ctest = (n?: number) => m.worldTest(game, n)));
   if (import.meta.env.DEV) import('./dev/shots').then((m) => m.installShots(game));
+  if (import.meta.env.DEV) import('./dev/charLab').then((m) => m.installCharLab(game));
   if (import.meta.env.DEV) import('./dev/audioTest').then((m) => { (window as any).atest = () => m.audioTest(); (window as any).wtest = () => m.whineTest(); (window as any).ltest = (p?: [number, number, number][]) => m.liveTest(p); });
   if (import.meta.env.DEV) import('./dev/interiorTest').then((m) => ((window as any).itest = (ids?: string[]) => m.interiorTest(ids)));
   if (import.meta.env.DEV) import('./characters/CharacterRig').then((m) => ((window as any).RELOAD_POSE = m.RELOAD_POSE, (window as any).MELEE_POSE = m.MELEE_POSE, (window as any).FIST = m.FIST));
