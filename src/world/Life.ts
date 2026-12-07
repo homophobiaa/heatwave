@@ -54,6 +54,8 @@ interface BeachGoer {
 /** beach-goers get skinned bodies under keys from here up (walkers use their own index) */
 const BEACH_KEY = 1 << 20;
 /** beach chair seat height (m); the sitter's hips rest on it */
+/** people glance at the player within GLANCE_DIST (m) and GLANCE_CONE (rad either side), turning the head up to GLANCE_TURN */
+const GLANCE_DIST = 7, GLANCE_CONE = 1.9, GLANCE_TURN = 1.1;
 const SEAT = 0.42;
 /** where a sitter's pelvis goes along the chair (chair-local z, forward +): just ahead of the backrest */
 const SIT_HIP_Z = -0.1;
@@ -570,7 +572,7 @@ export class Life {
         if (p.atk >= 0) { const m = h.motion(i & 1 ? 'Punch_Cross' : 'Punch_Jab'); if (m) h.overlay(m.name, p.atk * m.duration, 1, 'upper'); }
       }
     }
-    h.lookYaw = p.standing && !down && p.fight <= 0 ? Math.sin(t * 0.25 + p.phase) * 0.45 : 0;
+    h.lookYaw = this.glance(x, z, p.ang, !down && p.fight <= 0 && p.flee <= 0, p.standing && !down && p.fight <= 0 ? Math.sin(t * 0.25 + p.phase) * 0.45 : 0);
     h.root.position.set(x, p.y, z);
     h.root.rotation.set(0, p.ang, 0);
     // pose only people in view (padded: a body just off screen still casts its shadow in)
@@ -585,6 +587,24 @@ export class Life {
   }
   /** per person: hip height in the sitting clip (m above the feet), to set them on a chair seat */
   private sitHip = new Map<number, { y: number; z: number }>();
+
+  /**
+   * Where a person's head turns: their own looking about (`idle`), blended towards the player when
+   * the player is close and in front of them (fading in with distance and out towards the side,
+   * so the head never snaps).
+   */
+  private glance(x: number, z: number, ang: number, can: boolean, idle: number) {
+    if (!can) return idle;
+    const dx = this.px - x, dz = this.pz - z, d = Math.hypot(dx, dz);
+    if (d > GLANCE_DIST || d < 0.3) return idle;
+    const rel = Math.atan2(Math.sin(Math.atan2(dx, dz) - ang), Math.cos(Math.atan2(dx, dz) - ang));
+    const near = 1 - THREE.MathUtils.smoothstep(d, GLANCE_DIST * 0.5, GLANCE_DIST);
+    const front = 1 - THREE.MathUtils.smoothstep(Math.abs(rel), GLANCE_CONE * 0.7, GLANCE_CONE);
+    const w = near * front;
+    return idle + (THREE.MathUtils.clamp(rel, -GLANCE_TURN, GLANCE_TURN) - idle) * w;
+  }
+  private px = 0;
+  private pz = 0;
 
   /** pose a beach-goer's skinned body: lying on a towel, sitting in a chair, or standing */
   private driveBeach(h: Human, b: BeachGoer, dt: number, d2: number, t: number) {
@@ -613,7 +633,7 @@ export class Life {
       h.speed = 0;
       h.idle = b.idle;
       // looking around: out to sea slowly, in a group at the others in turn
-      h.lookYaw = Math.sin(t * (b.act === 'sea' ? 0.12 : 0.3) + b.phase * 2) * (b.act === 'sea' ? 0.5 : 0.35);
+      h.lookYaw = this.glance(b.x, b.z, b.ang, true, Math.sin(t * (b.act === 'sea' ? 0.12 : 0.3) + b.phase * 2) * (b.act === 'sea' ? 0.5 : 0.35));
     }
     h.root.position.set(b.x + Math.sin(b.ang) * fwd, y, b.z + Math.cos(b.ang) * fwd);
     const vis = !this.frustum || this.frustum.intersectsSphere(this.sph.set(this.tmpV.set(b.x, y + 0.5, b.z), 2.2));
@@ -654,6 +674,7 @@ export class Life {
   }
 
   update(dt: number, px: number, pz: number, car: CarBox | null, t: number) {
+    this.px = px; this.pz = pz;
     this.nearCount = 0;
     this.chooseNear(px, pz);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
