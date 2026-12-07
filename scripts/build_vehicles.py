@@ -433,6 +433,51 @@ def true_wheel(keep):
     log(f'  wheel trued: axis off by {np.degrees(np.arcsin(min(1, sn))):.2f} deg, centre off by {np.linalg.norm(off[1:]) * 1000:.1f} mm')
 
 
+def clip_soup(c, axis, v):
+    """cut the triangles of a piece that cross the plane axis = v, so each lies wholly on one side
+    (a panel cut by whole triangles leaves a saw-toothed edge where they are large)"""
+    T = c.P.reshape(-1, 3, 3)
+    d = T[:, :, axis] - v
+    cross = (d.max(axis=1) > 1e-5) & (d.min(axis=1) < -1e-5)
+    if not cross.any():
+        return
+    A = [x.reshape(-1, 3, 3) for x in (c.P, c.N, c.C)]
+    out = [[], [], []]
+    for t in np.nonzero(cross)[0]:
+        dd = d[t]
+        sg = dd > 0
+        lone = int(np.nonzero(sg == (sg.sum() == 1))[0][0])
+        i, j, k = lone, (lone + 1) % 3, (lone + 2) % 3
+        tj, tk = dd[i] / (dd[i] - dd[j]), dd[i] / (dd[i] - dd[k])
+        for n, X in enumerate(A):
+            a_, b_, c_ = X[t, i], X[t, j], X[t, k]
+            ab, ac = a_ + (b_ - a_) * tj, a_ + (c_ - a_) * tk
+            out[n].extend([a_, ab, ac, ab, b_, c_, ab, c_, ac])
+    keep = np.repeat(~cross, 3)
+    c.P = np.concatenate([c.P[keep], np.array(out[0])])
+    c.N = np.concatenate([c.N[keep], np.array(out[1])])
+    c.C = np.concatenate([c.C[keep], np.array(out[2])])
+
+
+def islands(P):
+    """for each triangle of a corner soup, the id of the connected piece of mesh it belongs to"""
+    key = np.round(P / 2e-4).astype(np.int64)
+    _, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.ravel().reshape(-1, 3)
+    parent = list(range(int(inv.max()) + 1))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i, j, k in inv.tolist():
+        ri, rj, rk = find(i), find(j), find(k)
+        m = min(ri, rj, rk)
+        parent[ri] = parent[rj] = parent[rk] = m
+    return np.array([find(i) for i in inv[:, 0].tolist()])
+
+
 def assign_panels(rest, recipe):
     """opening panels and the bays behind them, from the recipe's "panels" and "bays".
     A panel takes the pieces its "names" match, whole. Pieces that span the car (door glass, door
@@ -449,6 +494,29 @@ def assign_panels(rest, recipe):
     for part, spec in panels.items():
         rx = re.compile(spec['names'])
         own = [c for c in rest if not c.part and rx.search(c.name)]
+        if spec.get('within'):
+            # a merged shell: of the named pieces, only the separate islands of mesh that lie inside the box
+            box, picked = spec['within'], []
+            for c in own:
+                isl = islands(c.P)
+                T = c.P.reshape(-1, 3, 3)
+                ok = np.zeros(len(T), bool)
+                for i in np.unique(isl):
+                    q = T[isl == i].reshape(-1, 3)
+                    lo, hi = q.min(axis=0), q.max(axis=0)
+                    if all(lo[k] >= box[ax][0] and hi[k] <= box[ax][1] for k, ax in enumerate('xyz') if ax in box):
+                        ok |= isl == i
+                if not ok.any():
+                    continue
+                if ok.all():
+                    picked.append(c)
+                    continue
+                k = c.take(np.repeat(ok, 3))
+                keep = np.repeat(~ok, 3)
+                c.P, c.N, c.C = c.P[keep], c.N[keep], c.C[keep]
+                rest.append(k)
+                picked.append(k)
+            own = picked
         skin = [c for c in own if c.role == 'paint'] or own
         if not skin:
             log(f'  panel {part}: nothing matches')
@@ -466,6 +534,15 @@ def assign_panels(rest, recipe):
             for c in list(rest):
                 if c.part or (skip and re.search(skip, c.name)) or not (c.role in roles or (also and re.search(also, c.name))):
                     continue
+                # only pieces that reach into the panel's box are cut, and cut cleanly along its edges
+                clo, chi = c.P.min(axis=0), c.P.max(axis=0)
+                if chi[2] < lo[2] or clo[2] > hi[2] or chi[1] < lo[1] or clo[1] > top or chi[0] < lo[0] - 0.3 or clo[0] > hi[0] + 0.3:
+                    continue
+                clip_soup(c, 2, lo[2] + 0.015)
+                clip_soup(c, 2, hi[2] - 0.015)
+                if not door:
+                    clip_soup(c, 0, lo[0] + spec.get('inset', 0))
+                    clip_soup(c, 0, hi[0] - spec.get('inset', 0))
                 m = c.P.reshape(-1, 3, 3).mean(axis=1)
                 ok = (m[:, 2] > lo[2] + 0.015) & (m[:, 2] < hi[2] - 0.015) & (m[:, 1] > lo[1] + 0.03) & (m[:, 1] < top)
                 if door:
@@ -509,6 +586,40 @@ def assign_panels(rest, recipe):
     for part in bays:
         log(f'  bay {part}: {sum(len(c.P) // 3 for c in rest if c.part == part)} tris')
     return pivots
+
+
+def tub(rest, panel, name, info):
+    """a model with nothing under its bonnet or boot lid: a dark lined well under the opening (the recipe's "tubs"),
+    narrower than the wheel wells so the lid does not open onto the arches and the road"""
+    P = [c.P for c in rest if c.part == panel and c.role == 'paint']
+    if not P:
+        return None
+    P = np.concatenate(P)
+    lo, hi = P.min(axis=0), P.max(axis=0)
+    well = min(abs(w['c'][0]) - 0.27 for w in info.values())
+    hx = min((hi[0] - lo[0]) / 2 - 0.07, well)
+    z0, z1, top, y0 = lo[2] + 0.07, hi[2] - 0.07, lo[1] - 0.02, max(0.24, lo[1] - 0.42)
+    tris, nors, cols = [], [], []
+
+    def quad(a, b, c, d, n, col):
+        tris.extend((a, b, c, a, c, d, c, b, a, d, c, a))
+        nors.extend([n] * 6 + [tuple(-x for x in n)] * 6)
+        cols.extend([col] * 12)
+
+    felt, dark = (0.018, 0.018, 0.02), (0.006, 0.006, 0.007)
+    quad((-hx, y0, z0), (hx, y0, z0), (hx, y0, z1), (-hx, y0, z1), (0, 1, 0), felt)
+    for sx in (-1, 1):
+        quad((sx * hx, y0, z0), (sx * hx, top, z0), (sx * hx, top, z1), (sx * hx, y0, z1), (-sx, 0, 0), dark)
+    for z, n in ((z0, 1), (z1, -1)):
+        quad((-hx, y0, z), (hx, y0, z), (hx, top, z), (-hx, top, z), (0, 0, n), dark)
+    # ribs pressed into the floor, so it does not read as a bare sheet
+    for i in range(1, 6):
+        z = z0 + (z1 - z0) * i / 6
+        quad((-hx * 0.86, y0 + 0.012, z - 0.02), (hx * 0.86, y0 + 0.012, z - 0.02), (hx * 0.86, y0 + 0.012, z + 0.02), (-hx * 0.86, y0 + 0.012, z + 0.02), (0, 1, 0), (0.03, 0.03, 0.033))
+    c = Chunk()
+    c.name, c.role, c.part, c.opts = name + '/tub', 'trim', name, {}
+    c.P, c.N, c.C = np.array(tris, float), np.array(nors, float), np.array(cols, float)
+    return c
 
 
 def liners(info, dims):
@@ -867,7 +978,11 @@ def build(cid):
         if c.role in LAMP:
             log(f'  lamp {c.role:9} z {c.P[:, 2].min():6.2f}..{c.P[:, 2].max():5.2f}  {c.name}')
     pivots = assign_panels(rest, recipe)
-    bays = set(recipe.get('bays', {}))
+    bays = set(recipe.get('bays', {})) | set(recipe.get('tubs', []))
+    for name in recipe.get('tubs', []):
+        t = tub(rest, 'hood' if name == 'bay' else 'trunk', name, info)
+        if t:
+            rest.append(t)
     if recipe.get('liners', True):
         rest.append(liners(info, dims))
     sw = steering(rest)
@@ -921,7 +1036,7 @@ def build(cid):
     manifest = {'id': cid, 'version': 1, 'dims': dims, 'scale': round(scale, 5), 'lamps': lamps(rest), 'steering': sw,
                 'parts': [p for p in parts if p], 'tris': tris, 'trisTotal': total,
                 'hasInterior': any(c.role == 'interior' for c in rest), 'credit': recipe.get('credit', {})}
-    for k in ('seat', 'eye', 'outlets', 'engine', 'pivots', 'local'):
+    for k in ('seat', 'eye', 'dihedral', 'outlets', 'engine', 'pivots', 'local'):
         if k in recipe:
             manifest[k] = recipe[k]
     scr = screen_patch(rest, recipe)

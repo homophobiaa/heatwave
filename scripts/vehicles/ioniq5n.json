@@ -64,5 +64,82 @@
   "width": 0.27,
   "height": 0.1,
   "lean": 0.1
+ },
+ "panels": {
+  "trunk": {
+   "names": "Paint_Material1",
+   "within": {
+    "x": [
+     -0.8,
+     0.8
+    ],
+    "y": [
+     0.6,
+     1.56
+    ],
+    "z": [
+     -2.32,
+     -1.25
+    ]
+   },
+   "roles": [
+    "glass",
+    "tail",
+    "lamp",
+    "reverse",
+    "indicator"
+   ],
+   "inset": 0.03
+  },
+  "doorR": {
+   "names": "Paint_Material1",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.47,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     0.6,
+     1.0
+    ],
+    "y": [
+     0.2,
+     1.47
+    ],
+    "z": [
+     -0.3,
+     1.0
+    ]
+   }
+  },
+  "doorL": {
+   "names": "Paint_Material1",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.47,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     -1.0,
+     -0.6
+    ],
+    "y": [
+     0.2,
+     1.47
+    ],
+    "z": [
+     -0.3,
+     1.0
+    ]
+   }
+  }
  }
 }

@@ -600,7 +600,7 @@ export class CarVisual {
       group.userData.baked = true;
       fill(group, layers, group.position);
       this.body.add(group);
-      this.panels.push({ name, group, open: 0, target: 0, dihedral: false });
+      this.panels.push({ name, group, open: 0, target: 0, dihedral: !!B.manifest.dihedral && name.startsWith('door') });
     }
     for (const [part, k] of [['bay', 'front'], ['boot', 'rear']] as const) {
       const layers = B.parts[part];

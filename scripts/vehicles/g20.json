@@ -86,5 +86,73 @@
   "height": 0.098,
   "turn": 0.115,
   "lean": 0.32
- }
+ },
+ "panels": {
+  "hood": {
+   "names": "Object002_Kuzov"
+  },
+  "trunk": {
+   "names": "Object007_Kuzov|Plane003_Kuzov|Plane002_Kuzov",
+   "roles": [
+    "tail",
+    "lamp",
+    "reverse",
+    "indicator",
+    "trim",
+    "chrome"
+   ],
+   "not": "Bamper|plastic_R|Glass_Windows|d_glass",
+   "inset": 0.03
+  },
+  "doorR": {
+   "names": "Plane001_Kuzov|black_shiny_04[89]|black_shiny_050|silver_013|Object333_chrome_R",
+   "within": {
+    "x": [
+     0.5,
+     1.2
+    ],
+    "z": [
+     -0.3,
+     0.95
+    ]
+   },
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "also": "Object323_Kuzov",
+   "not": "seat|Torpeda|Potolok|sideniya|chassis|_metal_|Nomera|Bamper",
+   "top": 1.36,
+   "depth": 0.14
+  },
+  "doorL": {
+   "names": "Plane001_Kuzov|black_shiny_04[89]|black_shiny_050|silver_013|Object333_chrome_R",
+   "within": {
+    "x": [
+     -1.2,
+     -0.5
+    ],
+    "z": [
+     -0.3,
+     0.95
+    ]
+   },
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "also": "Object323_Kuzov",
+   "not": "seat|Torpeda|Potolok|sideniya|chassis|_metal_|Nomera|Bamper",
+   "top": 1.36,
+   "depth": 0.14
+  }
+ },
+ "tubs": [
+  "bay",
+  "boot"
+ ]
 }

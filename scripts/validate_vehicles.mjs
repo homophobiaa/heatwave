@@ -68,8 +68,9 @@ function check(id) {
   should(bytes <= MAX_BYTES, `file is ${(bytes / 1e6).toFixed(1)} MB`);
 
   // origin: on the ground, under the body centre
-  if (M.body_lod0) {
-    const b = bbox(M.body_lod0.pos);
+  // (the mid level is the whole closed car: up close, opening panels are meshes of their own)
+  if (M.body_lod1) {
+    const b = bbox(M.body_lod1.pos);
     // the length may include an unpainted lip, so the paint can stop a little short of either end
     must(b.hi[2] <= d.length / 2 + 0.01 && b.lo[2] >= -d.length / 2 - 0.01 && b.hi[2] - b.lo[2] > d.length - 0.2, `body is not centred along z (${b.lo[2].toFixed(3)}..${b.hi[2].toFixed(3)})`);
     must(Math.abs(b.lo[0] + b.hi[0]) < 0.06, `body is off centre in x by ${((b.lo[0] + b.hi[0]) / 2).toFixed(3)}`);

@@ -28,6 +28,8 @@ export interface BakedManifest {
   seat?: number[];
   /** the driver's eye, where the recipe measured it in the cabin (otherwise it is placed from the seat) */
   eye?: number[];
+  /** doors that swing up and out (the Jarl's) instead of round a vertical hinge */
+  dihedral?: boolean;
   /** the centre display: a cols x rows grid of points (x, y, z per point, rows from the bottom) lying on the dashboard */
   screen?: { cols: number; rows: number; points: number[]; aspect: number };
   outlets?: Outlet[];
