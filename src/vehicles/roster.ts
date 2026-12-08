@@ -255,7 +255,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'furia', make: 'Corsini', model: '480 Furia', class: 'super', price: 290000,
     blurb: 'Italian twin-turbo V8 drama: flowing flanks, twin round tail lamps and instant throttle.',
-    shape: body('mid', 4.57, 1.95, 1.21, 2.65, 0.35, { cabinFront: 1.085, cabinRear: -1.6, windshield: 1.0, fastback: 1.1, nose: 0.55, hood: 0.8, deck: 0.96, tail: 0.94, frontTaper: 0.28, rearTaper: 0.12, squareness: 0.36, style: { front: 'intake', head: 'slim', rear: 'round', exhaust: 2, spoiler: 2, louvres: true } }),
+    shape: body('mid', 4.605, 1.965, 1.186, 2.651, 0.344, { baked: 'pista', frontAxle: 1.148, rearAxle: -1.503, track: 1.653, cabinFront: 1.085, cabinRear: -1.6, windshield: 1.0, fastback: 1.1, nose: 0.55, hood: 0.8, deck: 0.96, tail: 0.94, frontTaper: 0.28, rearTaper: 0.12, squareness: 0.36, style: { front: 'intake', head: 'slim', rear: 'round', exhaust: 2, spoiler: 2, louvres: true } }),
     spec: { mass: 1475, frontWeight: 0.41, cgHeight: 0.45, powerKw: 492, torqueNm: 760, curve: 'turbo', idleRpm: 1000, redline: 8000, gears: [3.08, 2.19, 1.63, 1.29, 1.03, 0.84, 0.69], finalDrive: 4.44, shiftTime: 0.08, drive: 'RWD', topSpeed: 330, mu: 1.22, brakeG: 1.2, steer: 0.6, downforce: 1.4, roll: 0.8, drift: 0.8, tc: 0.5 },
     audio: eng(8, 'V', 'twin-turbo', 1000, 8000),
     traffic: { weight: 0.25, districts: { beach: 3, marina: 2.5, downtown: 1.4 }, paints: [0xc8102e, 0xc8102e, YELLOW, WHITE, BLACK, 0x1b3f8b, GREY] },

@@ -1,0 +1,300 @@
+{
+ "source": "pista/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.605,
+ "drop": "BadgeA|Mesh99_",
+ "rules": [
+  [
+   "Mesh(9[5-9]|100)_",
+   "swheel"
+  ],
+  [
+   "CSB_Paint[135]",
+   "paint"
+  ],
+  [
+   "GlassRedMtl",
+   "tail"
+  ],
+  [
+   "GlassAmberMtl",
+   "indicator"
+  ],
+  [
+   "GlassMtl|GlassDarkMtl",
+   "glass"
+  ],
+  [
+   "CSB_Lights",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "PaintCaliper",
+   "caliper"
+  ],
+  [
+   "CSB_ColouredMtl",
+   "disc"
+  ],
+  [
+   "Mesh(78|80|81|88)_",
+   "tyre"
+  ],
+  [
+   "Mesh(79|82|85|89)_",
+   "disc"
+  ],
+  [
+   "Wheel2A",
+   "rim",
+   {
+    "color": "#8a8a8e"
+   }
+  ],
+  [
+   "Rims1",
+   "rim"
+  ],
+  [
+   "Mesh64_",
+   "trim",
+   {
+    "color": "#1a1a1c"
+   }
+  ],
+  [
+   "Mesh24_M_0133",
+   "trim",
+   {
+    "color": "#6e6e72"
+   }
+  ],
+  [
+   "Mesh24_M_0135",
+   "trim",
+   {
+    "color": "#3a3a3d"
+   }
+  ],
+  [
+   "Mesh24_M_0136",
+   "trim",
+   {
+    "color": "#2b2b2e"
+   }
+  ],
+  [
+   "M_0136_Charcoal",
+   "interior",
+   {
+    "color": "#2b2b2e"
+   }
+  ],
+  [
+   "M_0133_Gray",
+   "interior",
+   {
+    "color": "#6e6e72"
+   }
+  ],
+  [
+   "M_0137_Black",
+   "interior",
+   {
+    "color": "#0c0c0d"
+   }
+  ],
+  [
+   "M_0135_DarkGray",
+   "interior",
+   {
+    "color": "#3a3a3d"
+   }
+  ],
+  [
+   "M_0021_DarkRed",
+   "interior",
+   {
+    "color": "#5a0d0d"
+   }
+  ],
+  [
+   "M_0130_Gainsboro",
+   "interior",
+   {
+    "color": "#b9b9bc"
+   }
+  ],
+  [
+   "M_0020_Red",
+   "interior",
+   {
+    "color": "#b0120f"
+   }
+  ],
+  [
+   "M_0056_Yellow",
+   "interior",
+   {
+    "color": "#d9b800"
+   }
+  ],
+  [
+   "InteriorTilling",
+   "interior",
+   {
+    "color": "#151517"
+   }
+  ],
+  [
+   "CSB_interior|CSB_color1|COL_INT",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "CSB_engine",
+   "trim"
+  ],
+  [
+   "Carbon",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "CSB_Base1",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Coloured1",
+   "trim"
+  ]
+ ],
+ "seat": [
+  0.35,
+  0.3,
+  -0.1
+ ],
+ "eye": [
+  0.35,
+  0.975,
+  0.02
+ ],
+ "credit": {
+  "name": "2019 Ferrari 488 Pista",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2019-ferrari-488-pista-1d1344847d8540e9a6a7f21184ab7769",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "panels": {
+  "hood": {
+   "names": "Mesh3[0-5]_"
+  },
+  "trunk": {
+   "names": "Mesh6[0-5]_"
+  },
+  "doorR": {
+   "names": "Mesh(3[6-9]|4[0-7])_"
+  },
+  "doorL": {
+   "names": "Mesh(4[89]|5[0-9])_"
+  }
+ },
+ "erase": [
+  {
+   "names": "GlassMtl",
+   "x": [
+    0.57,
+    0.86
+   ],
+   "y": [
+    0.48,
+    0.77
+   ],
+   "z": [
+    1.46,
+    2.09
+   ]
+  },
+  {
+   "names": "GlassMtl",
+   "x": [
+    -0.86,
+    -0.57
+   ],
+   "y": [
+    0.48,
+    0.77
+   ],
+   "z": [
+    1.46,
+    2.09
+   ]
+  }
+ ],
+ "assign": [
+  {
+   "names": "CSB_Lights",
+   "x": [
+    0.585,
+    0.845
+   ],
+   "y": [
+    0.5,
+    0.75
+   ],
+   "z": [
+    1.455,
+    1.96
+   ],
+   "role": "head",
+   "mirror": true
+  }
+ ],
+ "screen": {
+  "at": [
+   0.215,
+   0.755,
+   0.645
+  ],
+  "width": 0.12,
+  "height": 0.07,
+  "lean": 0.1
+ },
+ "outlets": [
+  {
+   "x": -0.355,
+   "y": 0.345,
+   "z": -2.31,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": 0.355,
+   "y": 0.345,
+   "z": -2.31,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  }
+ ]
+}
