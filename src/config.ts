@@ -243,7 +243,7 @@ export const FP_CONFIG = {
   gaugeAim: 0.075,
   gaugeBakedScale: 0.8,
   /** baked cabins whose instrument display was measured: the gauges' centre (m) and lean (rad) */
-  gaugeAt: { g80: { pos: [0.382, 0.945, 0.555], lean: 0 }, ioniq5n: { pos: [0.39, 0.985, 0.7], lean: 0 }, mustang: { pos: [0.372, 0.985, 0.474], lean: 0 } } as Record<string, { pos: [number, number, number]; lean: number }>,
+  gaugeAt: { g80: { pos: [0.382, 0.945, 0.555], lean: 0 }, ioniq5n: { pos: [0.39, 0.985, 0.7], lean: 0 }, mustang: { pos: [0.372, 0.985, 0.474], lean: 0 }, rs6: { pos: [0.381, 0.955, 0.73], lean: 0.2 } } as Record<string, { pos: [number, number, number]; lean: number }>,
 };
 
 export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'rpg';

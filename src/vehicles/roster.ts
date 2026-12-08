@@ -186,7 +186,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'rsavant', make: 'Aurion', model: 'RS Avant', class: 'executive', price: 118000,
     blurb: 'A family estate with a 600-horsepower twin-turbo V8 and all-wheel drive. The ultimate sleeper.',
-    shape: body('sedan', 4.99, 1.95, 1.46, 2.93, 0.37, { nose: 0.76, hood: 0.94, belt: 1.0, cabinFront: 1.145, cabinRear: -2.25, windshield: 0.9, fastback: 0.35, deck: 1.12, tail: 1.08, flare: 0.05, style: { front: 'single', head: 'slim', rear: 'bar', brightTrim: false, exhaust: 1, rails: true, splitter: true, diffuser: true } }),
+    shape: body('sedan', 4.995, 1.954, 1.46, 2.936, 0.367, { baked: 'rs6', frontAxle: 1.548, rearAxle: -1.388, track: 1.641, nose: 0.76, hood: 0.94, belt: 1.0, cabinFront: 1.145, cabinRear: -2.25, windshield: 0.9, fastback: 0.35, deck: 1.12, tail: 1.08, flare: 0.05, style: { front: 'single', head: 'slim', rear: 'bar', brightTrim: false, exhaust: 1, rails: true, splitter: true, diffuser: true } }),
     spec: { mass: 2075, frontWeight: 0.57, cgHeight: 0.55, powerKw: 441, torqueNm: 800, curve: 'turbo', idleRpm: 650, redline: 6800, gears: [4.71, 3.14, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], finalDrive: 3.2, shiftTime: 0.14, drive: 'AWD', frontShare: 0.4, topSpeed: 305, mu: 1.12, brakeG: 1.1, steer: 0.58, downforce: 0.5, roll: 1.05, drift: 0.45, tc: 0.6 },
     audio: eng(8, 'V', 'twin-turbo', 650, 6800),
     traffic: { weight: 0.5, districts: { marina: 2, beach: 1.6, downtown: 1.4 }, paints: [0x8a8f96, BLACK, 0x14532d, WHITE, 0x1d3f8f, 0x5d6d7e], customChance: 0.1 },

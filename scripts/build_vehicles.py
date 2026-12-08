@@ -739,8 +739,8 @@ def assign_panels(rest, recipe):
                 m = c.P.reshape(-1, 3, 3).mean(axis=1)
                 ok = (m[:, 2] > lo[2] + 0.015) & (m[:, 2] < hi[2] - 0.015) & (m[:, 1] > lo[1] + 0.03) & (m[:, 1] < top)
                 if door:
-                    # the glass leans in above the belt line: so does the box
-                    ok &= m[:, 0] * side > inner - np.maximum(0, m[:, 1] - hi[1]) * spec.get('lean', 0.55)
+                    # the glass leans in above the belt line: so does the box ("belt": where that starts, when the skin includes the window frame)
+                    ok &= m[:, 0] * side > inner - np.maximum(0, m[:, 1] - spec.get('belt', hi[1])) * spec.get('lean', 0.55)
                 else:
                     ok &= (m[:, 0] > lo[0] + spec.get('inset', 0)) & (m[:, 0] < hi[0] - spec.get('inset', 0))
                 if not ok.any():

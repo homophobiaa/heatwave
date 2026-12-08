@@ -1,0 +1,458 @@
+{
+ "source": "rs6/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.995,
+ "drop": "Badge|ManufacturerPlate",
+ "rules": [
+  [
+   "Paint_Material",
+   "paint"
+  ],
+  [
+   "red_glass",
+   "tail"
+  ],
+  [
+   "Window",
+   "glass"
+  ],
+  [
+   "LightA",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "InteriorTilling",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Interior",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Calliper",
+   "caliper"
+  ],
+  [
+   "Wheel",
+   "rim"
+  ],
+  [
+   "Engine",
+   "trim"
+  ],
+  [
+   "Carbon1_Material",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "Carbon",
+   "trim"
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "Base_Material",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Textured",
+   "trim"
+  ],
+  [
+   "Coloured",
+   "trim"
+  ]
+ ],
+ "credit": {
+  "name": "2020 Audi RS6 Avant",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2020-audi-rs6-avant-980dbda2cbbb4bae8decaed2fa80aa0c",
+  "notes": "Badges and plates removed. Non-commercial licence and the mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "seat": [
+  0.381,
+  0.45,
+  -0.05
+ ],
+ "eye": [
+  0.381,
+  1.17,
+  -0.08
+ ],
+ "erase": [
+  {
+   "names": "Window",
+   "x": [
+    0.43,
+    0.9
+   ],
+   "y": [
+    0.6,
+    0.78
+   ],
+   "z": [
+    1.91,
+    2.36
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    -0.9,
+    -0.43
+   ],
+   "y": [
+    0.6,
+    0.78
+   ],
+   "z": [
+    1.91,
+    2.36
+   ]
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    -0.15,
+    0.15
+   ],
+   "y": [
+    0.545,
+    0.665
+   ],
+   "z": [
+    2.4,
+    2.49
+   ]
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    -0.11,
+    0.11
+   ],
+   "y": [
+    0.92,
+    1.0
+   ],
+   "z": [
+    -2.41,
+    -2.37
+   ]
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    -0.07,
+    0.07
+   ],
+   "y": [
+    0.84,
+    0.87
+   ],
+   "z": [
+    1.92,
+    1.985
+   ]
+  }
+ ],
+ "assign": [
+  {
+   "names": "LightA",
+   "x": [
+    0.55,
+    0.86
+   ],
+   "y": [
+    0.61,
+    0.74
+   ],
+   "z": [
+    2.03,
+    2.31
+   ],
+   "role": "head",
+   "mirror": true,
+   "facing": 0.6
+  },
+  {
+   "names": "Interior",
+   "x": [
+    0.17,
+    0.6
+   ],
+   "y": [
+    0.73,
+    1.1
+   ],
+   "z": [
+    0.37,
+    0.63
+   ],
+   "role": "swheel"
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    -0.53,
+    0.03
+   ],
+   "y": [
+    1.05,
+    1.13
+   ],
+   "z": [
+    -2.34,
+    -2.21
+   ],
+   "part": "trunk"
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "Paint_Mat",
+   "within": {
+    "x": [
+     -0.81,
+     0.81
+    ],
+    "y": [
+     0.67,
+     1.0
+    ],
+    "z": [
+     0.98,
+     2.42
+    ]
+   },
+   "fill": 0.8
+  },
+  "trunk": {
+   "names": "Paint_Mat",
+   "within": {
+    "x": [
+     -0.67,
+     0.67
+    ],
+    "y": [
+     0.59,
+     1.43
+    ],
+    "z": [
+     -2.42,
+     -1.56
+    ]
+   },
+   "fill": 0.8,
+   "roles": [
+    "glass",
+    "tail"
+   ],
+   "also": "LightA",
+   "inset": 0.03
+  },
+  "doorR": {
+   "names": "Paint_Mat",
+   "smooth": true,
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.39,
+   "depth": -0.08,
+   "within": {
+    "x": [
+     0.58,
+     0.98
+    ],
+    "y": [
+     0.24,
+     1.39
+    ],
+    "z": [
+     -0.23,
+     1.0
+    ]
+   },
+   "belt": 0.99,
+   "not": "SeatBelt|Base_Geo"
+  },
+  "doorL": {
+   "names": "Paint_Mat",
+   "smooth": true,
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.39,
+   "depth": -0.08,
+   "within": {
+    "x": [
+     -0.98,
+     -0.58
+    ],
+    "y": [
+     0.24,
+     1.39
+    ],
+    "z": [
+     -0.23,
+     1.0
+    ]
+   },
+   "belt": 0.99,
+   "not": "SeatBelt|Base_Geo"
+  },
+  "doorR2": {
+   "names": "Paint_Mat",
+   "smooth": true,
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.39,
+   "depth": -0.08,
+   "within": {
+    "x": [
+     0.55,
+     1.0
+    ],
+    "y": [
+     0.22,
+     1.42
+    ],
+    "z": [
+     -1.26,
+     -0.05
+    ]
+   },
+   "belt": 0.99,
+   "not": "SeatBelt|Base_Geo"
+  },
+  "doorL2": {
+   "names": "Paint_Mat",
+   "smooth": true,
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.39,
+   "depth": -0.08,
+   "within": {
+    "x": [
+     -1.0,
+     -0.55
+    ],
+    "y": [
+     0.22,
+     1.42
+    ],
+    "z": [
+     -1.26,
+     -0.05
+    ]
+   },
+   "belt": 0.99,
+   "not": "SeatBelt|Base_Geo"
+  }
+ },
+ "bays": {
+  "bay": "Engine_Geo"
+ },
+ "outlets": [
+  {
+   "x": -0.575,
+   "y": 0.3245,
+   "z": -2.391,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": -0.672,
+   "y": 0.3245,
+   "z": -2.391,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": 0.575,
+   "y": 0.3245,
+   "z": -2.391,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": 0.672,
+   "y": 0.3245,
+   "z": -2.391,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  }
+ ],
+ "recolour": [
+  {
+   "names": "Engine",
+   "x": [
+    -0.12,
+    0.1
+   ],
+   "y": [
+    0.8,
+    0.9
+   ],
+   "z": [
+    1.9,
+    2.04
+   ],
+   "above": 0.12,
+   "color": "#0a0a0b"
+  }
+ ],
+ "screen": {
+  "at": [
+   -0.04,
+   0.87,
+   0.613
+  ],
+  "width": 0.3,
+  "height": 0.11,
+  "turn": 0.16,
+  "lean": 0.49
+ }
+}
