@@ -205,6 +205,14 @@ export const ROSTER: VehicleDef[] = [
     traffic: { weight: 1.2, districts: { marina: 3, beach: 2.2, downtown: 1.5 }, paints: [...LUXURY, 0x3c4a3e, 0xc9c2b4], customChance: 0.03 },
   }),
   car({
+    id: 'kastell', make: 'Sternhaus', model: 'Kastell 63', class: 'luxury', price: 178000,
+    blurb: 'A military box turned status symbol: side pipes, a twin-turbo V8 and the aerodynamics of a beach house.',
+    shape: body('suv', 4.873, 1.985, 1.958, 2.892, 0.396, { baked: 'g63', frontAxle: 1.54, rearAxle: -1.352, track: 1.678, cabinFront: 0.854, cabinRear: -2.062, windshield: 0.591, fastback: 1.827, hood: 1.23, nose: 1.13, deck: 1.954, tail: 1.527, belt: 1.315, sill: 0.488 }),
+    spec: { mass: 2560, frontWeight: 0.52, cgHeight: 0.8, powerKw: 430, torqueNm: 850, curve: 'turbo', idleRpm: 650, redline: 6500, gears: [5.35, 3.24, 2.25, 1.64, 1.21, 1.0, 0.87, 0.72, 0.6], finalDrive: 3.27, shiftTime: 0.16, drive: 'AWD', frontShare: 0.4, topSpeed: 220, mu: 1.0, brakeG: 0.95, steer: 0.54, downforce: 0.2, roll: 1.9, drift: 0.4, tc: 0.8 },
+    audio: eng(8, 'V', 'twin-turbo', 650, 6500),
+    traffic: { weight: 0.9, districts: { beach: 2.5, marina: 2.5, downtown: 1.6, residential: 0.6 }, paints: [BLACK, BLACK, WHITE, 0x4a5240, SILVER, GREY, 0x1b3f8b] },
+  }),
+  car({
     id: 'regent', make: 'Montclair', model: 'Regent', class: 'luxury', price: 98000,
     blurb: 'Full-size American luxury: a towering chrome grille, a big V8 and room for the whole entourage.',
     shape: body('suv', 5.382, 2.058, 1.972, 3.067, 0.419, { baked: 'escalade', frontAxle: 1.7, rearAxle: -1.367, track: 1.724, cabinFront: 1.14, cabinRear: -2.5, windshield: 0.6, fastback: 0.12, hood: 1.34, nose: 1.25, belt: 1.32, deck: 1.26, tail: 1.24 }),

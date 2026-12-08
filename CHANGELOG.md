@@ -54,6 +54,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Halvorsen Porter Van, with sliding side doors and split cargo doors.
 - Every car is now a real 3D model: the old code-generated car bodies, their cabins and the bolt-on body kit are removed. The garage keeps paint, liveries, rims, stance, tint, lights, underglow, performance and exhaust upgrades.
 - New car: the Veloce Cuneo S ’78, a seventies wedge with scissor doors, a rear wing and a V12 under the engine cover. Sold as a classic; rare in traffic around the beach and marina.
+- New car: the Sternhaus Kastell 63, a boxy luxury off-roader with a bull bar, side pipes and a spare wheel on a side-hinged rear door.
 - New car: the Corsini Tramonto ’86, an eighties flat-twelve wedge with side strakes, a front lid hinged at the nose, an engine cover over a modelled flat twelve and a tan cabin with a car phone. Sold as a classic; seen in traffic around the beach and marina.
 - New real car: the Kaida Solace (compact saloon) is built from a real model: four opening doors with their own cards and mirrors, bonnet, boot lid over a lined boot, modelled cabin with working gauges and screen. With it, every car in the roster is a real model.
 - New real car: the Hoshi Vireo becomes the Vireo RS, a winged hot hatch built from a real model: four opening doors, bonnet over a modelled engine, lifting hatch, modelled cabin with working gauges and screen, three centre tailpipes. It moves to the sports class with 235 kW.
