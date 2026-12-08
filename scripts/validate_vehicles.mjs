@@ -98,10 +98,11 @@ function check(id) {
     for (const v of m.idx.data) if (v > max) max = v;
     must(max < m.pos.count, `${name}: index out of range`);
   }
-  const lights = M.lights_lod0;
-  if (lights) {
+  // lamps may sit on an opening panel (a clamshell bonnet carries the headlamps): count those too
+  const lamps = Object.keys(M).filter((k) => k === 'lights_lod0' || k.endsWith('.lights_lod0')).map((k) => M[k]);
+  if (lamps.length) {
     let head = 0, tail = 0, wrong = 0;
-    for (let i = 0; i < lights.pos.count; i++) {
+    for (const lights of lamps) for (let i = 0; i < lights.pos.count; i++) {
       const r = lights.col.data[i * 4], g = lights.col.data[i * 4 + 1], z = lights.pos.data[i * 3 + 2];
       if (r > 240 && g > 240) { head++; if (z < -d.length * 0.1) wrong++; } else if (r > 240 && g < 30) { tail++; if (z > d.length * 0.1) wrong++; }
     }
