@@ -17,6 +17,8 @@ A car is described by a recipe, scripts/vehicles/<id>.json:
     panels.hood/trunk: inner  optional true: a dark skin under a lid that is a bare outer shell
     panels.door*: clean/floor/top   optional: split triangles along the door's inner plane and keep only what lies
                            between floor and top (for a coarse welded cabin that would leave shards)
+    panels.door*: cut/side/xmin/cutNames   optional: for a welded shell whose shut lines are only grooves, the door
+                           is cut out along an outline [[z, y], ...] drawn on the car's side
     tyreRing               optional: wheel pieces wholly outside this fraction of the wheel radius are the tyre
                            (for sources whose tyre shares the rim's material and name)
     seat, outlets, engine  optional, copied into the manifest (game space)
@@ -560,7 +562,7 @@ def clip_soup(c, axis, v):
     """cut the triangles of a piece that cross the plane axis = v, so each lies wholly on one side
     (a panel cut by whole triangles leaves a saw-toothed edge where they are large)"""
     T = c.P.reshape(-1, 3, 3)
-    d = T[:, :, axis] - v
+    d = (T[:, :, axis] if isinstance(axis, int) else T @ np.asarray(axis, float)) - v    # an axis, or any plane normal
     cross = (d.max(axis=1) > 1e-5) & (d.min(axis=1) < -1e-5)
     if not cross.any():
         return
@@ -731,10 +733,59 @@ def assign_panels(rest, recipe):
     for part, spec in panels.items():
         rx = re.compile(spec['names'])
         own = [c for c in rest if not c.part and rx.search(c.name)]
+        cut = []
+        if spec.get('cut'):
+            # a welded shell whose shut lines are only grooves: the panel is cut out of the named pieces along
+            # an outline drawn on the car's side, "cut": [[z, y], ...], on the side "side" (1 is +X), outside "xmin"
+            # ("cutNames": which of the named pieces are cut; the rest are picked whole or by "within")
+            poly, side, xmin = np.array(spec['cut'], float), spec.get('side', 1), spec.get('xmin', 0.5)
+            zlo, ylo, zhi, yhi = *poly.min(axis=0), *poly.max(axis=0)
+            for c in own:
+                if spec.get('cutNames') and not re.search(spec['cutNames'], c.name):
+                    continue
+                T = c.P.reshape(-1, 3, 3)
+                near = ((T[:, :, 0] * side > xmin).all(axis=1) & (T[:, :, 2].max(axis=1) > zlo) & (T[:, :, 2].min(axis=1) < zhi)
+                        & (T[:, :, 1].max(axis=1) > ylo) & (T[:, :, 1].min(axis=1) < yhi))
+                if not near.any():
+                    continue
+                k = c.take(np.repeat(near, 3))
+                keep = np.repeat(~near, 3)
+                c.P, c.N, c.C = c.P[keep], c.N[keep], c.C[keep]
+                for i in range(len(poly)):
+                    (z0, y0), (z1, y1) = poly[i], poly[(i + 1) % len(poly)]
+                    n = np.array([0, z1 - z0, -(y1 - y0)])
+                    # only across the edge itself, not along the whole line it lies on
+                    m = k.P.reshape(-1, 3, 3)
+                    t = ((m[:, :, 2] - z0) * (z1 - z0) + (m[:, :, 1] - y0) * (y1 - y0)) / ((z1 - z0) ** 2 + (y1 - y0) ** 2)
+                    seg = (t.max(axis=1) > -0.02) & (t.min(axis=1) < 1.02)
+                    if seg.all():
+                        clip_soup(k, n, n[1] * y0 + n[2] * z0)
+                    elif seg.any():
+                        e = k.take(np.repeat(seg, 3))
+                        kp = np.repeat(~seg, 3)
+                        k.P, k.N, k.C = k.P[kp], k.N[kp], k.C[kp]
+                        clip_soup(e, n, n[1] * y0 + n[2] * z0)
+                        k.P, k.N, k.C = np.concatenate([k.P, e.P]), np.concatenate([k.N, e.N]), np.concatenate([k.C, e.C])
+                m = k.P.reshape(-1, 3, 3).mean(axis=1)
+                z, y = m[:, 2], m[:, 1]
+                ins = np.zeros(len(m), bool)
+                for i in range(len(poly)):
+                    (z0, y0), (z1, y1) = poly[i], poly[(i + 1) % len(poly)]
+                    if y0 != y1:
+                        ins ^= ((y0 > y) != (y1 > y)) & (z < (z1 - z0) * (y - y0) / (y1 - y0) + z0)
+                out = k.take(np.repeat(~ins, 3))
+                keep = np.repeat(ins, 3)
+                k.P, k.N, k.C = k.P[keep], k.N[keep], k.C[keep]
+                c.P, c.N, c.C = np.concatenate([c.P, out.P]), np.concatenate([c.N, out.N]), np.concatenate([c.C, out.C])
+                if len(k.P):
+                    rest.append(k)
+                    cut.append(k)
         if spec.get('within'):
             # a merged shell: of the named pieces, only the separate islands of mesh that lie inside the box
             box, picked = spec['within'], []
             for c in own:
+                if box.get('names') and not re.search(box['names'], c.name):
+                    continue    # with a "cut", the box may name which of the pieces it picks islands from
                 isl = islands(c.P, c.N if spec.get('smooth') else None)
                 T = c.P.reshape(-1, 3, 3)
                 ok = np.zeros(len(T), bool)
@@ -755,8 +806,10 @@ def assign_panels(rest, recipe):
                 c.P, c.N, c.C = c.P[keep], c.N[keep], c.C[keep]
                 rest.append(k)
                 picked.append(k)
-            own = picked
-        skin = [c for c in own if c.role == 'paint'] or own
+            own = picked + cut
+        elif cut:
+            own = cut
+        skin = [c for c in (cut or own) if c.role == 'paint'] or own
         if not skin:
             log(f'  panel {part}: nothing matches')
             continue
