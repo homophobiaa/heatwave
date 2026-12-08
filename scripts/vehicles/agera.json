@@ -1,0 +1,214 @@
+{
+ "source": "agera/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.293,
+ "drop": "Badge|ManufacturerPlate|GlassInside|HoodGlass",
+ "rules": [
+  [
+   "SteeringWheel",
+   "swheel"
+  ],
+  [
+   "\\|(CAR|RED)_Paint",
+   "paint"
+  ],
+  [
+   "GlassRed",
+   "tail"
+  ],
+  [
+   "GlassMtl",
+   "glass"
+  ],
+  [
+   "LightA",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "Int_Mat_Red",
+   "interior",
+   {
+    "color": "#7a1010"
+   }
+  ],
+  [
+   "InteriorTilling",
+   "interior",
+   {
+    "color": "#151517"
+   }
+  ],
+  [
+   "InteriorColour1A",
+   "interior",
+   {
+    "color": "#5d5f63"
+   }
+  ],
+  [
+   "InteriorColour2A",
+   "interior",
+   {
+    "color": "#2a2a2e"
+   }
+  ],
+  [
+   "Interior",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Caliper",
+   "caliper"
+  ],
+  [
+   "Wheel1A",
+   "rim"
+  ],
+  [
+   "Carbon1",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "\\|Base",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "phong1",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "EngineA|Grille",
+   "trim"
+  ],
+  [
+   "Coloured",
+   "trim",
+   {
+    "color": "#1a1a1c"
+   }
+  ]
+ ],
+ "tyreRing": 0.78,
+ "panels": {
+  "hood": {
+   "names": "/Hood[A-Z]"
+  },
+  "trunk": {
+   "names": "/EngineTrunk[A-Z]"
+  },
+  "doorR": {
+   "names": "/DoorL(?!Glass)[A-Z]",
+   "roles": [
+    "glass"
+   ],
+   "top": 1.03,
+   "belt": 0.8,
+   "lean": 0.55,
+   "depth": 0.2,
+   "inner": false,
+   "clean": true,
+   "not": "ChassisGlass|RoofGlass"
+  },
+  "doorL": {
+   "names": "/DoorR(?!Glass)[A-Z]",
+   "roles": [
+    "glass"
+   ],
+   "top": 1.03,
+   "belt": 0.8,
+   "lean": 0.55,
+   "depth": 0.2,
+   "inner": false,
+   "clean": true,
+   "not": "ChassisGlass|RoofGlass"
+  }
+ },
+ "seat": [
+  0.311,
+  0.28,
+  -0.1
+ ],
+ "eye": [
+  0.311,
+  0.95,
+  -0.05
+ ],
+ "credit": {
+  "name": "2012 Koenigsegg Agera R",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2012-koenigsegg-agera-r-41a90096ae5a4136a2a139d5ebd5849f",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "erase": [
+  {
+   "names": "RED_Paint",
+   "x": [
+    0.98,
+    1.0
+   ],
+   "y": [
+    0.49,
+    0.56
+   ],
+   "z": [
+    -1.05,
+    -0.76
+   ]
+  },
+  {
+   "names": "RED_Paint",
+   "x": [
+    -1.0,
+    -0.98
+   ],
+   "y": [
+    0.49,
+    0.56
+   ],
+   "z": [
+    -1.05,
+    -0.76
+   ]
+  }
+ ],
+ "screen": {
+  "at": [
+   0.0,
+   0.68,
+   0.585
+  ],
+  "width": 0.13,
+  "height": 0.07,
+  "lean": 0.35
+ },
+ "outlets": [
+  {
+   "x": 0.0,
+   "y": 0.45,
+   "z": -2.1,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.07
+  }
+ ],
+ "engine": "rear"
+}

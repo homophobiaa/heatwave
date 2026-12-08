@@ -31,6 +31,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Brandt Civetta GTI, the three-door hot hatch. Both doors, the bonnet (onto a modelled engine) and the hatch (onto a modelled boot with its parcel shelf) open, the lamps light up at night with their inner detail visible, and the cockpit has the gauges over the twin dials and the map on the centre screen.
 - New real car: the Corsini 480 Furia (mid-engined V8 supercar) is built from a real model: separate doors, front lid and glass engine cover that open, the engine visible under the cover, modelled cabin with working gauges and screen, LED headlamps and ring tail lamps that light.
 - New real car: the Marlowe 720 Spectre (carbon-tub supercar) is built from a real model: glass canopy, opening doors and front lid, a rear wing that lifts like an airbrake on the boot control, modelled cabin with working gauges and a portrait screen, eye-socket headlamps and thin tail strips that light.
+- New real car: the Kvist Ager R (hypercar) is built from a real model: front and rear clamshells that open over the luggage bay and the whole engine, opening doors, modelled cabin with working gauges and screen, headlamps and ring tail lamps that light.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.

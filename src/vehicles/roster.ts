@@ -281,7 +281,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'ager', make: 'Kvist', model: 'Ager R', class: 'hyper', price: 2400000,
     blurb: 'The record-breaker: compact, wide, twin-turbo V8, built to go absurdly fast in a straight line.',
-    shape: body('mid', 4.29, 2.05, 1.12, 2.66, 0.35, { cabinFront: 1.045, cabinRear: -1.32, windshield: 1.0, fastback: 1.0, nose: 0.46, hood: 0.72, deck: 0.92, tail: 0.92, roofWidth: 0.5, frontTaper: 0.2, rearTaper: 0.06, style: { front: 'intake', head: 'slim', rear: 'round', exhaust: 3, spoiler: 4, louvres: true } }),
+    shape: body('mid', 4.293, 1.992, 1.132, 2.646, 0.345, { baked: 'agera', frontAxle: 1.269, rearAxle: -1.377, track: 1.642, cabinFront: 1.045, cabinRear: -1.32, windshield: 1.0, fastback: 1.0, nose: 0.46, hood: 0.72, deck: 0.92, tail: 0.92, roofWidth: 0.5, frontTaper: 0.2, rearTaper: 0.06, style: { front: 'intake', head: 'slim', rear: 'round', exhaust: 3, spoiler: 4, louvres: true } }),
     spec: { mass: 1395, frontWeight: 0.44, cgHeight: 0.42, powerKw: 865, torqueNm: 1280, curve: 'turbo', idleRpm: 1000, redline: 8250, gears: [2.7, 1.9, 1.45, 1.15, 0.95, 0.8, 0.66], finalDrive: 3.3, shiftTime: 0.06, drive: 'RWD', topSpeed: 447, mu: 1.25, brakeG: 1.3, steer: 0.6, downforce: 1.8, roll: 0.75, drift: 0.65, tc: 0.75 },
     audio: eng(8, 'V', 'twin-turbo', 1000, 8250),
     traffic: { weight: 0.04, districts: { beach: 3, marina: 3 }, paints: [0xff6a00, WHITE, BLACK, 0x1d3f8f, 0xc0c0c0] },
