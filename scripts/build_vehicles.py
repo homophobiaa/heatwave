@@ -755,17 +755,22 @@ def plates(recipe):
     for i, b in enumerate(recipe.get('plates', [])):
         (x0, x1) = b['x']
         c = Chunk()
-        c.name, c.role, c.part, c.opts = f'plate{i}', b.get('role', 'interior'), '', {}
+        c.name, c.role, c.part, c.opts = f'plate{i}', b.get('role', 'interior'), b.get('part', ''), {}
         if isinstance(b['z'], (int, float)):  # upright, across the car: the step up to a load floor ("y": [bottom, top])
             (y0, y1), z = b['y'], b['z']
             c.P = np.array([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y0, z), (x1, y1, z), (x0, y1, z)], float)
             c.N = np.tile(np.array((0.0, 0.0, -1.0)), (6, 1))
             if b.get('face', -1) > 0:  # facing forward: a blanking plate in a grille
                 c.N = -c.N  # the corners above already wind that way
-        else:
+        elif isinstance(b['y'], (int, float)):
             y, (z0, z1) = b['y'], b['z']
             c.P = np.array([(x0, y, z0), (x0, y, z1), (x1, y, z1), (x0, y, z0), (x1, y, z1), (x1, y, z0)], float)
             c.N = np.tile(np.array((0.0, 1.0, 0.0)), (6, 1))
+        else:  # sloped, facing up: a cover over a badge recess in a lid ("y": [height at z0, height at z1])
+            (y0, y1), (z0, z1) = b['y'], b['z']
+            c.P = np.array([(x0, y0, z0), (x0, y1, z1), (x1, y1, z1), (x0, y0, z0), (x1, y1, z1), (x1, y0, z0)], float)
+            n = np.array((0.0, z1 - z0, y0 - y1))
+            c.N = np.tile(n / np.linalg.norm(n), (6, 1))
         c.C = np.tile(np.array(hexcol(b.get('color', '#2a2b2d'))), (6, 1))
         out.append(c)
     return out
@@ -991,6 +996,10 @@ def assign_panels(rest, recipe):
             x = hi[0] if part == 'trunkR' else lo[0]
             edge = P[np.abs(P[:, 0] - x) < 0.06]
             pivots[part] = [round(float(x), 3), round(float((lo[1] + hi[1]) / 2), 3), round(float(np.median(edge[:, 2])), 3)]
+        elif part == 'hood' and recipe.get('hoodHinge') == 'front':
+            # a front lid hinged at the nose, opening from the windscreen side
+            edge = P[P[:, 2] > hi[2] - 0.06]
+            pivots[part] = [0, round(float(edge[:, 1].max()), 3), round(float(hi[2]), 3)]
         elif part == 'hood':
             edge = P[P[:, 2] < lo[2] + 0.06]
             pivots[part] = [0, round(float(edge[:, 1].max()), 3), round(float(lo[2]), 3)]
@@ -1496,7 +1505,7 @@ def build(cid):
     manifest = {'id': cid, 'version': 1, 'dims': dims, 'scale': round(scale, 5), 'lamps': lamps(rest), 'steering': sw,
                 'parts': [p for p in parts if p], 'tris': tris, 'trisTotal': total,
                 'hasInterior': any(c.role == 'interior' for c in rest), 'credit': recipe.get('credit', {})}
-    for k in ('seat', 'eye', 'dihedral', 'slide', 'outlets', 'engine', 'pivots', 'local'):
+    for k in ('seat', 'eye', 'dihedral', 'slide', 'outlets', 'engine', 'pivots', 'local', 'hoodHinge'):
         if k in recipe:
             manifest[k] = recipe[k]
     scr = screen_patch(rest, recipe)

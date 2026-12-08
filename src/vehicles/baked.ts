@@ -37,6 +37,8 @@ export interface BakedManifest {
   screen?: { cols: number; rows: number; points: number[]; aspect: number };
   outlets?: Outlet[];
   engine?: 'front' | 'rear';
+  /** 'front': the front lid is hinged at the nose and opens from the windscreen side */
+  hoodHinge?: 'front';
   parts: string[];
   /** hinge point (body space) of each opening panel among the parts: hood, trunk, doorR, doorL */
   pivots?: Record<string, number[]>;

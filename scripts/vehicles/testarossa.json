@@ -1,0 +1,322 @@
+{
+ "source": "testarossa/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.485,
+ "drop": "BadgeA|ManufacturerPlate",
+ "rules": [
+  [
+   "/Object_16[45][|]",
+   "swheel"
+  ],
+  [
+   "/Object_1[23]9[|]LightA",
+   "trim"
+  ],
+  [
+   "[|]Paint",
+   "paint"
+  ],
+  [
+   "GlassRed",
+   "tail"
+  ],
+  [
+   "GlassAmber",
+   "indicator"
+  ],
+  [
+   "GlassMtl",
+   "glass"
+  ],
+  [
+   "LightA",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "CaliperAZone",
+   "caliper"
+  ],
+  [
+   "Wheel1A",
+   "rim"
+  ],
+  [
+   "InteriorColour1A",
+   "interior",
+   {
+    "color": "#9c855f"
+   }
+  ],
+  [
+   "InteriorA",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "EngineA",
+   "trim"
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "[|]Base",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Coloured",
+   "trim"
+  ],
+  [
+   "InteriorColour2A",
+   "interior"
+  ],
+  [
+   "[|]",
+   "trim"
+  ]
+ ],
+ "tyreRing": 0.74,
+ "credit": {
+  "name": "1986 Ferrari 512 Testarossa Miami Vice Edition",
+  "author": "OUTPISTON (outpiston)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/1986-ferrari-512-testarossa-miami-vice-edition-a977e5df447343f48febe499ef4a681b",
+  "notes": "Badges and plates removed. Reads as a conversion from a racing game: private, non-commercial use only."
+ },
+ "panels": {
+  "hood": {
+   "names": "/Object_(145|147|149|151)[|]"
+  },
+  "trunk": {
+   "names": "/Object_(98|100|108|110|112|114|116)[|]"
+  },
+  "doorR": {
+   "names": "/Object_(61|63|65|67|69|70|71|73)[|]"
+  },
+  "doorL": {
+   "names": "/Object_(77|79|81|83|85|86|87|89)[|]"
+  }
+ },
+ "seat": [
+  0.35,
+  0.3,
+  -0.1
+ ],
+ "eye": [
+  0.35,
+  0.95,
+  -0.05
+ ],
+ "hoodHinge": "front",
+ "engine": "rear",
+ "recolour": [
+  {
+   "names": "Coloured",
+   "z": [
+    -1.82,
+    9
+   ],
+   "color": "#0d0d0f"
+  },
+  {
+   "names": "Coloured",
+   "z": [
+    -9,
+    -1.82
+   ],
+   "y": [
+    0.46,
+    9
+   ],
+   "color": "#0d0d0f"
+  },
+  {
+   "names": "Coloured",
+   "z": [
+    -9,
+    -1.82
+   ],
+   "y": [
+    -9,
+    0.275
+   ],
+   "color": "#0d0d0f"
+  },
+  {
+   "names": "Coloured",
+   "z": [
+    -9,
+    -1.82
+   ],
+   "y": [
+    0.275,
+    0.46
+   ],
+   "x": [
+    -0.38,
+    0.38
+   ],
+   "color": "#0d0d0f"
+  },
+  {
+   "names": "Coloured",
+   "z": [
+    -9,
+    -1.82
+   ],
+   "y": [
+    0.275,
+    0.46
+   ],
+   "x": [
+    0.56,
+    9
+   ],
+   "color": "#0d0d0f"
+  },
+  {
+   "names": "Coloured",
+   "z": [
+    -9,
+    -1.82
+   ],
+   "y": [
+    0.275,
+    0.46
+   ],
+   "x": [
+    -9,
+    -0.56
+   ],
+   "color": "#0d0d0f"
+  },
+  {
+   "names": "Coloured",
+   "z": [
+    -9,
+    -1.82
+   ],
+   "y": [
+    0.275,
+    0.46
+   ],
+   "color": "#8e8e92",
+   "above": 0.4
+  }
+ ],
+ "plates": [
+  {
+   "x": [
+    -0.04,
+    0.04
+   ],
+   "y": [
+    0.6035,
+    0.5715
+   ],
+   "z": [
+    2.01,
+    2.09
+   ],
+   "role": "paint",
+   "part": "hood"
+  }
+ ],
+ "erase": [
+  {
+   "names": "Object_27[|]GlassMtl",
+   "y": [
+    0.3,
+    0.4
+   ],
+   "z": [
+    2.1,
+    2.22
+   ]
+  },
+  {
+   "names": "Object_98[|]Coloured",
+   "x": [
+    -0.12,
+    0.12
+   ],
+   "y": [
+    0.805,
+    0.825
+   ],
+   "z": [
+    -2.03,
+    -1.99
+   ]
+  }
+ ],
+ "assign": [
+  {
+   "names": "Object_51[|]LightA",
+   "x": [
+    0.38,
+    0.72
+   ],
+   "y": [
+    0.3,
+    0.445
+   ],
+   "z": [
+    2.1,
+    2.215
+   ],
+   "role": "head",
+   "mirror": true
+  }
+ ],
+ "outlets": [
+  {
+   "x": -0.51,
+   "y": 0.365,
+   "z": -2.18,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": -0.427,
+   "y": 0.365,
+   "z": -2.18,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": 0.427,
+   "y": 0.365,
+   "z": -2.18,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": 0.51,
+   "y": 0.365,
+   "z": -2.18,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  }
+ ]
+}

@@ -1,0 +1,187 @@
+{
+ "id": "testarossa",
+ "version": 1,
+ "dims": {
+  "length": 4.485,
+  "width": 1.975,
+  "height": 1.155,
+  "frontAxle": 1.145,
+  "rearAxle": -1.419,
+  "track": 1.608,
+  "trackFront": 1.541,
+  "trackRear": 1.674,
+  "wheelR": 0.324,
+  "wheelRFront": 0.317,
+  "wheelRRear": 0.332,
+  "tyreWidth": 0.25,
+  "tyreWidthRear": 0.284,
+  "roof": 1.155,
+  "belt": 0.778,
+  "sill": 0.22,
+  "hood": 0.795,
+  "deck": 0.693,
+  "nose": 0.604,
+  "tail": 0.814,
+  "cabinFront": 0.968,
+  "cabinRear": -2.133,
+  "windshield": 0.695,
+  "fastback": 1.282,
+  "roofWidth": 0.581
+ },
+ "scale": 1.00018,
+ "lamps": {
+  "head": [
+   0.623,
+   0.399,
+   1.901
+  ],
+  "tail": [
+   0.518,
+   0.696,
+   -1.928
+  ]
+ },
+ "steering": {
+  "pos": [
+   0.354,
+   0.689,
+   0.387
+  ],
+  "axis": [
+   0.0,
+   0.3446,
+   -0.9387
+  ]
+ },
+ "parts": [
+  "doorL",
+  "doorR",
+  "hood",
+  "trunk"
+ ],
+ "tris": [
+  {
+   "body": 20308,
+   "glass": 2536,
+   "trim": 45126,
+   "lights": 3284,
+   "interior": 39851,
+   "swheel": 5378,
+   "doorL.body": 3429,
+   "doorL.glass": 192,
+   "doorL.trim": 5191,
+   "doorL.interior": 5667,
+   "doorR.body": 3429,
+   "doorR.glass": 192,
+   "doorR.trim": 5191,
+   "doorR.interior": 5670,
+   "hood.body": 1319,
+   "hood.trim": 6684,
+   "trunk.body": 2568,
+   "trunk.trim": 7083,
+   "trunk.lights": 74,
+   "caliper": 1071,
+   "wheel": 6510
+  },
+  {
+   "body": 15993,
+   "glass": 1199,
+   "trim": 6175,
+   "lights": 1002,
+   "wheel": 2599
+  },
+  {
+   "body": 2391,
+   "glass": 254,
+   "trim": 3246,
+   "lights": 217,
+   "wheel": 112
+  }
+ ],
+ "trisTotal": [
+  193496,
+  34765,
+  6556
+ ],
+ "hasInterior": true,
+ "credit": {
+  "name": "1986 Ferrari 512 Testarossa Miami Vice Edition",
+  "author": "OUTPISTON (outpiston)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/1986-ferrari-512-testarossa-miami-vice-edition-a977e5df447343f48febe499ef4a681b",
+  "notes": "Badges and plates removed. Reads as a conversion from a racing game: private, non-commercial use only."
+ },
+ "seat": [
+  0.35,
+  0.3,
+  -0.1
+ ],
+ "eye": [
+  0.35,
+  0.95,
+  -0.05
+ ],
+ "outlets": [
+  {
+   "x": -0.51,
+   "y": 0.365,
+   "z": -2.18,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": -0.427,
+   "y": 0.365,
+   "z": -2.18,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": 0.427,
+   "y": 0.365,
+   "z": -2.18,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": 0.51,
+   "y": 0.365,
+   "z": -2.18,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  }
+ ],
+ "engine": "rear",
+ "hoodHinge": "front",
+ "pivots": {
+  "hood": [
+   0,
+   0.555,
+   2.17
+  ],
+  "trunk": [
+   0,
+   1.12,
+   -0.849
+  ],
+  "doorR": [
+   0.891,
+   0.498,
+   0.716
+  ],
+  "doorL": [
+   -0.891,
+   0.498,
+   0.716
+  ]
+ },
+ "bays": []
+}

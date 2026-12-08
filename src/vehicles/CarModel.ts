@@ -140,6 +140,8 @@ export class CarVisual {
   bays: { front?: THREE.Object3D; rear?: THREE.Object3D } = {};
   /** where the engine is, for cameras: under the front lid or the rear one */
   engineAt: 'front' | 'rear' = 'front';
+  /** a front lid hinged at the nose */
+  private hoodFwd = false;
   /** where the exhaust leaves the body (body space) */
   outlets: Outlet[] = [];
   /** the exhaust system whose hardware is fitted (-1 none built yet), and that hardware */
@@ -264,6 +266,7 @@ export class CarVisual {
   /** the model's own doors, bonnet and boot lid on their hinges, and what is behind them */
   private bakedPanels(B: BakedCar, mats: Record<string, THREE.Material>) {
     const piv = B.manifest.pivots ?? {};
+    this.hoodFwd = B.manifest.hoodHinge === 'front';
     const inner = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
     const fill = (group: THREE.Object3D, layers: Record<string, THREE.BufferGeometry>, pivot?: THREE.Vector3) => {
       for (const [k, geo] of Object.entries(layers)) {
@@ -420,7 +423,7 @@ export class CarVisual {
       p.open = Math.abs(d) < step ? p.target : p.open + Math.sign(d) * step;
       const e = p.open * p.open * (3 - 2 * p.open);
       const g = p.group;
-      if (p.name === 'hood') g.rotation.set(-e * 0.95, 0, 0);
+      if (p.name === 'hood') g.rotation.set(this.hoodFwd ? e * 0.8 : -e * 0.95, 0, 0);
       else if (p.name === 'trunk') g.rotation.set(e * 1.05, 0, 0);
       else if (p.name.startsWith('trunk')) g.rotation.set(0, (p.name === 'trunkR' ? -1 : 1) * e * VAN_DOORS.swing, 0); // a van's cargo doors, hinged at the corners
       else {

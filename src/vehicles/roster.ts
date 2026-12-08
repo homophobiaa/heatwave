@@ -258,6 +258,14 @@ export const ROSTER: VehicleDef[] = [
     traffic: { weight: 0.25, districts: { beach: 3, marina: 2.5, downtown: 1.4 }, paints: [0xc8102e, 0xc8102e, YELLOW, WHITE, BLACK, 0x1b3f8b, GREY] },
   }),
   car({
+    id: 'tramonto', make: 'Corsini', model: 'Tramonto ’86', class: 'classic', price: 185000,
+    blurb: 'The poster car of the eighties: a wide flat-twelve wedge with strakes down its flanks, at home on Ocean Drive at dusk.',
+    shape: body('mid', 4.485, 1.975, 1.155, 2.564, 0.324, { baked: 'testarossa', frontAxle: 1.145, rearAxle: -1.419, track: 1.608, cabinFront: 0.968, cabinRear: -1.3, windshield: 0.7, fastback: 1.28, nose: 0.6, hood: 0.8, deck: 0.7, tail: 0.81, belt: 0.78 }),
+    spec: { mass: 1506, frontWeight: 0.41, cgHeight: 0.46, powerKw: 287, torqueNm: 490, curve: 'na', idleRpm: 900, redline: 6800, gears: [3.14, 2.01, 1.52, 1.17, 0.91], finalDrive: 3.21, shiftTime: 0.28, drive: 'RWD', topSpeed: 290, mu: 1.04, brakeG: 0.98, steer: 0.58, downforce: 0.4, roll: 1.0, drift: 0.9, tc: 0.2 },
+    audio: eng(12, 'flat', 'na', 900, 6800),
+    traffic: { weight: 0.25, districts: { beach: 3.5, marina: 2, downtown: 1 }, paints: [WHITE, WHITE, 0xc8102e, BLACK, YELLOW, SILVER] },
+  }),
+  car({
     id: 'spectre', make: 'Marlowe', model: '720 Spectre', class: 'super', price: 310000,
     blurb: 'A carbon-tubbed British missile with hollowed-out headlights and 720 horsepower.',
     shape: body('mid', 4.543, 1.929, 1.221, 2.671, 0.353, { baked: 'm720', frontAxle: 1.21, rearAxle: -1.461, track: 1.593, cabinFront: 1.17, cabinRear: -1.45, windshield: 1.05, fastback: 1.25, nose: 0.5, hood: 0.76, deck: 0.94, tail: 0.92 }),
