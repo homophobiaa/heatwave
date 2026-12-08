@@ -1,0 +1,436 @@
+{
+ "source": "charger/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 5.1,
+ "drop": "Badge|Manufactur",
+ "rules": [
+  [
+   "Paint_Material",
+   "paint"
+  ],
+  [
+   "stripes",
+   "paint"
+  ],
+  [
+   "red_glass",
+   "tail"
+  ],
+  [
+   "orange_glass",
+   "indicator"
+  ],
+  [
+   "Window",
+   "glass"
+  ],
+  [
+   "LightA",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "InteriorTi",
+   "interior",
+   {
+    "color": "#151517"
+   }
+  ],
+  [
+   "emis_int",
+   "interior"
+  ],
+  [
+   "Interior",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Callipers",
+   "caliper"
+  ],
+  [
+   "Wheel",
+   "rim"
+  ],
+  [
+   "Engine",
+   "trim"
+  ],
+  [
+   "Carbon",
+   "trim"
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "Base_Material",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Coloured",
+   "trim"
+  ]
+ ],
+ "credit": {
+  "name": "2021 Dodge Charger SRT Hellcat Redeye",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2021-dodge-charger-srt-hellcat-redeye-7f60778bcd514ad6883fc9e0b1a7b18f",
+  "notes": "Badges and plates removed, stripes painted over. Non-commercial licence and the mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "seat": [
+  0.386,
+  0.45,
+  -0.1
+ ],
+ "eye": [
+  0.386,
+  1.15,
+  -0.13
+ ],
+ "erase": [
+  {
+   "names": "Window",
+   "x": [
+    0.47,
+    0.89
+   ],
+   "y": [
+    0.55,
+    0.77
+   ],
+   "z": [
+    1.98,
+    2.39
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    -0.89,
+    -0.47
+   ],
+   "y": [
+    0.55,
+    0.77
+   ],
+   "z": [
+    1.98,
+    2.39
+   ]
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    0.25,
+    0.45
+   ],
+   "y": [
+    0.64,
+    0.7
+   ],
+   "z": [
+    2.4,
+    2.46
+   ]
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    -0.3,
+    0.3
+   ],
+   "y": [
+    0.93,
+    0.96
+   ],
+   "z": [
+    -2.42,
+    -2.39
+   ]
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    -0.46,
+    -0.3
+   ],
+   "y": [
+    0.74,
+    0.78
+   ],
+   "z": [
+    -2.42,
+    -2.39
+   ]
+  },
+  {
+   "names": "Interior",
+   "x": [
+    0.42,
+    0.61
+   ],
+   "y": [
+    0.87,
+    0.9
+   ],
+   "z": [
+    1.92,
+    2.0
+   ]
+  }
+ ],
+ "assign": [
+  {
+   "names": "LightA",
+   "x": [
+    0.43,
+    0.89
+   ],
+   "y": [
+    0.55,
+    0.78
+   ],
+   "z": [
+    1.98,
+    2.38
+   ],
+   "role": "head",
+   "mirror": true,
+   "facing": 0.6
+  },
+  {
+   "names": "Interior",
+   "x": [
+    0.17,
+    0.6
+   ],
+   "y": [
+    0.69,
+    1.08
+   ],
+   "z": [
+    0.28,
+    0.5
+   ],
+   "role": "swheel"
+  },
+  {
+   "names": "Grille5",
+   "x": [
+    -0.62,
+    0.62
+   ],
+   "y": [
+    0.88,
+    0.97
+   ],
+   "z": [
+    1.45,
+    2.12
+   ],
+   "part": "hood"
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "Paint_Material1$",
+   "within": {
+    "x": [
+     -0.8,
+     0.8
+    ],
+    "y": [
+     0.78,
+     1.03
+    ],
+    "z": [
+     1.06,
+     2.38
+    ]
+   },
+   "fill": 0.8,
+   "also": "stripes"
+  },
+  "trunk": {
+   "names": "Paint_Material1$",
+   "within": {
+    "x": [
+     -0.66,
+     0.66
+    ],
+    "y": [
+     0.69,
+     1.12
+    ],
+    "z": [
+     -2.45,
+     -1.72
+    ]
+   },
+   "fill": 0.8,
+   "also": "stripes"
+  },
+  "doorR": {
+   "names": "Paint_Material1$",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.38,
+   "depth": 0.09,
+   "belt": 0.985,
+   "not": "SeatBelt|Base_Geo",
+   "smooth": true,
+   "within": {
+    "x": [
+     0.6,
+     1.07
+    ],
+    "y": [
+     0.22,
+     1.4
+    ],
+    "z": [
+     -0.3,
+     0.98
+    ]
+   }
+  },
+  "doorL": {
+   "names": "Paint_Material1$",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.38,
+   "depth": 0.09,
+   "belt": 0.985,
+   "not": "SeatBelt|Base_Geo",
+   "smooth": true,
+   "within": {
+    "x": [
+     -1.07,
+     -0.6
+    ],
+    "y": [
+     0.22,
+     1.4
+    ],
+    "z": [
+     -0.3,
+     0.98
+    ]
+   }
+  },
+  "doorR2": {
+   "names": "Paint_Material1$",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.38,
+   "depth": -0.08,
+   "belt": 0.985,
+   "not": "SeatBelt|Base_Geo",
+   "smooth": true,
+   "within": {
+    "x": [
+     0.6,
+     1.07
+    ],
+    "y": [
+     0.22,
+     1.4
+    ],
+    "z": [
+     -1.26,
+     -0.12
+    ]
+   }
+  },
+  "doorL2": {
+   "names": "Paint_Material1$",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.38,
+   "depth": -0.08,
+   "belt": 0.985,
+   "not": "SeatBelt|Base_Geo",
+   "smooth": true,
+   "within": {
+    "x": [
+     -1.07,
+     -0.6
+    ],
+    "y": [
+     0.22,
+     1.4
+    ],
+    "z": [
+     -1.26,
+     -0.12
+    ]
+   }
+  }
+ },
+ "bays": {
+  "bay": "Engine_Geo"
+ },
+ "tubs": [
+  "boot"
+ ],
+ "screen": {
+  "at": [
+   -0.02,
+   0.905,
+   0.565
+  ],
+  "width": 0.15,
+  "height": 0.085,
+  "turn": 0.125,
+  "lean": 0.4
+ },
+ "outlets": [
+  {
+   "x": -0.545,
+   "y": 0.265,
+   "z": -2.44,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": 0.545,
+   "y": 0.265,
+   "z": -2.44,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  }
+ ]
+}

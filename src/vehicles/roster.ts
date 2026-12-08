@@ -99,7 +99,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'vindicator', make: 'Ramsey', model: 'Vindicator 392', class: 'muscle', price: 52000,
     blurb: 'A big four-door muscle sedan with a 6.4-litre Hemi-style V8. Comfortable until you floor it.',
-    shape: body('sedan', 5.1, 1.91, 1.48, 3.05, 0.36, { cabinFront: 0.95, cabinRear: -1.55, windshield: 0.95, fastback: 0.8, hood: 1.0, nose: 0.86, deck: 1.0, tail: 0.98, belt: 1.02, frontTaper: 0.1, rearTaper: 0.04, squareness: 0.24, scoop: true, style: { front: 'mesh', rear: 'bar', exhaust: 1, head: 'slim' } }),
+    shape: body('sedan', 5.1, 1.984, 1.46, 3.057, 0.361, { baked: 'charger', frontAxle: 1.616, rearAxle: -1.441, track: 1.674, cabinFront: 0.95, cabinRear: -1.55, windshield: 0.95, fastback: 0.8, hood: 1.0, nose: 0.86, deck: 1.0, tail: 0.98, belt: 1.02, frontTaper: 0.1, rearTaper: 0.04, squareness: 0.24, scoop: true, style: { front: 'mesh', rear: 'bar', exhaust: 1, head: 'slim' } }),
     spec: { mass: 1950, frontWeight: 0.55, cgHeight: 0.55, powerKw: 362, torqueNm: 644, curve: 'v8', idleRpm: 650, redline: 6400, gears: [4.71, 3.14, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], finalDrive: 3.09, shiftTime: 0.22, drive: 'RWD', topSpeed: 280, mu: 1.05, brakeG: 1.0, steer: 0.58, downforce: 0.4, roll: 1.35, drift: 0.85, tc: 0.7 },
     audio: eng(8, 'V', 'na', 650, 6400),
     traffic: { weight: 2.5, districts: { residential: 1.3, industrial: 1.5, highway: 1.4 }, paints: [BLACK, WHITE, GREY, RED, 0x1f2a44, 0x5b1f8a, ORANGE, 0x234d2b], customChance: 0.15 },

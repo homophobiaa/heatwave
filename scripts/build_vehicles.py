@@ -1169,6 +1169,7 @@ def build(cid):
     scale = to_game_space(chunks, recipe)
     erase(chunks, recipe)
     assign(chunks, recipe)
+    chunks = [c for c in chunks if len(c.P)]  # an erase or assign box can take a whole chunk
     flatten(chunks, recipe)
     recolour(chunks, recipe)
     rest, wheel, info = split_wheels(chunks)
