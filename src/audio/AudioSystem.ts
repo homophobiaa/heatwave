@@ -3,6 +3,7 @@ import type { SurfaceType } from '../world/roads/RoadNetwork';
 import { AUDIO_CONFIG } from '../config';
 import { Ambience } from './ambience';
 import { EngineVoice, engineVoice, loadEngineWorklet, OVERRUN_MAP, type EngineTune } from './engineSynth';
+import { Backfire } from './Backfire';
 import { SampleBanks } from './samples';
 import { Reverb, type SpaceId } from './spaces';
 import { TrafficVoices, type TrafficSource } from './spatial';
@@ -89,7 +90,6 @@ export class AudioSystem {
   private lastThrottle = 0;
   private lastGear = 1;
   private lastRpm = 0;
-  private crackleT = 0;
   private scrapeT = 0;
   /** overrun burble after a lift-off or downshift (0..1, decays over the map's hold time) */
   private burble = 0;
@@ -102,6 +102,11 @@ export class AudioSystem {
   private bfOut!: GainNode;
   private bfSend!: GainNode;
   private bfEcho!: GainNode;
+  /** the recorded backfires (dev: `game.audio.backfire.stats` counts what has played) */
+  backfire!: Backfire;
+  private bfKey = '';
+  /** the engine steps back for a few hundredths of a second under a loud bang */
+  private engDuck!: GainNode;
   /** called with each exhaust bang's strength as it happens (the game lights flames from it) */
   onBang: ((s: number) => void) | null = null;
   private engineWasOn = false;
@@ -149,14 +154,16 @@ export class AudioSystem {
     for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b = (b + 0.02 * w) / 1.02; d[i] = w * 0.5 + b * 3; }
 
     this.engGain = ctx.createGain(); this.engGain.gain.value = 0.55;
-    this.engGain.connect(this.busEngine);
+    this.engDuck = ctx.createGain();
+    this.engGain.connect(this.engDuck).connect(this.busEngine);
     // backfires bypass the engine's cabin filter: they get their own perspective filter, a much
     // bigger share of the room's reverb than the engine, and outdoors two echoes off the street
     this.bfLP = ctx.createBiquadFilter(); this.bfLP.type = 'lowpass'; this.bfLP.frequency.value = 20000; this.bfLP.Q.value = 0.6;
-    this.bfOut = ctx.createGain(); this.bfOut.gain.value = 0.9;
+    this.bfOut = ctx.createGain(); this.bfOut.gain.value = 0.8;
     this.bfSend = ctx.createGain(); this.bfSend.gain.value = 0.3;
     this.bfEcho = ctx.createGain(); this.bfEcho.gain.value = 0;
-    this.bfLP.connect(this.bfOut).connect(this.master);
+    // straight to the limiter, past the glue compressor: a bang must not pump the whole mix
+    this.bfLP.connect(this.bfOut).connect(lim);
     this.bfOut.connect(this.bfSend).connect(this.verb.input);
     for (const [time, gain, cut] of [[0.115, 1, 1700], [0.27, 0.5, 1000]]) {
       const d = ctx.createDelay(0.5); d.delayTime.value = time;
@@ -168,6 +175,14 @@ export class AudioSystem {
     this.buildLegacyEngine();
     this.buildLayers();
     this.banks = new SampleBanks(ctx);
+    this.backfire = new Backfire(ctx, this.banks, this.bfLP);
+    this.backfire.onFlame = (f) => this.onBang?.(f);
+    this.backfire.onFallback = (f) => this.pop(0.3 * f, 150 + Math.random() * 250);
+    this.backfire.onDuck = (when, g) => {
+      const d = this.engDuck.gain;
+      d.setTargetAtTime(1 - 0.45 * Math.min(1, g), when, 0.004);
+      d.setTargetAtTime(1, when + 0.05, 0.07);
+    };
     this.traffic = new TrafficVoices(ctx, this.busAmb, this.noiseBuf);
     this.ambience = new Ambience(ctx, this.banks, this.busAmb, this.busMusic, this.noiseBuf, this.verb.input);
     loadEngineWorklet(ctx).then((ok) => { this.worklet = ok; });
@@ -347,9 +362,7 @@ export class AudioSystem {
       if (key !== this.voiceKey) {
         this.voice?.dispose();
         this.voice = new EngineVoice(ctx, engineVoice(eng, tune));
-        this.voice.node.connect(this.engGain, 0);
-        this.voice.node.connect(this.bfLP, 1);
-        this.voice.onBang((s) => this.onBang?.(s));
+        this.voice.node.connect(this.engGain);
         this.voiceKey = key;
       }
       const lvl = level * (0.5 + 0.45 * load) * (0.75 + 0.45 * rpmN);
@@ -398,8 +411,8 @@ export class AudioSystem {
     // ---- overrun: pops and bangs ----
     // Lifting off at speed (or blipping a downshift) leaves fuel in a hot exhaust: a burble that
     // is strongest at once and thins out over the map's hold time, longer from high revs. A
-    // light, steady overrun keeps a faint background crackle. The worklet decides which firing
-    // pops, so every bang lands on the engine's own rhythm.
+    // light, steady overrun keeps a faint background crackle. Every pop is a recording of a real
+    // car (see Backfire.ts); this only works out how hard the exhaust is burbling.
     const map = OVERRUN_MAP[Math.max(0, Math.min(4, Math.round(tune.overrun ?? 1)))];
     const gear = p.gear ?? 1;
     // a lift: the pedal was well down a moment ago and is now (nearly) up - the pedal eases off
@@ -410,11 +423,15 @@ export class AudioSystem {
     if (load > 0.3) this.lifted = false;
     if (!elec && on && map.rate > 0) {
       // the harder the pull before the lift, the more fuel is left to burn
-      if (lift && rpmN > 0.3) this.burble = Math.max(this.burble, (0.55 + 0.45 * rpmN) * (0.6 + 0.4 * Math.min(1, this.thrPeak)));
+      if (lift && rpmN > 0.3) {
+        const str = (0.55 + 0.45 * rpmN) * (0.6 + 0.4 * Math.min(1, this.thrPeak));
+        this.burble = Math.max(this.burble, str);
+        this.backfire.lift(str, this.exHeat, t);
+      }
       if (gear < this.lastGear && gear > 0 && load < 0.3) {
         this.burble = Math.max(this.burble, 0.9);
         // the rev-match blip on a downshift ends in a bang on the sportier maps
-        if ((tune.overrun ?? 1) >= 2 && rpmN > 0.35 && this.voice && this.worklet) this.voice.shot(0.4 + 0.2 * map.loud);
+        if ((tune.overrun ?? 1) >= 2 && rpmN > 0.35) this.backfire.shot(0.4 + 0.2 * map.loud, t);
       }
       if (load > 0.2) this.burble = 0;
       this.burble *= Math.exp(-p.dt / Math.max(0.05, map.hold * (0.6 + 0.6 * rpmN)));
@@ -424,36 +441,35 @@ export class AudioSystem {
     const hot = on && !elec ? Math.min(1, load * (0.35 + 0.9 * rpmN) + 0.3 * rpmN) : 0;
     this.exHeat += (hot - this.exHeat) * Math.min(1, p.dt / (hot > this.exHeat ? 2.5 : 14));
     const pops = Math.min(1, map.rate * (this.burble + steady) * (1 + 0.15 * tune.exhaust) * (0.45 + 0.55 * this.exHeat));
-    if (this.voice && this.worklet) {
-      this.voice.param('pops').setTargetAtTime(elec || !on ? 0 : pops, t, 0.02);
-      this.voice.param('heat').setTargetAtTime(this.exHeat, t, 0.1);
+    if (eng && !elec) {
+      const key = JSON.stringify([eng, tune]);
+      if (key !== this.bfKey) {
+        this.bfKey = key;
+        this.backfire.configure({
+          loud: engineVoice(eng, tune).bang, exhaust: Math.max(0, Math.min(4, Math.round(tune.exhaust))), map: Math.max(0, Math.min(4, Math.round(tune.overrun ?? 1))),
+          cylinders: eng.cylinders, turbo,
+        });
+      }
     }
+    this.backfire.update(t, elec || !on ? 0 : pops, this.exHeat);
     {
       // perspective: in the cabin the crack is dulled but the thump comes through the floor;
       // from far behind the car the highs fall away and the echoes take over
       const far = Math.max(0, Math.min(1, ((p.camDist ?? 6) - 9) / 55));
       const room = !!p.room, street = !room && p.cityAmt > 0.45;
       this.bfLP.frequency.setTargetAtTime(p.inCar ? 2400 : 20000 * Math.pow(0.07, far), t, 0.08);
-      this.bfOut.gain.setTargetAtTime(0.9 * this.busEngine.gain.value * (p.inCar ? 0.8 : 1 - 0.45 * far), t, 0.08);
+      this.bfOut.gain.setTargetAtTime(0.8 * this.busEngine.gain.value * (p.inCar ? 0.8 : 1 - 0.45 * far), t, 0.08);
       this.bfSend.gain.setTargetAtTime((room ? 0.45 : street ? 0.3 : 0.16) + 0.3 * far, t, 0.15);
       this.bfEcho.gain.setTargetAtTime(room || p.inCar ? 0 : (street ? 0.2 : 0.07) * (1 + far), t, 0.15);
     }
     // gear changes: an upshift under power cuts the ignition for a moment - a sharp crack
     if (!elec && on && gear > this.lastGear && this.lastGear > 0 && this.lastThrottle > 0.4) {
       const cut = (tune.overrun ?? 1) >= 2 || tune.exhaust >= 3;
-      if (cut) { if (this.voice && this.worklet) this.voice.shot(0.6 + 0.25 * map.loud); else this.pop(0.35, 300); }
+      if (cut) this.backfire.shot(Math.min(1, 0.6 + 0.25 * map.loud), t);
       if (turbo && this.boost > 0.4) this.blowOff(this.boost * 0.5, true);
       if (p.inCar) this.clunk();
     }
     this.lastGear = gear;
-    // without the worklet: synthesised crackle on the same envelope
-    this.crackleT -= p.dt;
-    if (!(this.voice && this.worklet) && !elec && on && load < 0.1 && this.crackleT <= 0 && Math.random() < pops * 2) {
-      this.crackleT = 0.06 + Math.random() * 0.1;
-      const s = (0.25 + Math.random() * 0.3) * map.loud;
-      this.pop(s, 120 + Math.random() * 300);
-      this.onBang?.(s);
-    }
     this.lastRpm = rpm;
     this.lastThrottle = load;
     // ---- tyres and road ----

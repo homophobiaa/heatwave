@@ -568,6 +568,25 @@ export const CRASH_CONFIG = {
   damagePerMs: 2.2,
 };
 
+/** recorded exhaust backfires (src/audio/Backfire.ts); the arrays are per exhaust system or overrun map, 0..4 */
+export const BACKFIRE_CONFIG = {
+  /** muffler low-pass per exhaust (Hz): factory swallows the crack, a straight pipe is open */
+  muffle: [1500, 2800, 5000, 9000, 18000],
+  /** how often a pop is one of the sharp cracks, per exhaust */
+  crack: [0.05, 0.2, 0.4, 0.65, 0.9],
+  /** how readily a pop grows into a full bang, per overrun map */
+  mapBig: [0, 0.12, 0.45, 0.8, 1.15],
+  /** chance a hard lift plays a whole recorded run of burble, per overrun map */
+  runChance: [0, 0, 0.35, 0.6, 0.85],
+  /** single backfires a second: at the faintest burble, and added by a full one */
+  rateMin: 1.2,
+  rateSpan: 7.5,
+  /** the `bang` size (engineSynth) that plays at full level */
+  loudFull: 2.2,
+  /** playback level per kind (the recordings are peak-levelled) */
+  gain: { pop: 0.5, crack: 0.75, bang: 1 },
+};
+
 /** audio mix: voice limits, distances and levels for the sample banks and spatial voices */
 export const AUDIO_CONFIG = {
   /** recorded voices playing at once, per bank and in total (the oldest is cut) */

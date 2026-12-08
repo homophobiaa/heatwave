@@ -34,7 +34,7 @@ The files are reprocessed (colour multiplied by ambient occlusion; normal and he
 
 ## Sounds
 
-Recorded banks in `public/audio/` (one Ogg file per bank, listed in `manifest.json`). All come from OpenGameArt pages marked CC0; each was downloaded, cut, levelled and encoded by `scripts/fetch_audio.py` and `scripts/build_audio.py`. The raw downloads are cached outside Git (`scripts/.cache/`).
+Recorded banks in `public/audio/` (one Ogg file per bank, listed in `manifest.json`). The exhaust backfires (`bf_*`) are slices of Freesound recordings, cut by `scripts/build_backfire.py`; five of them are CC BY 4.0 and credited by name below. The rest come from OpenGameArt pages marked CC0; each was downloaded, cut, levelled and encoded by `scripts/fetch_audio.py` and `scripts/build_audio.py`. The raw downloads are cached outside Git (`scripts/.cache/`).
 
 | Banks | Source page | License |
 | --- | --- | --- |
@@ -55,6 +55,16 @@ Recorded banks in `public/audio/` (one Ogg file per bank, listed in `manifest.js
 | `door_open`, `door_close` | [OpenGameArt: cardoorsfx](https://opengameart.org/content/cardoorsfx) | CC0 1.0 |
 | `explosion` | [OpenGameArt: explosion-0](https://opengameart.org/content/explosion-0) | CC0 1.0 |
 | `explosion` | [OpenGameArt: chunky-explosion](https://opengameart.org/content/chunky-explosion) | CC0 1.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Car Antilag" by modusmogulus](https://freesound.org/s/797835/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC0 1.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "S41-25 Car backfires; reverberant" by craigsmith](https://freesound.org/s/675723/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC0 1.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "BACKFIRE" by CeebFrack](https://freesound.org/s/105351/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC0 1.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Car Pop" by 2011Rhode](https://freesound.org/s/577252/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC0 1.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "S012_Engine_Backfire_Mono" by Pól](https://freesound.org/s/385935/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC0 1.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Audi R8 Idling Reving Backfire" by Jonas_Jocys](https://freesound.org/s/457733/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY 4.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "car pass by - afterfire crackle-tune" by klankbeeld](https://freesound.org/s/873008/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY 4.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Backfire" by JustInvoke](https://freesound.org/s/446101/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY 4.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Boosted Bang" by moodyfingers](https://freesound.org/s/719206/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY 4.0 |
+| `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Lamborghini Sounds" by JaimeLopes](https://freesound.org/s/564375/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY 4.0 |
 
 Not used: an OpenGameArt gunshot pack tagged CC0 whose bundled licence file says CC-BY 3.0; gunshots stay synthesised. Engine sounds, turbo, supercharger, electric drive, tyres, wind, horn, club music and room tones are synthesised. The game runs without any of these files: every bank has a synthesised fallback.
 

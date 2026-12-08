@@ -162,6 +162,11 @@ def main():
     M['amb_traffic'] = loop('amb_traffic', load(S('traffic', 'gatve Varniu_3.ogg')), 40, 2.0, 5.0)
     M['amb_crickets'] = loop('amb_crickets', load(S('crickets', 'crickets_1.mp3'), True), 9.0, 1.5)
     M['amb_birds'] = loop('amb_birds', load(S('park', 'park_ambience_birds.wav'), True), 36, 2.0, 30.0, 0.08)
+    # keep the banks other scripts own (build_backfire.py)
+    try:
+        M = {**{k: v for k, v in json.load(open(os.path.join(OUT, 'manifest.json'))).items() if k not in M}, **M}
+    except (OSError, ValueError):
+        pass
     with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
         json.dump(M, f, indent=1)
     total = sum(v['bytes'] for v in M.values())

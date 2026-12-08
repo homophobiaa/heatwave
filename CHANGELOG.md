@@ -4,12 +4,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
-### Exhaust pops that sound like backfires
-- Overrun pops, bangs and burbles are rebuilt. Each one is now a small blast: a sharp crack, a ringing pipe and a low thump, instead of a burst of distortion. They no longer sound like a clipping speaker.
-- Three kinds mix together: soft pops, rapid-fire crackles and full bangs with follow-up detonations. Big bangs keep some distance from each other so they hit harder.
-- The exhaust system and the overrun map both change the sound. Factory is a muffled, occasional pop; a straight pipe on the most aggressive map is a constant barrage of cracks and bangs.
-- A hot exhaust pops more: a hard pull before lifting off gives the biggest show, a cold engine barely pops. Downshifts on the sportier maps end in a bang.
-- Bangs echo off the street, carry more reverb than the engine, sound duller from inside the cabin and from far behind the car, and every flame still fires on its own bang.
+### Real recorded backfires
+- Exhaust pops, bangs and burbles are now recordings of real cars: anti-lag shots, an Audi R8 backfiring, a crackle-tuned car passing by and isolated bangs. The synthesised pops are gone completely.
+- Four kinds: light pops, sharp cracks, deep bangs and whole rolling runs of burble exactly as they were recorded. A hard lift on the sportier maps can set off a full run.
+- The exhaust system and overrun map pick how loud, how bright and how often: factory is a muffled occasional pop, a straight pipe on the top map is loud and sharp. A cold exhaust barely pops.
+- Each recording plays once, near its real pitch, a few a second at most, and never stacked on a burble run. The engine dips for a moment under a big bang and the bangs skip the mix compressor, so nothing clips or pumps.
+- Exhaust flames fire on the same events, including each pop inside a recorded run.
+- The engine sound itself is unchanged.
 
 ### Real cars
 - Cars can now be real 3D models instead of shapes drawn in code. The first one is the AMW R1 Coupé: proper panels, lights with projector lenses, a modelled cabin and real alloy wheels. It drives, crashes, dents, parks and shows up in traffic like every other car.

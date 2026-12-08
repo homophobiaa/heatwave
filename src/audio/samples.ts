@@ -1,7 +1,11 @@
 import { AUDIO_CONFIG } from '../config';
 
 /** one bank entry of public/audio/manifest.json (written by scripts/build_audio.py) */
-interface BankInfo { file: string; slot?: number; count?: number; loop?: boolean; seconds?: number }
+interface BankInfo {
+  file: string; slot?: number; count?: number; loop?: boolean; seconds?: number;
+  /** per slot: the events inside it as [seconds, strength] (the pops of a recorded burble) and its real length */
+  events?: [number, number][][]; lengths?: number[];
+}
 
 export interface PlayOpts {
   /** node to play into (a bus, a panner, a reverb send) */
@@ -54,6 +58,8 @@ export class SampleBanks {
 
   has(name: string) { return this.bufs.has(name); }
   buffer(name: string) { return this.bufs.get(name); }
+  /** a loaded bank's manifest entry */
+  meta(name: string) { return this.bufs.has(name) ? this.info.get(name) : undefined; }
   count(name: string) { return this.info.get(name)?.count ?? 0; }
 
   /** play one variation of a bank; false when the bank is not available */
