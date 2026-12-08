@@ -4,6 +4,13 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Exhaust pops that sound like backfires
+- Overrun pops, bangs and burbles are rebuilt. Each one is now a small blast: a sharp crack, a ringing pipe and a low thump, instead of a burst of distortion. They no longer sound like a clipping speaker.
+- Three kinds mix together: soft pops, rapid-fire crackles and full bangs with follow-up detonations. Big bangs keep some distance from each other so they hit harder.
+- The exhaust system and the overrun map both change the sound. Factory is a muffled, occasional pop; a straight pipe on the most aggressive map is a constant barrage of cracks and bangs.
+- A hot exhaust pops more: a hard pull before lifting off gives the biggest show, a cold engine barely pops. Downshifts on the sportier maps end in a bang.
+- Bangs echo off the street, carry more reverb than the engine, sound duller from inside the cabin and from far behind the car, and every flame still fires on its own bang.
+
 ### Real cars
 - Cars can now be real 3D models instead of shapes drawn in code. The first one is the AMW R1 Coupé: proper panels, lights with projector lenses, a modelled cabin and real alloy wheels. It drives, crashes, dents, parks and shows up in traffic like every other car.
 - A build script turns a car model into the game's format with three levels of detail, and a checker makes sure it is the right size, sits on the ground and has its wheels on straight.

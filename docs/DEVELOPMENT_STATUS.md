@@ -8,6 +8,8 @@ Playable, public, and documented. Launching shows a Heatwave title over the Ocea
 
 ## Most recently completed
 
+> **Exhaust backfire audio (2026-12-08, owner: pops sounded like a clipping speaker).** Cause: bangs were summed into the engine signal before its `tanh` saturation, so each one distorted the whole engine. Now a separate backfire voice on the worklet's second output (see ARCHITECTURE "Backfire voice"). Measured with `btest()` (V8, 3 s of overrun at 5200 rpm, hot exhaust): 0 clipped samples in all 20 exhaust/map pairs; peak 0.02 (factory exhaust, factory map) to 0.91 (straight pipe, extreme map); spectral centroid about 0.5 kHz (factory) to 4 kHz (straight pipe); 0–1 bangs/s on the factory map, 17–23/s on the extreme map; crest factor 15–58. Live check in the game (straight pipe, extreme map, flames 3): 42 bangs after a lift, flames lit on every one, output peak 0.70 after the limiter. **Not listened to by anyone yet**: all checks are numbers, so the tables `BACKFIRE_EXHAUST` and `BACKFIRE_MAP` in `engineSynth.ts` are the place to tune by ear. No recordings were used (synthesis only). Not done: traffic cars do not backfire; the no-AudioWorklet fallback still uses the old `pop()`.
+
 > **VEHICLE OVERHAUL (2026-12-07; owner's brief "Vehicle System Overhaul: Foundation + First Premium Car Set"). Progress log; keep it current.**
 >
 > **Done (committed and pushed; typecheck, build, `htest`, `ctest`, `itest` and `npm run validate:cars` pass; checked in rendered frames and scripted driving, not played by hand):**
