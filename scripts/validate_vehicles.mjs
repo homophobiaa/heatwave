@@ -99,11 +99,12 @@ function check(id) {
     must(max < m.pos.count, `${name}: index out of range`);
   }
   // lamps may sit on an opening panel (a clamshell bonnet carries the headlamps): count those too
-  const lamps = Object.keys(M).filter((k) => k === 'lights_lod0' || k.endsWith('.lights_lod0')).map((k) => M[k]);
+  // a panel's mesh is stored about its hinge, so its pivot is added back before judging which end a lamp is at
+  const lamps = Object.keys(M).filter((k) => k === 'lights_lod0' || k.endsWith('.lights_lod0')).map((k) => ({ lights: M[k], z0: man.pivots?.[k.split('.')[0]]?.[2] ?? 0 }));
   if (lamps.length) {
     let head = 0, tail = 0, wrong = 0;
-    for (const lights of lamps) for (let i = 0; i < lights.pos.count; i++) {
-      const r = lights.col.data[i * 4], g = lights.col.data[i * 4 + 1], z = lights.pos.data[i * 3 + 2];
+    for (const { lights, z0 } of lamps) for (let i = 0; i < lights.pos.count; i++) {
+      const r = lights.col.data[i * 4], g = lights.col.data[i * 4 + 1], z = lights.pos.data[i * 3 + 2] + z0;
       if (r > 240 && g > 240) { head++; if (z < -d.length * 0.1) wrong++; } else if (r > 240 && g < 30) { tail++; if (z > d.length * 0.1) wrong++; }
     }
     must(head > 0, 'no headlamps (white lamp vertices)');

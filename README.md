@@ -77,7 +77,7 @@ Gamepad: RT/LT throttle and brake, left stick steer, A/RB handbrake, right stick
 - **On-foot play**: step out of any car, walk, sprint, jump, and take a different car.
 - **Arcade guns**: a pistol, a micro SMG and a pump shotgun with muzzle flashes, tracers and impacts. Shot pedestrians are knocked down and the crowd scatters; every car (traffic, parked and your own) smokes, catches fire and explodes, flipping into the air and setting off its neighbours.
 - **A GTA-style map**: building footprints, street names, hover info and GPS routing over the real road graph, mirrored on the minimap.
-- **35 fictional cars** with their own handling, gearing and engine sound, every one built from a real 3D model: opening doors, bonnet and boot, a modelled cabin with working gauges and a centre screen, layered lamps and three levels of detail.
+- **36 fictional cars** with their own handling, gearing and engine sound, every one built from a real 3D model: opening doors, bonnet and boot, a modelled cabin with working gauges and a centre screen, layered lamps and three levels of detail.
 - **Tuning garages**: drive into one of three workshops for paint, rims, ride height, tint and real performance upgrades, saved between sessions.
 - **Car dealerships**: four showrooms with their own stock. Browse on a turntable with a free orbit camera, compare figures measured from each car's physics, and drive away in it (free for now).
 - **Synthesized audio**: V8 engine, tyres, wind, ocean and city ambience, all generated with Web Audio.

@@ -282,6 +282,14 @@ export const ROSTER: VehicleDef[] = [
     traffic: { weight: 0.15, districts: { beach: 3.5, marina: 2, downtown: 1 }, paints: [0xc8102e, WHITE, YELLOW, BLACK, 0x1b3f8b, 0xe8731a] },
   }),
   car({
+    id: 'quaranta', make: 'Corsini', model: 'Quaranta ’87', class: 'classic', price: 480000,
+    blurb: 'A race car with number plates: twin turbos, a wing moulded into the tail, pull-cord doors and nothing you do not need.',
+    shape: body('mid', 4.358, 1.965, 1.121, 2.455, 0.325, { baked: 'f40', frontAxle: 1.146, rearAxle: -1.309, track: 1.595, cabinFront: 0.922, cabinRear: -0.6, windshield: 0.706, fastback: 1.144, nose: 0.437, hood: 0.764, deck: 0.672, tail: 1.087, belt: 0.681 }),
+    spec: { mass: 1250, frontWeight: 0.41, cgHeight: 0.43, powerKw: 352, torqueNm: 577, curve: 'turbo', idleRpm: 1000, redline: 7750, gears: [2.77, 1.72, 1.23, 0.96, 0.77], finalDrive: 2.9, shiftTime: 0.26, drive: 'RWD', topSpeed: 324, mu: 1.16, brakeG: 1.12, steer: 0.6, downforce: 1.2, roll: 0.8, drift: 0.85, tc: 0.15 },
+    audio: eng(8, 'V', 'twin-turbo', 1000, 7750),
+    traffic: { weight: 0.12, districts: { beach: 3.5, marina: 2, downtown: 1 }, paints: [0xc8102e, 0xc8102e, 0xc8102e, YELLOW, BLACK, WHITE] },
+  }),
+  car({
     id: 'spectre', make: 'Marlowe', model: '720 Spectre', class: 'super', price: 310000,
     blurb: 'A carbon-tubbed British missile with hollowed-out headlights and 720 horsepower.',
     shape: body('mid', 4.543, 1.929, 1.221, 2.671, 0.353, { baked: 'm720', frontAxle: 1.21, rearAxle: -1.461, track: 1.593, cabinFront: 1.17, cabinRear: -1.45, windshield: 1.05, fastback: 1.25, nose: 0.5, hood: 0.76, deck: 0.94, tail: 0.92 }),

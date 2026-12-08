@@ -1,0 +1,184 @@
+{
+ "id": "f40",
+ "version": 1,
+ "dims": {
+  "length": 4.358,
+  "width": 1.965,
+  "height": 1.121,
+  "frontAxle": 1.146,
+  "rearAxle": -1.309,
+  "track": 1.595,
+  "trackFront": 1.592,
+  "trackRear": 1.597,
+  "wheelR": 0.325,
+  "wheelRFront": 0.315,
+  "wheelRRear": 0.334,
+  "tyreWidth": 0.267,
+  "tyreWidthRear": 0.359,
+  "roof": 1.121,
+  "belt": 0.681,
+  "sill": 0.122,
+  "hood": 0.764,
+  "deck": 0.672,
+  "nose": 0.437,
+  "tail": 1.087,
+  "cabinFront": 0.922,
+  "cabinRear": -2.161,
+  "windshield": 0.706,
+  "fastback": 1.144,
+  "roofWidth": 0.528
+ },
+ "scale": 100.12184,
+ "lamps": {
+  "head": [
+   0.717,
+   0.456,
+   1.806
+  ],
+  "tail": [
+   0.433,
+   0.549,
+   -2.129
+  ]
+ },
+ "steering": {
+  "pos": [
+   0.314,
+   0.707,
+   0.415
+  ],
+  "axis": [
+   0.0205,
+   0.5634,
+   -0.8259
+  ]
+ },
+ "parts": [
+  "bay",
+  "doorL",
+  "doorR",
+  "hood",
+  "trunk"
+ ],
+ "tris": [
+  {
+   "body": 9205,
+   "glass": 1034,
+   "trim": 34368,
+   "lights": 228,
+   "interior": 19876,
+   "swheel": 1614,
+   "bay.trim": 8332,
+   "doorL.body": 1223,
+   "doorL.glass": 152,
+   "doorL.trim": 1706,
+   "doorL.interior": 1679,
+   "doorR.body": 1223,
+   "doorR.glass": 152,
+   "doorR.trim": 1708,
+   "doorR.interior": 1679,
+   "hood.body": 3222,
+   "hood.trim": 4412,
+   "hood.lights": 1856,
+   "trunk.body": 5358,
+   "trunk.glass": 1332,
+   "trunk.trim": 6980,
+   "trunk.lights": 1994,
+   "caliper": 244,
+   "wheel": 5962
+  },
+  {
+   "body": 15999,
+   "glass": 1203,
+   "trim": 6071,
+   "lights": 1015,
+   "wheel": 2596
+  },
+  {
+   "body": 2399,
+   "glass": 277,
+   "trim": 1042,
+   "lights": 231,
+   "wheel": 112
+  }
+ ],
+ "trisTotal": [
+  134157,
+  34672,
+  4397
+ ],
+ "hasInterior": true,
+ "credit": {
+  "name": "1987 Ferrari F40",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/1987-ferrari-f40-80b0cdeb364b4223a006f3be12f16dc4",
+  "notes": "Badges and plates removed. Reads as a conversion from a racing game."
+ },
+ "seat": [
+  0.314,
+  0.27,
+  -0.2
+ ],
+ "eye": [
+  0.314,
+  0.87,
+  -0.2
+ ],
+ "outlets": [
+  {
+   "x": -0.1,
+   "y": 0.322,
+   "z": -2.172,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": 0,
+   "y": 0.322,
+   "z": -2.172,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": 0.1,
+   "y": 0.322,
+   "z": -2.172,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  }
+ ],
+ "engine": "rear",
+ "hoodHinge": "front",
+ "pivots": {
+  "hood": [
+   0,
+   0.395,
+   2.135
+  ],
+  "trunk": [
+   0,
+   1.092,
+   -0.713
+  ],
+  "doorR": [
+   0.821,
+   0.535,
+   0.71
+  ],
+  "doorL": [
+   -0.821,
+   0.535,
+   0.71
+  ]
+ },
+ "bays": [
+  "bay"
+ ]
+}

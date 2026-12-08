@@ -1,0 +1,410 @@
+{
+ "source": "f40/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.358,
+ "drop": "Badge|ManufacturerPlate",
+ "rules": [
+  [
+   "Paint_Material",
+   "paint"
+  ],
+  [
+   "red_glass",
+   "tail"
+  ],
+  [
+   "orange_glass",
+   "indicator"
+  ],
+  [
+   "Window",
+   "glass"
+  ],
+  [
+   "LightA",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "InteriorTilling",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Interior",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Calliper|calip",
+   "caliper"
+  ],
+  [
+   "Kevlar",
+   "trim",
+   {
+    "color": "#15140f"
+   }
+  ],
+  [
+   "Wheel",
+   "rim"
+  ],
+  [
+   "Engine",
+   "trim"
+  ],
+  [
+   "Carbon1_Material",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "Base_Material",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Textured",
+   "trim"
+  ],
+  [
+   "Coloured",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "[|]",
+   "trim"
+  ]
+ ],
+ "tyreRing": 0.72,
+ "credit": {
+  "name": "1987 Ferrari F40",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/1987-ferrari-f40-80b0cdeb364b4223a006f3be12f16dc4",
+  "notes": "Badges and plates removed. Reads as a conversion from a racing game."
+ },
+ "panels": {
+  "hood": {
+   "names": "Paint_Material",
+   "within": {
+    "x": [
+     -1,
+     1
+    ],
+    "y": [
+     0.3,
+     0.85
+    ],
+    "z": [
+     0.6,
+     2.2
+    ]
+   },
+   "fill": 0.8,
+   "inner": true,
+   "roles": [
+    "indicator",
+    "head",
+    "lamp"
+   ],
+   "also": "LightA"
+  },
+  "trunk": {
+   "names": "Paint_Material",
+   "within": {
+    "x": [
+     -1,
+     1
+    ],
+    "y": [
+     0.45,
+     1.12
+    ],
+    "z": [
+     -2.2,
+     -0.7
+    ]
+   },
+   "fill": 0.8,
+   "roles": [
+    "glass",
+    "tail",
+    "indicator"
+   ],
+   "inner": true,
+   "also": "Grille1|LightA"
+  },
+  "doorR": {
+   "names": "Paint_Material",
+   "smooth": true,
+   "roles": [
+    "glass",
+    "interior"
+   ],
+   "top": 1.12,
+   "depth": 0.029,
+   "belt": 0.78,
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     0.6,
+     1.0
+    ],
+    "y": [
+     0.12,
+     1.13
+    ],
+    "z": [
+     -0.45,
+     0.72
+    ]
+   },
+   "floor": 0.2,
+   "clean": true,
+   "also": "Carbon1M",
+   "lean": 0.8
+  },
+  "doorL": {
+   "names": "Paint_Material",
+   "smooth": true,
+   "roles": [
+    "glass",
+    "interior"
+   ],
+   "top": 1.12,
+   "depth": 0.029,
+   "belt": 0.78,
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     -1.0,
+     -0.6
+    ],
+    "y": [
+     0.12,
+     1.13
+    ],
+    "z": [
+     -0.45,
+     0.72
+    ]
+   },
+   "floor": 0.2,
+   "clean": true,
+   "also": "Carbon1M",
+   "lean": 0.8
+  }
+ },
+ "hoodHinge": "front",
+ "engine": "rear",
+ "bays": {
+  "bay": "Engine_Geo"
+ },
+ "erase": [
+  {
+   "names": "Paint",
+   "x": [
+    0.82,
+    0.9
+   ],
+   "y": [
+    0.83,
+    0.92
+   ],
+   "z": [
+    -2.07,
+    -1.87
+   ]
+  },
+  {
+   "names": "Paint",
+   "x": [
+    -0.9,
+    -0.82
+   ],
+   "y": [
+    0.83,
+    0.92
+   ],
+   "z": [
+    -2.07,
+    -1.87
+   ]
+  },
+  {
+   "names": "Paint",
+   "x": [
+    0.91,
+    0.94
+   ],
+   "y": [
+    0.6,
+    0.715
+   ],
+   "z": [
+    0.74,
+    0.83
+   ]
+  },
+  {
+   "names": "Paint",
+   "x": [
+    -0.94,
+    -0.91
+   ],
+   "y": [
+    0.6,
+    0.715
+   ],
+   "z": [
+    0.74,
+    0.83
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    0.51,
+    0.8
+   ],
+   "y": [
+    0.37,
+    0.54
+   ],
+   "z": [
+    1.775,
+    2.08
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    -0.8,
+    -0.51
+   ],
+   "y": [
+    0.37,
+    0.54
+   ],
+   "z": [
+    1.775,
+    2.08
+   ]
+  }
+ ],
+ "assign": [
+  {
+   "names": "LightA",
+   "x": [
+    0.5,
+    0.81
+   ],
+   "y": [
+    0.37,
+    0.545
+   ],
+   "z": [
+    1.77,
+    2.09
+   ],
+   "role": "head",
+   "mirror": true,
+   "facing": 0.6
+  },
+  {
+   "names": "Interior",
+   "x": [
+    0.12,
+    0.51
+   ],
+   "y": [
+    0.54,
+    0.87
+   ],
+   "z": [
+    0.3,
+    0.52
+   ],
+   "role": "swheel"
+  }
+ ],
+ "recolour": [
+  {
+   "names": "Coloured",
+   "x": [
+    -0.16,
+    0.16
+   ],
+   "y": [
+    0.26,
+    0.38
+   ],
+   "z": [
+    -2.18,
+    -2.13
+   ],
+   "above": -1,
+   "color": "#8e8e92"
+  }
+ ],
+ "outlets": [
+  {
+   "x": -0.1,
+   "y": 0.322,
+   "z": -2.172,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": 0,
+   "y": 0.322,
+   "z": -2.172,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": 0.1,
+   "y": 0.322,
+   "z": -2.172,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  }
+ ],
+ "seat": [
+  0.314,
+  0.27,
+  -0.2
+ ],
+ "eye": [
+  0.314,
+  0.87,
+  -0.2
+ ]
+}
