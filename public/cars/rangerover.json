@@ -65,7 +65,7 @@
   {
    "body": 15898,
    "glass": 7531,
-   "trim": 40694,
+   "trim": 40717,
    "chrome": 5176,
    "lights": 11936,
    "interior": 32537,
@@ -77,7 +77,7 @@
    "doorL.interior": 1228,
    "doorL2.body": 1434,
    "doorL2.glass": 88,
-   "doorL2.trim": 3258,
+   "doorL2.trim": 3247,
    "doorL2.interior": 2111,
    "doorR.body": 1311,
    "doorR.glass": 60,
@@ -86,7 +86,7 @@
    "doorR.interior": 1479,
    "doorR2.body": 1434,
    "doorR2.glass": 87,
-   "doorR2.trim": 3250,
+   "doorR2.trim": 3238,
    "doorR2.interior": 2116,
    "hood.body": 2794,
    "hood.trim": 1562,
@@ -100,7 +100,7 @@
   {
    "body": 15998,
    "glass": 1207,
-   "trim": 6106,
+   "trim": 6107,
    "chrome": 1488,
    "lights": 1020,
    "wheel": 2596
@@ -116,7 +116,7 @@
  ],
  "trisTotal": [
   190942,
-  36203,
+  36204,
   5236
  ],
  "hasInterior": true,

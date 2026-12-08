@@ -223,7 +223,7 @@
     "indicator"
    ],
    "also": "doorhandle",
-   "not": "Sill|sills|pedal|seat|torpeda|Dash|[Rr]oof|Carpet|Consol|InteriorZone|Leather(Main|Big)|remni|pidlokotnik",
+   "not": "Sill|sills|pedal|seat|torpeda|Dash|[Rr]oof|Carpet|Consol|InteriorZone|remni|pidlokotnik",
    "top": 1.36,
    "names": "doorsfdriver|doorsf2Driver|Mirror_?Driver|mirrorsDriver|mirrors2Driver",
    "depth": 0.2
@@ -237,7 +237,7 @@
     "indicator"
    ],
    "also": "doorhandle",
-   "not": "Sill|sills|pedal|seat|torpeda|Dash|[Rr]oof|Carpet|Consol|InteriorZone|Leather(Main|Big)|remni|pidlokotnik",
+   "not": "Sill|sills|pedal|seat|torpeda|Dash|[Rr]oof|Carpet|Consol|InteriorZone|remni|pidlokotnik",
    "top": 1.36,
    "names": "doorsfpass|doorsf2Pass|Mirror_?Pass|shiny_mirrors_black|mirrors2_black",
    "depth": 0.2

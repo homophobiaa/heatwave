@@ -39,6 +39,7 @@ How to check: the inspector at `/dev/cars?car=<id>` for stills and close-ups, th
 - [ ] Bonnet, boot or tailgate, and every door the model has, open on believable hinges.
 - [ ] Everything on a panel moves with it: lamps, glass, trim, handles, mirrors, door cards. Nothing is left hanging in the air and nothing from the body is dragged along (seats, dashboard).
 - [ ] Cut edges are clean (no saw teeth or stray shards).
+- [ ] Doors are checked **side-on, from both sides, with every door open** (a three-quarter view hides the fault): each door carries its own card and its own glass, the opening shows no card or glass left standing in it, and a rear door does not drag the wheel-arch lining with it (`"profile": true`). A card that stays behind means the door's `depth` is too shallow.
 - [ ] Behind each panel there is something to see: an engine or a lined bay, a lined boot, door shuts. No view through the car to the ground or sky.
 - [ ] The vehicle menu (X) drives every panel.
 

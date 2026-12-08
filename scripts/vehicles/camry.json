@@ -155,7 +155,8 @@
    "floor": 0.24,
    "clean": true,
    "inner": false,
-   "not": "[|]FLOOR"
+   "not": "[|]FLOOR",
+   "profile": true
   },
   "doorL2": {
    "names": "(^|/)paint_A_a(14|15)_CARPAINT",
@@ -172,7 +173,8 @@
    "floor": 0.24,
    "clean": true,
    "inner": false,
-   "not": "[|]FLOOR"
+   "not": "[|]FLOOR",
+   "profile": true
   }
  },
  "eye": [

@@ -63,20 +63,20 @@
  "tris": [
   {
    "body": 10740,
-   "glass": 254,
-   "trim": 11011,
+   "glass": 222,
+   "trim": 10706,
    "lights": 664,
-   "interior": 33469,
+   "interior": 26715,
    "swheel": 3315,
    "bay.trim": 8332,
    "doorL.body": 2439,
-   "doorL.glass": 58,
-   "doorL.trim": 3198,
-   "doorL.interior": 2740,
+   "doorL.glass": 73,
+   "doorL.trim": 3499,
+   "doorL.interior": 5998,
    "doorR.body": 2439,
-   "doorR.glass": 58,
-   "doorR.trim": 3168,
-   "doorR.interior": 2713,
+   "doorR.glass": 75,
+   "doorR.trim": 3172,
+   "doorR.interior": 6209,
    "hood.body": 1256,
    "trunk.body": 2066,
    "trunk.glass": 108,
@@ -88,22 +88,22 @@
   {
    "body": 15998,
    "glass": 478,
-   "trim": 5997,
+   "trim": 5995,
    "lights": 931,
    "wheel": 2599
   },
   {
    "body": 2398,
-   "glass": 258,
-   "trim": 776,
+   "glass": 259,
+   "trim": 717,
    "lights": 199,
    "wheel": 112
   }
  ],
  "trisTotal": [
   104203,
-  33800,
-  4079
+  33798,
+  4021
  ],
  "hasInterior": true,
  "credit": {

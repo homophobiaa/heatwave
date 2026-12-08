@@ -329,7 +329,8 @@
    "floor": 0.42,
    "clean": true,
    "depth": 0.1,
-   "not": "cockpit_seat|cockpit_glassF"
+   "not": "cockpit_seat|cockpit_glassF",
+   "profile": true
   },
   "doorL2": {
    "names": "body_body",
@@ -360,7 +361,8 @@
    "floor": 0.42,
    "clean": true,
    "depth": 0.1,
-   "not": "cockpit_seat|cockpit_glassF"
+   "not": "cockpit_seat|cockpit_glassF",
+   "profile": true
   }
  },
  "assign": [

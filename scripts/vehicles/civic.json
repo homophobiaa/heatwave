@@ -172,7 +172,7 @@
    ],
    "belt": 0.94,
    "lean": 0.5,
-   "depth": -0.156,
+   "depth": -0.015,
    "not": "SeatBelt|Base_Geo",
    "within": {
     "x": [
@@ -199,7 +199,7 @@
    ],
    "belt": 0.94,
    "lean": 0.5,
-   "depth": -0.156,
+   "depth": -0.015,
    "not": "SeatBelt|Base_Geo",
    "within": {
     "x": [
@@ -226,7 +226,7 @@
    ],
    "belt": 0.94,
    "lean": 0.5,
-   "depth": -0.156,
+   "depth": -0.015,
    "not": "SeatBelt|Base_Geo",
    "within": {
     "x": [
@@ -253,7 +253,7 @@
    ],
    "belt": 0.94,
    "lean": 0.5,
-   "depth": -0.156,
+   "depth": -0.015,
    "not": "SeatBelt|Base_Geo",
    "within": {
     "x": [

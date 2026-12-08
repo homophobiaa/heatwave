@@ -4,6 +4,11 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Doors take their cards and glass
+
+- Door cards and door windows now swing with the doors on the Kastell, Vireo, Civetta, RS Avant, Stallion, Raiden, Vindicator (rear) and R3 Competition; they used to stay standing in the opening.
+- Rear doors on the Kastell, Meridian, Sovereign, Sierra and R5 no longer drag wheel-arch trim with them.
+
 ### Real recorded backfires
 - Exhaust pops, bangs and burbles are now recordings of real cars: anti-lag shots, an Audi R8 backfiring, a crackle-tuned car passing by and isolated bangs. The synthesised pops are gone completely.
 - Four kinds: light pops, sharp cracks, deep bangs and whole rolling runs of burble exactly as they were recorded. A hard lift on the sportier maps can set off a full run.

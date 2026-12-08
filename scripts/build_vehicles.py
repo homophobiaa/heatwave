@@ -913,6 +913,8 @@ def assign_panels(rest, recipe):
             continue
         for c in own:
             c.part = part
+            if os.environ.get('HW_DOORDBG'):
+                log(f'    {part} owns {len(c.P)//3} {c.role} {c.name[-50:]} z {c.P[:,2].min():.2f}..{c.P[:,2].max():.2f} y {c.P[:,1].min():.2f}..{c.P[:,1].max():.2f}')
         P = np.concatenate([c.P for c in skin])
         lo, hi = P.min(axis=0), P.max(axis=0)
         door = part.startswith('door')
@@ -924,6 +926,21 @@ def assign_panels(rest, recipe):
             # along the car a panel takes what lies between its own ends; a van's cargo door is a slab across the
             # car, and takes everything through its thickness (its glass sits proud of the skin)
             zl, zh = (lo[2] - 0.06, hi[2] + 0.02) if part in ('trunkR', 'trunkL') else (lo[2] + 0.015, hi[2] - 0.015)
+            if door and spec.get('profile'):
+                nb = int((hi[1] - lo[1]) / 0.05) + 1
+                prof = np.tile([np.inf, -np.inf], (nb, 1))
+                pb = np.clip(((P[:, 1] - lo[1]) / 0.05).astype(int), 0, nb - 1)
+                for i in range(nb):
+                    z = P[pb == i, 2]
+                    if len(z) > 1:
+                        prof[i] = z.min(), z.max()
+                # the notch is at the foot of the door: further up it is never narrower than below (a flat skin has
+                # few vertices in a band, which would read as a narrow door)
+                prof[:, 0], prof[:, 1] = np.minimum.accumulate(prof[:, 0]), np.maximum.accumulate(prof[:, 1])
+                first = prof[np.isfinite(prof[:, 0])][0]
+                prof[~np.isfinite(prof[:, 0])] = first
+                if os.environ.get('HW_DOORDBG'):
+                    log(f'    {part} profile from y {lo[1]:.2f}: ' + ' '.join(f'{a:.2f}' for a in prof[:, 0]))
             for c in list(rest):
                 if c.part or (skip and re.search(skip, c.name)) or not (c.role in roles or (also and re.search(also, c.name))):
                     continue
@@ -952,6 +969,11 @@ def assign_panels(rest, recipe):
                 if door:
                     # the glass leans in above the belt line: so does the box ("belt": where that starts, when the skin includes the window frame)
                     ok &= m[:, 0] * side > inner - np.maximum(0, m[:, 1] - spec.get('belt', hi[1])) * spec.get('lean', 0.55)
+                    if spec.get('profile'):
+                        # "profile": a rear door is notched round the wheel arch, so at each height it only takes
+                        # what lies between the ends of its own skin there (or the arch lining swings with it)
+                        band = np.clip(((m[:, 1] - lo[1]) / 0.05).astype(int), 0, len(prof) - 1)
+                        ok &= (m[:, 2] > prof[band, 0] - 0.01) & (m[:, 2] < prof[band, 1] + 0.01)
                 else:
                     ok &= (m[:, 0] > lo[0] + spec.get('inset', 0)) & (m[:, 0] < hi[0] - spec.get('inset', 0))
                     if spec.get('behind'):
@@ -966,6 +988,8 @@ def assign_panels(rest, recipe):
                     continue
                 k = c.take(np.repeat(ok, 3))
                 k.part = part
+                if os.environ.get('HW_DOORDBG'):
+                    log(f'    {part} takes {int(ok.sum())} of {c.role} {c.name[-50:]} z {k.P[:,2].min():.2f}..{k.P[:,2].max():.2f} y {k.P[:,1].min():.2f}..{k.P[:,1].max():.2f}')
                 keep = np.repeat(~ok, 3)
                 c.P, c.N, c.C = c.P[keep], c.N[keep], c.C[keep]
                 rest.append(k)

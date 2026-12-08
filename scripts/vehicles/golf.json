@@ -172,7 +172,7 @@
    ],
    "belt": 0.95,
    "lean": 0.5,
-   "depth": -0.156,
+   "depth": -0.08,
    "not": "SeatBelt|Base_Geo",
    "within": {
     "x": [
@@ -199,7 +199,7 @@
    ],
    "belt": 0.95,
    "lean": 0.5,
-   "depth": -0.156,
+   "depth": -0.08,
    "not": "SeatBelt|Base_Geo",
    "within": {
     "x": [

@@ -150,7 +150,7 @@
     "chrome"
    ],
    "top": 1.86,
-   "depth": -0.08,
+   "depth": 0.07,
    "within": {
     "x": [
      0.6,
@@ -165,7 +165,10 @@
      0.86
     ]
    },
-   "not": "SeatBelt|Base_Geo"
+   "not": "SeatBelt|Base_Geo",
+   "clean": true,
+   "floor": 0.5,
+   "lean": 0.0
   },
   "doorL": {
    "names": "Paint_Geo",
@@ -176,7 +179,7 @@
     "chrome"
    ],
    "top": 1.86,
-   "depth": -0.08,
+   "depth": 0.07,
    "within": {
     "x": [
      -1.12,
@@ -191,7 +194,10 @@
      0.86
     ]
    },
-   "not": "SeatBelt|Base_Geo"
+   "not": "SeatBelt|Base_Geo",
+   "clean": true,
+   "floor": 0.5,
+   "lean": 0.0
   },
   "doorR2": {
    "names": "Paint_Geo",
@@ -202,7 +208,7 @@
     "chrome"
    ],
    "top": 1.86,
-   "depth": -0.08,
+   "depth": 0.07,
    "within": {
     "x": [
      0.6,
@@ -217,7 +223,11 @@
      -0.18
     ]
    },
-   "not": "SeatBelt|Base_Geo"
+   "not": "SeatBelt|Base_Geo",
+   "clean": true,
+   "floor": 0.5,
+   "lean": 0.0,
+   "profile": true
   },
   "doorL2": {
    "names": "Paint_Geo",
@@ -228,7 +238,7 @@
     "chrome"
    ],
    "top": 1.86,
-   "depth": -0.08,
+   "depth": 0.07,
    "within": {
     "x": [
      -1.12,
@@ -243,7 +253,11 @@
      -0.18
     ]
    },
-   "not": "SeatBelt|Base_Geo"
+   "not": "SeatBelt|Base_Geo",
+   "clean": true,
+   "floor": 0.5,
+   "lean": 0.0,
+   "profile": true
   }
  },
  "bays": {

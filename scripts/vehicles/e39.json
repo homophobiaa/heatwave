@@ -230,7 +230,8 @@
    "top": 1.42,
    "floor": 0.3,
    "clean": true,
-   "not": "Object_25/|[|]bottom|undercarriage|[|]frame|bumper_frame|[|]misc|[|]matte"
+   "not": "Object_25/|[|]bottom|undercarriage|[|]frame|bumper_frame|[|]misc|[|]matte",
+   "profile": true
   },
   "doorL2": {
    "names": "Object_33/|Object_29/",
@@ -261,7 +262,8 @@
    "top": 1.42,
    "floor": 0.3,
    "clean": true,
-   "not": "Object_25/|[|]bottom|undercarriage|[|]frame|bumper_frame|[|]misc|[|]matte"
+   "not": "Object_25/|[|]bottom|undercarriage|[|]frame|bumper_frame|[|]misc|[|]matte",
+   "profile": true
   }
  },
  "screen": {

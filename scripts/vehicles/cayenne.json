@@ -336,7 +336,8 @@
      -1.35,
      -0.21
     ]
-   }
+   },
+   "profile": true
   },
   "doorL2": {
    "names": "Paint_Material|Paint_2",
@@ -362,7 +363,8 @@
      -1.35,
      -0.21
     ]
-   }
+   },
+   "profile": true
   }
  },
  "bays": {
