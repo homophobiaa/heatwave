@@ -210,7 +210,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'regent', make: 'Montclair', model: 'Regent', class: 'luxury', price: 98000,
     blurb: 'Full-size American luxury: a towering chrome grille, a big V8 and room for the whole entourage.',
-    shape: body('suv', 5.38, 2.06, 1.94, 3.07, 0.42, { cabinFront: 1.14, cabinRear: -2.5, windshield: 0.6, fastback: 0.12, hood: 1.34, nose: 1.25, belt: 1.32, deck: 1.26, tail: 1.24, roofWidth: 0.86, squareness: 0.13, frontTaper: 0.05, rearTaper: 0.03, style: { front: 'bar', head: 'slim', rear: 'vertical', brightTrim: true, exhaust: 1, rails: true } }),
+    shape: body('suv', 5.382, 2.058, 1.972, 3.067, 0.419, { baked: 'escalade', frontAxle: 1.7, rearAxle: -1.367, track: 1.724, cabinFront: 1.14, cabinRear: -2.5, windshield: 0.6, fastback: 0.12, hood: 1.34, nose: 1.25, belt: 1.32, deck: 1.26, tail: 1.24, roofWidth: 0.86, squareness: 0.13, frontTaper: 0.05, rearTaper: 0.03, style: { front: 'bar', head: 'slim', rear: 'vertical', brightTrim: true, exhaust: 1, rails: true } }),
     spec: { mass: 2650, frontWeight: 0.52, cgHeight: 0.78, powerKw: 313, torqueNm: 624, curve: 'v8', idleRpm: 600, redline: 5800, gears: AT10, finalDrive: 3.23, shiftTime: 0.22, drive: 'AWD', frontShare: 0.4, topSpeed: 210, mu: 0.95, brakeG: 0.88, steer: 0.54, downforce: 0.2, roll: 2.0, drift: 0.3, tc: 0.9 },
     audio: eng(8, 'V', 'na', 600, 5800),
     traffic: { weight: 1.5, districts: { marina: 2, beach: 2, downtown: 2 }, paints: [BLACK, BLACK, WHITE, 0x2a2d33, SILVER, 0x1c2433], customChance: 0.08 },

@@ -1,0 +1,400 @@
+{
+ "source": "escalade/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 5.382,
+ "drop": "emblem|lic_plate|etch|defroster|chrome_badges|clear_plastic|wheel_galvano_chrome|Graphics_(Red|Blue|Yellow|Grey)|bright_chrome",
+ "rules": [
+  [
+   "wheel.*combined_texture",
+   "tyre"
+  ],
+  [
+   "wheel",
+   "rim",
+   {
+    "color": "#8f9298"
+   }
+  ],
+  [
+   "OLED_SCREEN|BACK_SCREEN|EScreens1|hvac",
+   "interior",
+   {
+    "color": "#050506"
+   }
+  ],
+  [
+   "swb_int_rear|esv_int_common",
+   "interior"
+  ],
+  [
+   "[|]EPaint_Body_swb1$",
+   "paint"
+  ],
+  [
+   "window_glass|glass_windows",
+   "glass"
+  ],
+  [
+   "running_headlight|running_facia|high_beams",
+   "head"
+  ],
+  [
+   "tail_lamp",
+   "tail"
+  ],
+  [
+   "Glass_Red_Tint",
+   "tail"
+  ],
+  [
+   "Glass_Amber",
+   "indicator"
+  ],
+  [
+   "rotors",
+   "disc"
+  ],
+  [
+   "swb_brakes",
+   "caliper"
+  ],
+  [
+   "steel_cast",
+   "disc"
+  ],
+  [
+   "mirrors",
+   "chrome"
+  ],
+  [
+   "LED_Light_Pipe",
+   "chrome"
+  ],
+  [
+   "SILVER_CHROME",
+   "chrome"
+  ],
+  [
+   "combined_",
+   "trim"
+  ],
+  [
+   "reflector",
+   "trim"
+  ],
+  [
+   "spare_rim",
+   "trim"
+  ],
+  [
+   "headlight_metals",
+   "trim"
+  ],
+  [
+   "Rubber",
+   "trim",
+   {
+    "color": "#0c0c0d"
+   }
+  ],
+  [
+   "BLACK_GLL|chassis|Glass_surr",
+   "trim",
+   {
+    "color": "#0a0a0b"
+   }
+  ]
+ ],
+ "credit": {
+  "name": "2021 Cadillac Escalade Premium",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2021-cadillac-escalade-premium-54a2bdd83bb048fb8ef5b539c1b82346",
+  "notes": "Badges, plates and lettering removed. Non-commercial licence: private use only, local file, not committed."
+ },
+ "seat": [
+  0.455,
+  0.85,
+  0.0
+ ],
+ "eye": [
+  0.455,
+  1.56,
+  0.12
+ ],
+ "erase": [
+  {
+   "names": "galvano|combined",
+   "x": [
+    -0.15,
+    0.15
+   ],
+   "y": [
+    1.0,
+    1.13
+   ],
+   "z": [
+    2.64,
+    2.7
+   ]
+  },
+  {
+   "names": "galvano|combined",
+   "x": [
+    -0.15,
+    0.15
+   ],
+   "y": [
+    1.28,
+    1.41
+   ],
+   "z": [
+    -2.6,
+    -2.54
+   ]
+  },
+  {
+   "names": "int_common",
+   "x": [
+    0.39,
+    0.52
+   ],
+   "y": [
+    1.29,
+    1.39
+   ],
+   "z": [
+    0.57,
+    0.66
+   ]
+  },
+  {
+   "names": "galvano",
+   "x": [
+    0.87,
+    0.91
+   ],
+   "y": [
+    1.43,
+    1.48
+   ],
+   "z": [
+    -1.41,
+    -1.31
+   ]
+  },
+  {
+   "names": "galvano",
+   "x": [
+    -0.91,
+    -0.87
+   ],
+   "y": [
+    1.43,
+    1.48
+   ],
+   "z": [
+    -1.41,
+    -1.31
+   ]
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "EPaint_Body",
+   "within": {
+    "x": [
+     -0.9,
+     0.9
+    ],
+    "y": [
+     1.15,
+     1.45
+    ],
+    "z": [
+     1.33,
+     2.66
+    ]
+   },
+   "fill": 0.8
+  },
+  "trunk": {
+   "names": "EPaint_Body",
+   "within": {
+    "x": [
+     -0.79,
+     0.79
+    ],
+    "y": [
+     0.8,
+     1.92
+    ],
+    "z": [
+     -2.62,
+     -2.07
+    ]
+   },
+   "fill": 0.8,
+   "roles": [
+    "glass",
+    "trim",
+    "chrome"
+   ]
+  },
+  "doorR": {
+   "names": "EPaint_Body",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 1.9,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     0.69,
+     1.21
+    ],
+    "y": [
+     0.46,
+     1.91
+    ],
+    "z": [
+     -0.08,
+     1.18
+    ]
+   }
+  },
+  "doorL": {
+   "names": "EPaint_Body",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 1.9,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     -1.21,
+     -0.69
+    ],
+    "y": [
+     0.46,
+     1.91
+    ],
+    "z": [
+     -0.08,
+     1.18
+    ]
+   }
+  },
+  "doorR2": {
+   "names": "EPaint_Body",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 1.9,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     0.69,
+     1.21
+    ],
+    "y": [
+     0.46,
+     1.91
+    ],
+    "z": [
+     -1.18,
+     -0.01
+    ]
+   },
+   "not": "smooth_plastics|blackout|painted_black|combined"
+  },
+  "doorL2": {
+   "names": "EPaint_Body",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 1.9,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     -1.21,
+     -0.69
+    ],
+    "y": [
+     0.46,
+     1.91
+    ],
+    "z": [
+     -1.18,
+     -0.01
+    ]
+   },
+   "not": "smooth_plastics|blackout|painted_black|combined"
+  }
+ },
+ "tubs": [
+  "bay"
+ ],
+ "assign": [
+  {
+   "names": "int_common",
+   "x": [
+    0.25,
+    0.66
+   ],
+   "y": [
+    1.17,
+    1.52
+   ],
+   "z": [
+    0.55,
+    0.72
+   ],
+   "role": "swheel"
+  }
+ ],
+ "outlets": [
+  {
+   "x": -0.68,
+   "y": 0.51,
+   "z": -2.58,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": 0.68,
+   "y": 0.51,
+   "z": -2.58,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  }
+ ],
+ "screen": {
+  "at": [
+   0.03,
+   1.385,
+   0.83
+  ],
+  "width": 0.26,
+  "height": 0.1,
+  "turn": 0.28,
+  "lean": 0
+ }
+}
