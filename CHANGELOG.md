@@ -51,7 +51,8 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Volta Sigma Tri (electric liftback) is built from a real model: four opening doors, front boot and a rear hatch that lifts with its glass and inner tail lamps, modelled cabin with a turning yoke, drawn centre screen and gauges in the cluster, no badges or plates.
 - New real car: the AMW R3 Coupé ’03 (straight-six sports coupé) is built from a real model: two frameless doors cut along their shut lines, bonnet with the kidney grilles, boot lid with its inner lamps and lip spoiler, modelled cabin with working gauges and a drawn screen in the radio slot, clear-lens tail lamps, quad exhaust tips, no badges or plates.
 - New real car: the AMW R3 Sport ’95 (boxy 90s sports coupé) is built from a real model: two frameless doors cut along their shut lines, bonnet, boot lid with its spoiler and third brake lamp, twin round reflector headlamps, modelled cabin with working gauges and a drawn screen in the radio slot, twin exhaust tips, no badges or plates.
-- New real car (tests outstanding): the Halvorsen Porter Van, with sliding side doors and split cargo doors.
+- New real car: the Halvorsen Porter Van, with sliding side doors and split cargo doors.
+- New real car: the Hoshi Vireo becomes the Vireo RS, a winged hot hatch built from a real model: four opening doors, bonnet over a modelled engine, lifting hatch, modelled cabin with working gauges and screen, three centre tailpipes. It moves to the sports class with 235 kW.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.

@@ -1,0 +1,438 @@
+{
+ "source": "civic/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.594,
+ "drop": "Badge|ManufacturerPlate|LicensePlate|WindowInside|RED_GLASS",
+ "rules": [
+  [
+   "Paint_Material",
+   "paint"
+  ],
+  [
+   "SeatBelt",
+   "interior",
+   {
+    "color": "#8a1414"
+   }
+  ],
+  [
+   "RED_GLASS",
+   "tail"
+  ],
+  [
+   "Window",
+   "glass"
+  ],
+  [
+   "LightA",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "InteriorColourZone|InteriorTilling",
+   "interior",
+   {
+    "color": "#1c1c1f"
+   }
+  ],
+  [
+   "Interior",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Calliper",
+   "caliper"
+  ],
+  [
+   "[Ww]heel",
+   "rim"
+  ],
+  [
+   "Engine",
+   "trim"
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "Carbon",
+   "trim",
+   {
+    "color": "#0e0e10"
+   }
+  ],
+  [
+   "Base_Material",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Textured",
+   "trim"
+  ],
+  [
+   "Coloured",
+   "trim"
+  ],
+  [
+   "[|]",
+   "trim"
+  ]
+ ],
+ "tyreRing": 0.78,
+ "credit": {
+  "name": "2023 Honda Civic Type R",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2023-honda-civic-type-r-8c9484184a2b4254aafd67418b8c18db",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game: private, non-commercial use only."
+ },
+ "bays": {
+  "bay": "Engine_Geo|Carbon1_Geo"
+ },
+ "panels": {
+  "hood": {
+   "names": "Paint_Material",
+   "within": {
+    "x": [
+     -0.83,
+     0.83
+    ],
+    "y": [
+     0.74,
+     0.96
+    ],
+    "z": [
+     0.97,
+     2.16
+    ]
+   },
+   "fill": 0.8,
+   "inner": "up"
+  },
+  "trunk": {
+   "names": "Paint_Material|Coloured_Geo",
+   "within": {
+    "x": [
+     -0.7,
+     0.7
+    ],
+    "y": [
+     0.6,
+     1.33
+    ],
+    "z": [
+     -2.24,
+     -1.12
+    ]
+   },
+   "roles": [
+    "glass",
+    "trim",
+    "chrome",
+    "lamp",
+    "tail"
+   ],
+   "behind": [
+    [
+     0.6,
+     -2.02
+    ],
+    [
+     0.96,
+     -2.02
+    ],
+    [
+     1.05,
+     -1.9
+    ],
+    [
+     1.31,
+     -1.2
+    ]
+   ]
+  },
+  "doorR": {
+   "names": "Paint_Material",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.94,
+   "lean": 0.5,
+   "depth": -0.156,
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     0.55,
+     1.0
+    ],
+    "y": [
+     0.2,
+     1.4
+    ],
+    "z": [
+     -0.36,
+     0.905
+    ]
+   }
+  },
+  "doorL": {
+   "names": "Paint_Material",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.94,
+   "lean": 0.5,
+   "depth": -0.156,
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     -1.0,
+     -0.55
+    ],
+    "y": [
+     0.2,
+     1.4
+    ],
+    "z": [
+     -0.36,
+     0.905
+    ]
+   }
+  },
+  "doorR2": {
+   "names": "Paint_Material",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.94,
+   "lean": 0.5,
+   "depth": -0.156,
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     0.55,
+     1.0
+    ],
+    "y": [
+     0.2,
+     1.4
+    ],
+    "z": [
+     -1.3,
+     -0.2
+    ]
+   }
+  },
+  "doorL2": {
+   "names": "Paint_Material",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.94,
+   "lean": 0.5,
+   "depth": -0.156,
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     -1.0,
+     -0.55
+    ],
+    "y": [
+     0.2,
+     1.4
+    ],
+    "z": [
+     -1.3,
+     -0.2
+    ]
+   }
+  }
+ },
+ "erase": [
+  {
+   "names": "Window_Mat",
+   "x": [
+    0.38,
+    0.88
+   ],
+   "y": [
+    0.58,
+    0.76
+   ],
+   "z": [
+    1.65,
+    2.15
+   ]
+  },
+  {
+   "names": "Window_Mat",
+   "x": [
+    -0.88,
+    -0.38
+   ],
+   "y": [
+    0.58,
+    0.76
+   ],
+   "z": [
+    1.65,
+    2.15
+   ]
+  },
+  {
+   "names": "Window_Mat",
+   "x": [
+    -0.8,
+    0.8
+   ],
+   "y": [
+    0.78,
+    1.0
+   ],
+   "z": [
+    -2.2,
+    -1.95
+   ]
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    -0.06,
+    0.06
+   ],
+   "y": [
+    0.85,
+    0.96
+   ],
+   "z": [
+    -2.22,
+    -2.17
+   ]
+  },
+  {
+   "x": [
+    -0.1,
+    0.1
+   ],
+   "y": [
+    0.52,
+    0.66
+   ],
+   "z": [
+    2.05,
+    2.33
+   ],
+   "cut": true,
+   "names": "^(?!plate)"
+  }
+ ],
+ "assign": [
+  {
+   "names": "Interior_Geo",
+   "x": [
+    0.16,
+    0.57
+   ],
+   "y": [
+    0.66,
+    1.05
+   ],
+   "z": [
+    0.32,
+    0.54
+   ],
+   "role": "swheel"
+  }
+ ],
+ "hubCap": 0.032,
+ "seat": [
+  0.367,
+  0.45,
+  -0.14
+ ],
+ "eye": [
+  0.367,
+  1.1,
+  -0.2
+ ],
+ "outlets": [
+  {
+   "x": 0,
+   "y": 0.273,
+   "z": -2.224,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": 0.12,
+   "y": 0.273,
+   "z": -2.224,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": -0.12,
+   "y": 0.273,
+   "z": -2.224,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  }
+ ],
+ "hubCapColor": "#1a1a1c",
+ "farInner": false,
+ "plates": [
+  {
+   "x": [
+    -0.085,
+    0.085
+   ],
+   "y": [
+    0.565,
+    0.665
+   ],
+   "z": 2.243,
+   "face": 1,
+   "role": "trim",
+   "color": "#161617"
+  }
+ ],
+ "screen": {
+  "at": [
+   0.0,
+   0.95,
+   0.58
+  ],
+  "width": 0.21,
+  "height": 0.1,
+  "lean": 0.08
+ }
+}

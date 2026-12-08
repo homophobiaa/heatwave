@@ -63,12 +63,12 @@ export const ROSTER: VehicleDef[] = [
     traffic: { weight: 14, districts: { residential: 1.4, downtown: 1.1 }, paints: EVERYDAY, customChance: 0.03 },
   }),
   car({
-    id: 'vireo', make: 'Hoshi', model: 'Vireo', class: 'economy', price: 25000,
-    blurb: 'A low, wide, quietly sporty compact with a punchy little turbo four.',
-    shape: body('sedan', 4.67, 1.8, 1.41, 2.73, 0.32, { belt: 0.96, cabinFront: 1.135, cabinRear: -1.555, windshield: 0.95, fastback: 0.95, nose: 0.74, hood: 0.9, deck: 0.98, tail: 0.94, style: { front: 'mesh', rear: 'bar', brightTrim: false, exhaust: 1 } }),
-    spec: { mass: 1370, frontWeight: 0.61, cgHeight: 0.52, powerKw: 135, torqueNm: 240, curve: 'turbo', idleRpm: 750, redline: 6500, gears: [3.3, 2.1, 1.5, 1.12, 0.9, 0.73], finalDrive: 3.9, shiftTime: 0.28, drive: 'FWD', topSpeed: 200, mu: 0.98, brakeG: 0.97, steer: 0.61, downforce: 0.35, roll: 1.3, drift: 0.25, tc: 0.85 },
-    audio: eng(4, 'I', 'turbo', 750, 6500),
-    traffic: { weight: 12, districts: { downtown: 1.3, residential: 1.2 }, paints: [...EVERYDAY, SKY, 0x7a1f2b], customChance: 0.08 },
+    id: 'vireo', make: 'Hoshi', model: 'Vireo RS', class: 'sports', price: 46000,
+    blurb: 'The track-day Vireo: a two-litre turbo four, three tailpipes, a wing you can see from space and front tyres doing all the work.',
+    shape: body('hatch', 4.594, 1.899, 1.409, 2.752, 0.323, { baked: 'civic', frontAxle: 1.358, rearAxle: -1.394, track: 1.627, belt: 0.96, cabinFront: 1.015, cabinRear: -2.066, windshield: 0.49, fastback: 0.58, nose: 0.8, hood: 0.92, deck: 1.24, tail: 1.04, style: { front: 'mesh', rear: 'bar', brightTrim: false, exhaust: 1, spoiler: 2 } }),
+    spec: { mass: 1430, frontWeight: 0.62, cgHeight: 0.51, powerKw: 235, torqueNm: 420, curve: 'turbo', idleRpm: 800, redline: 7000, gears: [3.63, 2.12, 1.53, 1.13, 0.91, 0.73], finalDrive: 3.84, shiftTime: 0.2, drive: 'FWD', topSpeed: 272, mu: 1.12, brakeG: 1.08, steer: 0.63, downforce: 0.6, roll: 1.05, drift: 0.3, tc: 0.7 },
+    audio: eng(4, 'I', 'turbo', 800, 7000),
+    traffic: { weight: 6, districts: { downtown: 1.3, residential: 1.1, beach: 1.1 }, paints: [...EVERYDAY, SKY, YELLOW, 0x7a1f2b], customChance: 0.15 },
   }),
   car({
     id: 'meridian', make: 'Nakara', model: 'Meridian', class: 'economy', price: 26000,

@@ -25,7 +25,10 @@ A car is described by a recipe, scripts/vehicles/<id>.json:
                            (for sources whose tyre shares the rim's material and name)
     plates   [{x, y, z, color}] flat pieces of cabin floor at height y, where the source's own is missing
     hubCap                 optional radius (m): the centre cap's face inside it is replaced by a plain cap (a pressed-in emblem)
+    hubCapColor            optional colour of that cap (default: what it replaces)
     press    [{names, x, y, z, to}] corners inside a box move to depth z = to (an emblem's socket in a flat rear panel)
+    farInner               optional false: the dark inner skins of opening panels are left out of the far levels
+    budget                 optional {layer: triangles}: the near level's budget for a layer, for a car with many opening parts
     seat, outlets, engine  optional, copied into the manifest (game space)
 
 Roles become the layers the game renders with its own materials, so every car shares the paint
@@ -503,7 +506,7 @@ def split_wheels(chunks):
     return rest, keep, info
 
 
-def hub_cap(keep, r):
+def hub_cap(keep, r, colour=None):
     """recipe "hubCap": radius (m). A maker's emblem pressed into the wheel's centre cap: the outer face inside
     that radius is taken out and a plain, slightly domed cap put in its place, level with what surrounds it."""
     for c in keep:
@@ -518,6 +521,8 @@ def hub_cap(keep, r):
         gone = ((rad < r) & (c.P[:, 0] > top - 0.03)).reshape(-1, 3).all(axis=1)
         keep3 = np.repeat(~gone, 3)
         col = c.C[np.repeat(gone, 3)].mean(axis=0) if gone.any() else c.C.mean(axis=0)
+        if colour:
+            col = np.array(hexcol(colour))
         seg, rings, dome = 32, [r / 3, 2 * r / 3, r], 0.002
         at = lambda q, a: (xe + 0.0008 + dome * (1 - (q / r) ** 2), q * np.cos(a), q * np.sin(a))
         nor = lambda q, a: (1.0, 2 * dome * q / r ** 2 * np.cos(a), 2 * dome * q / r ** 2 * np.sin(a))
@@ -678,13 +683,17 @@ def erase(chunks, recipe):
                 continue
             if (c.P.max(axis=0) < lo).any() or (c.P.min(axis=0) > hi).any():
                 continue
-            ids = islands(c.P)
             T = c.P.reshape(-1, 3, 3)
             keep = np.ones(len(T), bool)
-            for i in np.unique(ids):
-                q = T[ids == i].reshape(-1, 3)
-                if (q.min(axis=0) >= lo).all() and (q.max(axis=0) <= hi).all() and ((q.max(axis=0) - q.min(axis=0)) >= box.get('fill', 0) * (hi - lo)).all():
-                    keep[ids == i] = False
+            if box.get('cut'):
+                # "cut": every triangle wholly inside the box goes, whatever it is joined to (an emblem welded into a grille)
+                keep = ~((T >= lo) & (T <= hi)).all(axis=(1, 2))
+            else:
+                ids = islands(c.P)
+                for i in np.unique(ids):
+                    q = T[ids == i].reshape(-1, 3)
+                    if (q.min(axis=0) >= lo).all() and (q.max(axis=0) <= hi).all() and ((q.max(axis=0) - q.min(axis=0)) >= box.get('fill', 0) * (hi - lo)).all():
+                        keep[ids == i] = False
             if not keep.all():
                 gone += int((~keep).sum())
                 k3 = np.repeat(keep, 3)
@@ -751,6 +760,8 @@ def plates(recipe):
             (y0, y1), z = b['y'], b['z']
             c.P = np.array([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y0, z), (x1, y1, z), (x0, y1, z)], float)
             c.N = np.tile(np.array((0.0, 0.0, -1.0)), (6, 1))
+            if b.get('face', -1) > 0:  # facing forward: a blanking plate in a grille
+                c.N = -c.N  # the corners above already wind that way
         else:
             y, (z0, z1) = b['y'], b['z']
             c.P = np.array([(x0, y, z0), (x0, y, z1), (x1, y, z1), (x0, y, z0), (x1, y, z1), (x1, y, z0)], float)
@@ -959,6 +970,14 @@ def assign_panels(rest, recipe):
             # lid that is a bare outer skin, which would vanish seen from below)
             side = 1 if lo[0] + hi[0] > 0 else -1
             for c in skin:
+                if spec.get('inner') == 'up':
+                    # a lid that has its own inner frame: only its outer skin (the faces that look up) gets a back,
+                    # or the frame's copy would come up through the skin
+                    up = np.repeat(c.N.reshape(-1, 3, 3)[:, :, 1].mean(axis=1) > 0.25, 3)
+                    if not up.any():
+                        continue
+                    c = c.take(up) if not up.all() else c
+                    c.name = c.name.split('/take')[0]
                 k = c.take(np.arange(len(c.P)).reshape(-1, 3)[:, ::-1].ravel())
                 k.P = k.P - (np.array([side * 0.006, 0, 0]) if door else k.N * 0.006)
                 k.N, k.C, k.role, k.part = -k.N, np.tile(np.array([0.004, 0.004, 0.005]), (len(k.P), 1)), 'trim', part
@@ -1411,7 +1430,7 @@ def build(cid):
         ring_tyres(chunks, recipe['tyreRing'])
     rest, wheel, info = split_wheels(chunks)
     if recipe.get('hubCap'):
-        hub_cap(wheel, recipe['hubCap'])
+        hub_cap(wheel, recipe['hubCap'], recipe.get('hubCapColor'))
     dims = measure(rest, info)
     for c in rest:
         if c.role in LAMP:
@@ -1438,10 +1457,12 @@ def build(cid):
             for layer in BODY_LAYERS:
                 if layer not in BUDGET[lod]:
                     continue
-                cs = [c for c in rest if ROLE_LAYER[c.role] == layer and (c.part == part or (lod > 0 and c.part not in bays)) and not (lod == 2 and c.name == 'liners')]
+                cs = [c for c in rest if ROLE_LAYER[c.role] == layer and (c.part == part or (lod > 0 and c.part not in bays)) and not (lod == 2 and c.name == 'liners')
+                      and not (lod > 0 and recipe.get('farInner') is False and c.name.endswith('/inner'))]
                 if not cs:
                     continue
-                share = BUDGET[lod][layer] if not part else recipe.get('partBudget', {}).get(part, {}).get(layer, max(600, BUDGET[lod][layer] // 6))
+                base = recipe.get('budget', {}).get(layer, BUDGET[lod][layer]) if lod == 0 else BUDGET[lod][layer]
+                share = base if not part else recipe.get('partBudget', {}).get(part, {}).get(layer, max(600, base // 6))
                 r = build_layer(cs, share, MIN_PIECE[lod])
                 if r is None:
                     continue
