@@ -194,7 +194,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'sierra', make: 'Kessler', model: 'Sierra Turbo', class: 'suv', price: 145000,
     blurb: 'A sports car on stilts: twin-turbo V8, air suspension and a light bar across the tail.',
-    shape: body('suv', 4.93, 1.98, 1.7, 2.9, 0.4, { cabinFront: 1.165, cabinRear: -2.1, windshield: 0.78, fastback: 0.45, hood: 1.06, nose: 0.9, belt: 1.13, deck: 1.12, tail: 1.08, roofWidth: 0.74, squareness: 0.27, style: { front: 'intake', head: 'slim', rear: 'bar', brightTrim: false, exhaust: 2, rails: false, louvres: false, skirts: false, diffuser: false, spoiler: 2, splitter: false } }),
+    shape: body('suv', 4.942, 1.985, 1.595, 2.899, 0.378, { baked: 'cayenne', frontAxle: 1.453, rearAxle: -1.446, track: 1.656, cabinFront: 1.165, cabinRear: -2.1, windshield: 0.78, fastback: 0.45, hood: 1.06, nose: 0.9, belt: 1.13, deck: 1.12, tail: 1.08, roofWidth: 0.74, squareness: 0.27, style: { front: 'intake', head: 'slim', rear: 'bar', brightTrim: false, exhaust: 2, rails: false, louvres: false, skirts: false, diffuser: false, spoiler: 2, splitter: false } }),
     spec: { mass: 2200, frontWeight: 0.54, cgHeight: 0.66, powerKw: 404, torqueNm: 770, curve: 'turbo', idleRpm: 650, redline: 6800, gears: AT8, finalDrive: 3.2, shiftTime: 0.15, drive: 'AWD', frontShare: 0.4, topSpeed: 286, mu: 1.06, brakeG: 1.05, steer: 0.58, downforce: 0.4, roll: 1.35, drift: 0.4, tc: 0.75 },
     audio: eng(8, 'V', 'twin-turbo', 650, 6800),
     traffic: { weight: 1, districts: { marina: 3, beach: 2, downtown: 1.4, industrial: 0.3 }, paints: LUXURY, customChance: 0.05 },

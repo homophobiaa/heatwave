@@ -14,6 +14,8 @@ A car is described by a recipe, scripts/vehicles/<id>.json:
     recolour [{names, x, y, z, above, color}] boxes in game space: bright corners inside one take the colour (lettering in a texture)
     bounds   optional [[x0,x1],[y0,y1],[z0,z1]] in source space: instances whose origin is outside are ignored
     credit   {name, author, licence, url, notes} copied into the manifest
+    tyreRing               optional: wheel pieces wholly outside this fraction of the wheel radius are the tyre
+                           (for sources whose tyre shares the rim's material and name)
     seat, outlets, engine  optional, copied into the manifest (game space)
 
 Roles become the layers the game renders with its own materials, so every car shares the paint
@@ -415,6 +417,29 @@ def adopt_wheel_parts(chunks):
     chunks[:] = out
 
 
+def ring_tyres(chunks, frac):
+    """for sources whose tyre shares the rim's material and name: wheel pieces lying wholly outside
+    `frac` of the wheel's radius (sidewalls, tread segments) become the tyre"""
+    wheels = [c for c in chunks if ROLE_LAYER[c.role] == 'wheel']
+    W = np.concatenate([c.P for c in wheels])
+    zmid = (W[:, 2].max() + W[:, 2].min()) / 2
+    for fx in (1, -1):
+        for fz in (1, -1):
+            w = W[((W[:, 0] > 0) == (fx > 0)) & ((W[:, 2] > zmid) == (fz > 0))]
+            lo, hi = w.min(axis=0), w.max(axis=0)
+            ctr, r = (lo + hi) / 2, ((hi[1] - lo[1]) + (hi[2] - lo[2])) / 4
+            for c in wheels:
+                if c.role != 'rim':
+                    continue
+                tc = c.P.reshape(-1, 3, 3).mean(axis=1)
+                if not (((tc[:, 0] > 0) == (fx > 0)) & ((tc[:, 2] > zmid) == (fz > 0))).all():
+                    continue
+                if np.hypot(tc[:, 1] - ctr[1], tc[:, 2] - ctr[2]).min() > frac * r:
+                    c.role = 'tyre'
+                    c.opts = {}
+                    c.C = np.tile(np.array(FLAT['tyre'], c.C.dtype), (len(c.C), 1))
+
+
 def split_wheels(chunks):
     """the four wheels by quadrant; keeps the front +X one, centred, and measures them all"""
     adopt_wheel_parts(chunks)
@@ -743,6 +768,11 @@ def assign_panels(rest, recipe):
                     ok &= m[:, 0] * side > inner - np.maximum(0, m[:, 1] - spec.get('belt', hi[1])) * spec.get('lean', 0.55)
                 else:
                     ok &= (m[:, 0] > lo[0] + spec.get('inset', 0)) & (m[:, 0] < hi[0] - spec.get('inset', 0))
+                    if spec.get('behind'):
+                        # a sloping hatch: its box would swallow the load bay, so only what lies behind this
+                        # line ([y, z] points, low to high) goes with it
+                        ln = np.array(spec['behind'], float)
+                        ok &= m[:, 2] < np.interp(m[:, 1], ln[:, 0], ln[:, 1])
                 if not ok.any():
                     continue
                 if ok.all():
@@ -1172,6 +1202,8 @@ def build(cid):
     chunks = [c for c in chunks if len(c.P)]  # an erase or assign box can take a whole chunk
     flatten(chunks, recipe)
     recolour(chunks, recipe)
+    if recipe.get('tyreRing'):
+        ring_tyres(chunks, recipe['tyreRing'])
     rest, wheel, info = split_wheels(chunks)
     dims = measure(rest, info)
     for c in rest:
