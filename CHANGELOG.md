@@ -11,6 +11,9 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Each recording plays once, near its real pitch, a few a second at most, and never stacked on a burble run. The engine dips for a moment under a big bang and the bangs skip the mix compressor, so nothing clips or pumps.
 - Exhaust flames fire on the same events, including each pop inside a recorded run.
 - The engine sound itself is unchanged.
+- Extreme is extreme now. A straight pipe on the top overrun map plays a recorded burble run on every hard lift, chains more runs while the overrun lasts, fires cracks and bangs over them about ten times a second, and lets off a volley on every downshift. Lower settings stay progressively calmer, down to an occasional soft pop on the factory setup.
+- Every recording is matched to the same perceived loudness, so no backfire is barely audible next to another. Backfires are timed on the audio clock instead of once per frame, so they stay regular at low frame rates.
+- Flames at the Extreme setting are longer and wider, and every backfire lights at least one pipe.
 
 ### Real cars
 - Cars can now be real 3D models instead of shapes drawn in code. The first one is the AMW R1 Coupé: proper panels, lights with projector lenses, a modelled cabin and real alloy wheels. It drives, crashes, dents, parks and shows up in traffic like every other car.

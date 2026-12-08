@@ -8,6 +8,10 @@ docs/ASSET_CREDITS.md) into the banks the game plays on the overrun:
     bf_burble  rolling runs of pops, as recorded; the manifest lists each pop's time so the
                flames can follow them
 
+Every slice is brought to the same perceived loudness (the loudest 30 ms, low rumble discounted)
+and then held under the ceiling by an offline look-ahead limiter, which turns a peak down before it
+arrives instead of clipping it: quiet recordings come up to the loud ones and none distorts.
+
 Nothing here is synthesised: every slot is a slice of a recording, high-passed at 35 Hz, given a
 4 dB low shelf (small open-air microphones lose the weight of a bang), faded at the ends and
 peak-levelled, so the game can play them without any equaliser of its own. The raw files are fetched into scripts/.cache/backfire/raw/<id>.mp3
@@ -37,6 +41,8 @@ SOURCES = {
     '719206': ('Boosted Bang', None),
     '385935': ('S012_Engine_Backfire_Mono', None),
     '564375': ('Lamborghini Sounds', None),
+    '789670': ('Start-Rev-Stop_Bckfre_AMGSLS', None),
+    '315859': ('backfire backfire explosion', None),
 }
 
 # single events: (source, time of the onset in seconds, longest slice to keep)
@@ -48,7 +54,8 @@ CRACKS = [('797835', t, 0.2) for t in (1.576, 1.775, 2.182, 5.282)] + \
          [('457733', t, 0.22) for t in (66.543, 72.014, 79.574, 73.896)] + \
          [('446101', 0.0, 0.4)]
 BANGS = [('675723', t, 0.9) for t in (0.030, 1.826, 4.009)] + \
-        [('105351', None, 0.9), ('577252', 0.065, 0.6), ('719206', None, 0.7), ('385935', 0.210, 0.3), ('564375', 5.479, 0.5)]
+        [('105351', None, 0.9), ('577252', 0.065, 0.6), ('719206', None, 0.7), ('385935', 0.210, 0.3), ('564375', 5.479, 0.5),
+         ('789670', 0.988, 0.5), ('315859', 1.011, 0.6), ('315859', 2.540, 0.21), ('315859', 4.498, 0.2)]
 # rolling runs: (source, start, end)
 BURBLES = [('797835', 1.08, 3.12), ('797835', 4.41, 5.62), ('797835', 6.72, 8.02),
            ('457733', 66.29, 67.0), ('457733', 68.19, 68.62), ('457733', 75.35, 76.05), ('457733', 79.25, 79.75),
@@ -65,6 +72,38 @@ def shelf(a, f0=150.0, db=4.0):
     b = [A * ((A + 1) - (A - 1) * cs + k), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - k)]
     d = [(A + 1) + (A - 1) * cs + k, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - k]
     return lfilter(np.array(b) / d[0], np.array(d) / d[0], a).astype(np.float32)
+
+
+WT = butter(1, 120, 'hp', fs=SR, output='sos')
+CEIL = 0.95
+
+
+def loud(c):
+    """perceived punch: the loudest 30 ms RMS, with the rumble under 120 Hz discounted"""
+    w = sosfiltfilt(WT, c)
+    n = int(0.03 * SR)
+    return float(np.sqrt(np.convolve(w * w, np.ones(n) / n, mode='same').max()) + 1e-9)
+
+
+def limit(c, ceil=CEIL):
+    """offline look-ahead limiter: the gain dips smoothly around each peak (3 ms either side)"""
+    need = np.minimum(1.0, ceil / (np.abs(c) + 1e-9))
+    h = int(0.003 * SR)
+    pad = np.pad(need, h, mode='edge')
+    g = np.lib.stride_tricks.sliding_window_view(pad, 2 * h + 1).min(axis=1)
+    k = np.hanning(h | 1); k /= k.sum()
+    g = np.minimum(np.convolve(np.pad(g, len(k) // 2, mode='edge'), k, mode='valid')[:len(c)], need)
+    return (c * g).astype(np.float32)
+
+
+def master(clips, target, most=7.0):
+    """same loudness for every clip, limiting the peaky ones by at most `most` dB"""
+    out = []
+    for c in clips:
+        g = target / loud(c)
+        g = min(g, CEIL / np.abs(c).max() * 10 ** (most / 20))
+        out.append(limit(c * g))
+    return out
 
 
 def src(sid):
@@ -110,7 +149,7 @@ def single(sid, t, longest):
     # the tail fades over its last 45 %: the bang's own decay stays, the engine behind it goes
     k = int(n * 0.45)
     c[-k:] *= np.linspace(1, 0, k) ** 1.5
-    return c / np.abs(c).max() * 0.89
+    return c / np.abs(c).max()
 
 
 def run(sid, t0, t1):
@@ -120,7 +159,9 @@ def run(sid, t0, t1):
     c[:f] *= np.linspace(0, 1, f)
     k = int(0.09 * SR)
     c[-k:] *= np.linspace(1, 0, k)
-    c = c / np.abs(c).max() * 0.89
+    # level the run on its typical pop, not its single loudest one, then limit the few that stick out
+    pk = np.sort(np.abs(c))[-int(0.004 * len(c)):].mean()
+    c = limit(c * min(0.8 / pk, CEIL / np.abs(c).max() * 2.5))
     # the pops inside it, for the flames: [seconds, strength 0..1]
     n = int(SR * 0.002)
     e = np.convolve(np.abs(c), np.ones(n) / n, mode='same')
@@ -131,7 +172,7 @@ def run(sid, t0, t1):
     ev, last = [], -10 ** 9
     for i in idx:
         if i - last > int(0.05 * SR):
-            ev.append([round(float(i / SR), 3), round(float(min(1, np.abs(c[i:i + 900]).max() / 0.89)), 2)])
+            ev.append([round(float(i / SR), 3), round(float(min(1, np.abs(c[i:i + 900]).max() / CEIL)), 2)])
         last = i
     return c, ev
 
@@ -163,9 +204,15 @@ def main():
     if '--fetch' in sys.argv:
         fetch()
     M = {}
-    M['bf_pop'] = bank('bf_pop', [single(*e) for e in POPS], 0.2)
-    M['bf_crack'] = bank('bf_crack', [single(*e) for e in CRACKS], 0.4)
-    M['bf_bang'] = bank('bf_bang', [single(*e) for e in BANGS], 0.9)
+    sets = {'bf_pop': [single(*e) for e in POPS], 'bf_crack': [single(*e) for e in CRACKS], 'bf_bang': [single(*e) for e in BANGS]}
+    # one loudness target per kind: what its louder clips reach at the ceiling
+    for name, slot in (('bf_pop', 0.2), ('bf_crack', 0.4), ('bf_bang', 0.9)):
+        clips = sets[name]
+        target = float(np.percentile([loud(c) * CEIL for c in clips], 75))
+        clips = master(clips, target)
+        M[name] = bank(name, clips, slot)
+        ls = [20 * np.log10(loud(c)) for c in clips]
+        print(f'{name}: loudness {min(ls):.1f} .. {max(ls):.1f} dB, peak {max(np.abs(c).max() for c in clips):.2f}')
     runs = [run(*e) for e in BURBLES]
     slot = round(max(len(c) for c, _ in runs) / SR + 0.02, 2)
     M['bf_burble'] = bank('bf_burble', [c for c, _ in runs], slot)

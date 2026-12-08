@@ -1,6 +1,6 @@
 import type { EngineAudio } from '../vehicles/VehicleDef';
 import type { SurfaceType } from '../world/roads/RoadNetwork';
-import { AUDIO_CONFIG } from '../config';
+import { AUDIO_CONFIG, BACKFIRE_CONFIG } from '../config';
 import { Ambience } from './ambience';
 import { EngineVoice, engineVoice, loadEngineWorklet, OVERRUN_MAP, type EngineTune } from './engineSynth';
 import { Backfire } from './Backfire';
@@ -96,7 +96,7 @@ export class AudioSystem {
   private thrPeak = 0;
   private lifted = false;
   /** exhaust temperature 0..1: rises under load, cools slowly; a cold pipe barely pops */
-  private exHeat = 0.15;
+  private exHeat = 0.3;
   /** backfire path: perspective filter, level, reverb send and a slapback off the buildings */
   private bfLP!: BiquadFilterNode;
   private bfOut!: GainNode;
@@ -124,8 +124,11 @@ export class AudioSystem {
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.2;
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
-    this.master.connect(comp).connect(lim).connect(ctx.destination);
-    this.out = lim;
+    // a decibel of headroom after the limiter: it is fast, not a brick wall, and stacked transients
+    // (a bang over a burble run) could otherwise touch full scale
+    const trim = ctx.createGain(); trim.gain.value = 0.89;
+    this.master.connect(comp).connect(lim).connect(trim).connect(ctx.destination);
+    this.out = trim;
     this.busEngine = ctx.createGain(); this.busFx = ctx.createGain(); this.busAmb = ctx.createGain(); this.busMusic = ctx.createGain();
     // cabin: the engine and road heard through the bulkhead
     this.cabinLP = ctx.createBiquadFilter(); this.cabinLP.type = 'lowpass'; this.cabinLP.frequency.value = 20000; this.cabinLP.Q.value = 0.5;
@@ -159,11 +162,15 @@ export class AudioSystem {
     // backfires bypass the engine's cabin filter: they get their own perspective filter, a much
     // bigger share of the room's reverb than the engine, and outdoors two echoes off the street
     this.bfLP = ctx.createBiquadFilter(); this.bfLP.type = 'lowpass'; this.bfLP.frequency.value = 20000; this.bfLP.Q.value = 0.6;
-    this.bfOut = ctx.createGain(); this.bfOut.gain.value = 0.8;
+    this.bfOut = ctx.createGain(); this.bfOut.gain.value = BACKFIRE_CONFIG.bus;
     this.bfSend = ctx.createGain(); this.bfSend.gain.value = 0.3;
     this.bfEcho = ctx.createGain(); this.bfEcho.gain.value = 0;
     // straight to the limiter, past the glue compressor: a bang must not pump the whole mix
-    this.bfLP.connect(this.bfOut).connect(lim);
+    // Their own limiter (it looks a few ms ahead) only works when several land on top of each
+    // other; a single recording peaks under its threshold and passes untouched
+    const bfLim = ctx.createDynamicsCompressor();
+    bfLim.threshold.value = -1; bfLim.knee.value = 0; bfLim.ratio.value = 20; bfLim.attack.value = 0.001; bfLim.release.value = 0.05;
+    this.bfLP.connect(this.bfOut).connect(bfLim).connect(lim);
     this.bfOut.connect(this.bfSend).connect(this.verb.input);
     for (const [time, gain, cut] of [[0.115, 1, 1700], [0.27, 0.5, 1000]]) {
       const d = ctx.createDelay(0.5); d.delayTime.value = time;
@@ -180,8 +187,8 @@ export class AudioSystem {
     this.backfire.onFallback = (f) => this.pop(0.3 * f, 150 + Math.random() * 250);
     this.backfire.onDuck = (when, g) => {
       const d = this.engDuck.gain;
-      d.setTargetAtTime(1 - 0.45 * Math.min(1, g), when, 0.004);
-      d.setTargetAtTime(1, when + 0.05, 0.07);
+      d.setTargetAtTime(1 - BACKFIRE_CONFIG.duck * Math.min(1, g), when, 0.004);
+      d.setTargetAtTime(1, when + BACKFIRE_CONFIG.duckHold, 0.09);
     };
     this.traffic = new TrafficVoices(ctx, this.busAmb, this.noiseBuf);
     this.ambience = new Ambience(ctx, this.banks, this.busAmb, this.busMusic, this.noiseBuf, this.verb.input);
@@ -423,7 +430,7 @@ export class AudioSystem {
     if (load > 0.3) this.lifted = false;
     if (!elec && on && map.rate > 0) {
       // the harder the pull before the lift, the more fuel is left to burn
-      if (lift && rpmN > 0.3) {
+      if (lift && rpmN > 0.22) {
         const str = (0.55 + 0.45 * rpmN) * (0.6 + 0.4 * Math.min(1, this.thrPeak));
         this.burble = Math.max(this.burble, str);
         this.backfire.lift(str, this.exHeat, t);
@@ -431,16 +438,17 @@ export class AudioSystem {
       if (gear < this.lastGear && gear > 0 && load < 0.3) {
         this.burble = Math.max(this.burble, 0.9);
         // the rev-match blip on a downshift ends in a bang on the sportier maps
-        if ((tune.overrun ?? 1) >= 2 && rpmN > 0.35) this.backfire.shot(0.4 + 0.2 * map.loud, t);
+        if ((tune.overrun ?? 1) >= 2 && rpmN > 0.25) this.backfire.shot(Math.min(1, 0.45 + 0.4 * map.loud), t, true);
       }
       if (load > 0.2) this.burble = 0;
       this.burble *= Math.exp(-p.dt / Math.max(0.05, map.hold * (0.6 + 0.6 * rpmN)));
     } else this.burble = 0;
-    const steady = load < 0.06 ? 0.25 * rpmN * rpmN : 0;
+    const steady = load < 0.06 ? (0.2 + 0.08 * (tune.overrun ?? 1)) * rpmN * rpmN : 0;
     // exhaust temperature: a hard pull heats the pipe in a few seconds, and it cools slowly
     const hot = on && !elec ? Math.min(1, load * (0.35 + 0.9 * rpmN) + 0.3 * rpmN) : 0;
-    this.exHeat += (hot - this.exHeat) * Math.min(1, p.dt / (hot > this.exHeat ? 2.5 : 14));
-    const pops = Math.min(1, map.rate * (this.burble + steady) * (1 + 0.15 * tune.exhaust) * (0.45 + 0.55 * this.exHeat));
+    this.exHeat += (hot - this.exHeat) * Math.min(1, p.dt / (hot > this.exHeat ? 1.2 : 14));
+    // (the exhaust temperature is applied per map in Backfire, not here)
+    const pops = Math.min(1, map.rate * 1.3 * (this.burble + steady) * (1 + 0.15 * tune.exhaust));
     if (eng && !elec) {
       const key = JSON.stringify([eng, tune]);
       if (key !== this.bfKey) {
@@ -457,8 +465,8 @@ export class AudioSystem {
       // from far behind the car the highs fall away and the echoes take over
       const far = Math.max(0, Math.min(1, ((p.camDist ?? 6) - 9) / 55));
       const room = !!p.room, street = !room && p.cityAmt > 0.45;
-      this.bfLP.frequency.setTargetAtTime(p.inCar ? 2400 : 20000 * Math.pow(0.07, far), t, 0.08);
-      this.bfOut.gain.setTargetAtTime(0.8 * this.busEngine.gain.value * (p.inCar ? 0.8 : 1 - 0.45 * far), t, 0.08);
+      this.bfLP.frequency.setTargetAtTime(p.inCar ? 3600 : 20000 * Math.pow(0.07, far), t, 0.08);
+      this.bfOut.gain.setTargetAtTime(BACKFIRE_CONFIG.bus * this.busEngine.gain.value * (p.inCar ? 0.85 : 1 - 0.4 * far), t, 0.08);
       this.bfSend.gain.setTargetAtTime((room ? 0.45 : street ? 0.3 : 0.16) + 0.3 * far, t, 0.15);
       this.bfEcho.gain.setTargetAtTime(room || p.inCar ? 0 : (street ? 0.2 : 0.07) * (1 + far), t, 0.15);
     }

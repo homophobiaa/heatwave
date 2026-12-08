@@ -65,6 +65,8 @@ Recorded banks in `public/audio/` (one Ogg file per bank, listed in `manifest.js
 | `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Backfire" by JustInvoke](https://freesound.org/s/446101/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY 4.0 |
 | `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Boosted Bang" by moodyfingers](https://freesound.org/s/719206/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY 4.0 |
 | `bf_pop`, `bf_crack`, `bf_bang`, `bf_burble` | [Freesound: "Lamborghini Sounds" by JaimeLopes](https://freesound.org/s/564375/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY 4.0 |
+| `bf_bang` | [Freesound: "Start-Rev-Stop_Bckfre_AMGSLS_32bit" by whillsway](https://freesound.org/s/789670/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY-NC 4.0 (Heatwave is non-commercial; remove these two if that ever changes) |
+| `bf_bang` | [Freesound: "backfire backfire explosion" by bevibeldesign](https://freesound.org/s/315859/) (slices cut, filtered and levelled by `scripts/build_backfire.py`) | CC BY-NC 4.0 (Heatwave is non-commercial; remove these two if that ever changes) |
 
 Not used: an OpenGameArt gunshot pack tagged CC0 whose bundled licence file says CC-BY 3.0; gunshots stay synthesised. Engine sounds, turbo, supercharger, electric drive, tyres, wind, horn, club music and room tones are synthesised. The game runs without any of these files: every bank has a synthesised fallback.
 

@@ -482,7 +482,7 @@ export const EXHAUST_FX = {
     { threshold: 0.75, life: 0.06, length: 0.2, width: 0.1 },
     { threshold: 0.5, life: 0.08, length: 0.34, width: 0.14 },
     { threshold: 0.3, life: 0.1, length: 0.5, width: 0.18 },
-    { threshold: 0.12, life: 0.13, length: 0.7, width: 0.22 },
+    { threshold: 0.1, life: 0.16, length: 1.0, width: 0.27 },
   ],
 };
 
@@ -568,23 +568,37 @@ export const CRASH_CONFIG = {
   damagePerMs: 2.2,
 };
 
-/** recorded exhaust backfires (src/audio/Backfire.ts); the arrays are per exhaust system or overrun map, 0..4 */
+/**
+ * Recorded exhaust backfires (src/audio/Backfire.ts). The arrays are per exhaust system or per
+ * overrun map, 0..4. The top of each is meant to be wild: a straight pipe on the full map is a
+ * heavily tuned car, not a factory one.
+ */
 export const BACKFIRE_CONFIG = {
   /** muffler low-pass per exhaust (Hz): factory swallows the crack, a straight pipe is open */
-  muffle: [1500, 2800, 5000, 9000, 18000],
+  muffle: [1500, 2800, 5000, 9500, 20000],
   /** how often a pop is one of the sharp cracks, per exhaust */
-  crack: [0.05, 0.2, 0.4, 0.65, 0.9],
-  /** how readily a pop grows into a full bang, per overrun map */
-  mapBig: [0, 0.12, 0.45, 0.8, 1.15],
-  /** chance a hard lift plays a whole recorded run of burble, per overrun map */
-  runChance: [0, 0, 0.35, 0.6, 0.85],
-  /** single backfires a second: at the faintest burble, and added by a full one */
-  rateMin: 1.2,
-  rateSpan: 7.5,
+  crack: [0.05, 0.2, 0.4, 0.6, 0.8],
+  /** per map: chance a single is a full bang (scaled by how open the exhaust is) */
+  mapBig: [0, 0.04, 0.14, 0.28, 0.42],
+  /** per map: chance a hard lift plays a whole recorded run of burble, and that another follows it */
+  runChance: [0, 0, 0.55, 0.9, 1],
+  runChain: [0, 0, 0.25, 0.6, 0.9],
+  /** per map: single backfires a second at full burble */
+  rate: [0, 2.5, 5, 9, 15],
+  /** per map: the smallest a backfire gets (0..1): the wild maps have no quiet ones */
+  floor: [0, 0.25, 0.4, 0.6, 0.8],
+  /** per map: how much a cold exhaust holds the backfires down (1 = fully) */
+  heatNeed: [1, 0.8, 0.6, 0.35, 0.15],
+  /** per map: backfires in the volley after a downshift */
+  volley: [0, 0, 2, 4, 7],
   /** the `bang` size (engineSynth) that plays at full level */
-  loudFull: 2.2,
-  /** playback level per kind (the recordings are peak-levelled) */
-  gain: { pop: 0.5, crack: 0.75, bang: 1 },
+  loudFull: 2.1,
+  /** playback level per kind (the recordings are loudness-matched and peak at 0.95) */
+  gain: { pop: 0.7, crack: 0.9, bang: 1, burble: 0.95 },
+  /** bus level, and how far the engine steps back under a full-level bang (0..1) and for how long (s) */
+  bus: 1,
+  duck: 0.6,
+  duckHold: 0.07,
 };
 
 /** audio mix: voice limits, distances and levels for the sample banks and spatial voices */

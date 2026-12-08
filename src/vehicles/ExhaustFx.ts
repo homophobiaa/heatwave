@@ -199,10 +199,12 @@ export class ExhaustFlames {
     const L = EXHAUST_FX.flames[level];
     const s = strength * (1 + 0.12 * exhaust);
     if (s < L.threshold) return;
-    const k = Math.min(1.6, (s - L.threshold) / (1 - L.threshold) * 0.6 + 0.5) * this.amount;
-    for (const f of this.flames) {
-      // pipes rarely flame in perfect unison
-      if (f.age < f.life * 0.5 && Math.random() < 0.5) continue;
+    const k = Math.min(2, (s - L.threshold) / (1 - L.threshold) * 0.6 + 0.5) * this.amount;
+    // pipes rarely flame in perfect unison, but every bang lights at least one
+    const sure = Math.floor(Math.random() * this.flames.length);
+    for (let i = 0; i < this.flames.length; i++) {
+      const f = this.flames[i];
+      if (i !== sure && f.age < f.life * 0.5 && Math.random() < 0.35) continue;
       f.age = -Math.random() * 0.012;
       f.life = L.life * (0.75 + 0.5 * Math.random()) * (0.7 + 0.3 * k);
       f.len = L.length * k * (0.75 + 0.5 * Math.random()) * (1 + 0.08 * exhaust);
