@@ -26,6 +26,8 @@ export interface AudioFrame {
   clubDist?: number;
   /** how fast the car body slid along something this frame (m/s) */
   scrape?: number;
+  /** distance from the camera to the car's tailpipes (m) */
+  camDist?: number;
 }
 
 const ROOM_SPACE: Record<string, SpaceId> = {
@@ -93,6 +95,13 @@ export class AudioSystem {
   private burble = 0;
   private thrPeak = 0;
   private lifted = false;
+  /** exhaust temperature 0..1: rises under load, cools slowly; a cold pipe barely pops */
+  private exHeat = 0.15;
+  /** backfire path: perspective filter, level, reverb send and a slapback off the buildings */
+  private bfLP!: BiquadFilterNode;
+  private bfOut!: GainNode;
+  private bfSend!: GainNode;
+  private bfEcho!: GainNode;
   /** called with each exhaust bang's strength as it happens (the game lights flames from it) */
   onBang: ((s: number) => void) | null = null;
   private engineWasOn = false;
@@ -141,6 +150,21 @@ export class AudioSystem {
 
     this.engGain = ctx.createGain(); this.engGain.gain.value = 0.55;
     this.engGain.connect(this.busEngine);
+    // backfires bypass the engine's cabin filter: they get their own perspective filter, a much
+    // bigger share of the room's reverb than the engine, and outdoors two echoes off the street
+    this.bfLP = ctx.createBiquadFilter(); this.bfLP.type = 'lowpass'; this.bfLP.frequency.value = 20000; this.bfLP.Q.value = 0.6;
+    this.bfOut = ctx.createGain(); this.bfOut.gain.value = 0.9;
+    this.bfSend = ctx.createGain(); this.bfSend.gain.value = 0.3;
+    this.bfEcho = ctx.createGain(); this.bfEcho.gain.value = 0;
+    this.bfLP.connect(this.bfOut).connect(this.master);
+    this.bfOut.connect(this.bfSend).connect(this.verb.input);
+    for (const [time, gain, cut] of [[0.115, 1, 1700], [0.27, 0.5, 1000]]) {
+      const d = ctx.createDelay(0.5); d.delayTime.value = time;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut;
+      const g = ctx.createGain(); g.gain.value = gain;
+      this.bfOut.connect(d).connect(f).connect(g).connect(this.bfEcho);
+    }
+    this.bfEcho.connect(this.master);
     this.buildLegacyEngine();
     this.buildLayers();
     this.banks = new SampleBanks(ctx);
@@ -323,7 +347,8 @@ export class AudioSystem {
       if (key !== this.voiceKey) {
         this.voice?.dispose();
         this.voice = new EngineVoice(ctx, engineVoice(eng, tune));
-        this.voice.node.connect(this.engGain);
+        this.voice.node.connect(this.engGain, 0);
+        this.voice.node.connect(this.bfLP, 1);
         this.voice.onBang((s) => this.onBang?.(s));
         this.voiceKey = key;
       }
@@ -384,15 +409,34 @@ export class AudioSystem {
     if (lift) this.lifted = true;
     if (load > 0.3) this.lifted = false;
     if (!elec && on && map.rate > 0) {
-      if (lift && rpmN > 0.3) this.burble = Math.max(this.burble, 0.55 + 0.45 * rpmN);
-      if (gear < this.lastGear && gear > 0 && load < 0.3) this.burble = Math.max(this.burble, 0.9);
+      // the harder the pull before the lift, the more fuel is left to burn
+      if (lift && rpmN > 0.3) this.burble = Math.max(this.burble, (0.55 + 0.45 * rpmN) * (0.6 + 0.4 * Math.min(1, this.thrPeak)));
+      if (gear < this.lastGear && gear > 0 && load < 0.3) {
+        this.burble = Math.max(this.burble, 0.9);
+        // the rev-match blip on a downshift ends in a bang on the sportier maps
+        if ((tune.overrun ?? 1) >= 2 && rpmN > 0.35 && this.voice && this.worklet) this.voice.shot(0.4 + 0.2 * map.loud);
+      }
       if (load > 0.2) this.burble = 0;
       this.burble *= Math.exp(-p.dt / Math.max(0.05, map.hold * (0.6 + 0.6 * rpmN)));
     } else this.burble = 0;
     const steady = load < 0.06 ? 0.25 * rpmN * rpmN : 0;
-    const pops = Math.min(1, map.rate * (this.burble + steady) * (1 + 0.15 * tune.exhaust));
+    // exhaust temperature: a hard pull heats the pipe in a few seconds, and it cools slowly
+    const hot = on && !elec ? Math.min(1, load * (0.35 + 0.9 * rpmN) + 0.3 * rpmN) : 0;
+    this.exHeat += (hot - this.exHeat) * Math.min(1, p.dt / (hot > this.exHeat ? 2.5 : 14));
+    const pops = Math.min(1, map.rate * (this.burble + steady) * (1 + 0.15 * tune.exhaust) * (0.45 + 0.55 * this.exHeat));
     if (this.voice && this.worklet) {
       this.voice.param('pops').setTargetAtTime(elec || !on ? 0 : pops, t, 0.02);
+      this.voice.param('heat').setTargetAtTime(this.exHeat, t, 0.1);
+    }
+    {
+      // perspective: in the cabin the crack is dulled but the thump comes through the floor;
+      // from far behind the car the highs fall away and the echoes take over
+      const far = Math.max(0, Math.min(1, ((p.camDist ?? 6) - 9) / 55));
+      const room = !!p.room, street = !room && p.cityAmt > 0.45;
+      this.bfLP.frequency.setTargetAtTime(p.inCar ? 2400 : 20000 * Math.pow(0.07, far), t, 0.08);
+      this.bfOut.gain.setTargetAtTime(0.9 * this.busEngine.gain.value * (p.inCar ? 0.8 : 1 - 0.45 * far), t, 0.08);
+      this.bfSend.gain.setTargetAtTime((room ? 0.45 : street ? 0.3 : 0.16) + 0.3 * far, t, 0.15);
+      this.bfEcho.gain.setTargetAtTime(room || p.inCar ? 0 : (street ? 0.2 : 0.07) * (1 + far), t, 0.15);
     }
     // gear changes: an upshift under power cuts the ignition for a moment - a sharp crack
     if (!elec && on && gear > this.lastGear && this.lastGear > 0 && this.lastThrottle > 0.4) {

@@ -1403,6 +1403,7 @@ export class Game {
       gear: this.car.gear, surface: this.car.surface.type, tune: { engine: this.visual.perf.engine, turbo: this.visual.perf.turbo, exhaust: this.visual.perf.exhaust ?? 0, overrun: this.visual.perf.overrun ?? 1 },
       night: GLOBAL_UNIFORMS.uNight.value, room: this.garageAt ? 'garage' : this.indoor?.kind ?? null, inCar: this.started && !this.onFoot && this.chase.mode >= 3,
       clubDist: this.clubDistance(P.x, P.z), scrape: this.onFoot ? 0 : this.car.scrape,
+      camDist: this.camera.position.distanceTo(this.visual.root.position),
     });
     this.car.scrape = 0;
     this.footsteps(dt);
