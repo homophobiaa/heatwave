@@ -307,7 +307,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'porter', make: 'Halvorsen', model: 'Porter Van', class: 'utility', price: 42000,
     blurb: 'A tall, long work van. Ladders on the roof, tools in the back, surprisingly tidy to drive.',
-    shape: body('suv', 5.53, 2.06, 2.5, 3.3, 0.38, { cabinFront: 1.915, cabinRear: -2.72, windshield: 0.9, fastback: 0.06, hood: 1.18, nose: 0.98, belt: 1.24, deck: 1.24, tail: 1.2, roofWidth: 0.92, squareness: 0.1, frontTaper: 0.12, rearTaper: 0.02, sill: 0.42, panel: 0.07, style: { front: 'chrome', head: 'slim', rear: 'vertical', brightTrim: false, exhaust: 1, rails: true, doors: 2 } }),
+    shape: body('suv', 6.711, 2.09, 2.8, 4.383, 0.395, { baked: 'sprinter', frontAxle: 2.359, rearAxle: -2.024, track: 1.773, cabinFront: 2.35, cabinRear: -3.31, windshield: 0.9, fastback: 0.06, hood: 1.18, nose: 0.98, belt: 1.24, deck: 1.24, tail: 1.2, roofWidth: 0.92, squareness: 0.1, frontTaper: 0.12, rearTaper: 0.02, sill: 0.42, panel: 0.07, style: { front: 'chrome', head: 'slim', rear: 'vertical', brightTrim: false, exhaust: 1, rails: true, doors: 2 } }),
     spec: { mass: 2300, frontWeight: 0.55, cgHeight: 0.9, powerKw: 125, torqueNm: 405, curve: 'turbo', idleRpm: 750, redline: 4500, gears: AT10, finalDrive: 3.73, shiftTime: 0.25, drive: 'RWD', topSpeed: 160, mu: 0.92, brakeG: 0.8, steer: 0.55, downforce: 0.1, roll: 2.2, drift: 0.4, tc: 0.85 },
     audio: eng(4, 'I', 'turbo', 750, 4500),
     traffic: { weight: 4, districts: { industrial: 3, downtown: 1.5, residential: 0.8, beach: 0.5 }, paints: [WHITE, WHITE, WHITE, SILVER, 0x1d3f8f, RED, GREY], customChance: 0 },

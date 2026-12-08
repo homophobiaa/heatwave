@@ -196,6 +196,9 @@ export const CAMERA_CONFIG = {
     // first person from the driver's seat (placed from the car's own cabin, see FirstPerson.ts)
     { name: 'Cockpit', distance: 0, height: 0, lookHeight: 0 },
   ],
+  /** vehicles longer than 2 x halfLength or taller than roof (m): metres further back per metre of extra half length
+   *  and of extra roof, and how much higher the camera and its aim go per metre of extra roof */
+  big: { halfLength: 2.6, roof: 1.9, back: 1.5, backPerRoof: 1.2, up: 0.75, look: 0.35 },
   baseFov: 62,
   maxFovBoost: 18,
   fovSpeedRef: 80,
@@ -243,7 +246,7 @@ export const FP_CONFIG = {
   gaugeAim: 0.075,
   gaugeBakedScale: 0.8,
   /** baked cabins whose instrument display was measured: the gauges' centre (m) and lean (rad) */
-  gaugeAt: { g80: { pos: [0.382, 0.945, 0.555], lean: 0 }, ioniq5n: { pos: [0.39, 0.985, 0.7], lean: 0 }, mustang: { pos: [0.372, 0.985, 0.474], lean: 0 }, rs6: { pos: [0.381, 0.955, 0.73], lean: 0.2 }, huracan: { pos: [0.366, 0.76, 0.618], lean: 0.42 }, charger: { pos: [0.386, 0.955, 0.598], lean: 0.32 }, raptor: { pos: [0.465, 1.49, 1.215], lean: 0 }, c8: { pos: [0.355, 0.83, 0.575], lean: 0.35 }, escalade: { pos: [0.455, 1.385, 0.865], lean: 0 }, camaro: { pos: [0.375, 0.9, 0.53], lean: 0.15 }, cayenne: { pos: [0.395, 1.105, 0.6], lean: 0 }, golf: { pos: [0.352, 0.95, 0.585], lean: 0.1 }, pista: { pos: [0.35, 0.765, 0.575], lean: 0.2 }, m720: { pos: [0.32, 0.8, 0.64], lean: 0.1 }, agera: { pos: [0.311, 0.765, 0.565], lean: 0.1 }, chiron: { pos: [0.39, 0.81, 0.79], lean: 0.3 }, rangerover: { pos: [0.423, 1.305, 0.73], lean: 0 }, camry: { pos: [0.352, 0.895, 0.8], lean: 0.5 }, w222: { pos: [0.365, 0.955, 0.722], lean: 0.1 }, e39: { pos: [0.378, 0.945, 0.675], lean: 0.1 }, plaid: { pos: [0.372, 0.955, 0.65], lean: 0 }, m3e46: { pos: [0.32, 0.932, 0.572], lean: 0.18 }, m3e36: { pos: [0.352, 0.925, 0.612], lean: 0.1 } } as Record<string, { pos: [number, number, number]; lean: number }>,
+  gaugeAt: { g80: { pos: [0.382, 0.945, 0.555], lean: 0 }, ioniq5n: { pos: [0.39, 0.985, 0.7], lean: 0 }, mustang: { pos: [0.372, 0.985, 0.474], lean: 0 }, rs6: { pos: [0.381, 0.955, 0.73], lean: 0.2 }, huracan: { pos: [0.366, 0.76, 0.618], lean: 0.42 }, charger: { pos: [0.386, 0.955, 0.598], lean: 0.32 }, raptor: { pos: [0.465, 1.49, 1.215], lean: 0 }, c8: { pos: [0.355, 0.83, 0.575], lean: 0.35 }, escalade: { pos: [0.455, 1.385, 0.865], lean: 0 }, camaro: { pos: [0.375, 0.9, 0.53], lean: 0.15 }, cayenne: { pos: [0.395, 1.105, 0.6], lean: 0 }, golf: { pos: [0.352, 0.95, 0.585], lean: 0.1 }, pista: { pos: [0.35, 0.765, 0.575], lean: 0.2 }, m720: { pos: [0.32, 0.8, 0.64], lean: 0.1 }, agera: { pos: [0.311, 0.765, 0.565], lean: 0.1 }, chiron: { pos: [0.39, 0.81, 0.79], lean: 0.3 }, rangerover: { pos: [0.423, 1.305, 0.73], lean: 0 }, camry: { pos: [0.352, 0.895, 0.8], lean: 0.5 }, w222: { pos: [0.365, 0.955, 0.722], lean: 0.1 }, e39: { pos: [0.378, 0.945, 0.675], lean: 0.1 }, plaid: { pos: [0.372, 0.955, 0.65], lean: 0 }, m3e46: { pos: [0.32, 0.932, 0.572], lean: 0.18 }, m3e36: { pos: [0.352, 0.925, 0.612], lean: 0.1 }, sprinter: { pos: [0.505, 1.52, 1.98], lean: 0.12 } } as Record<string, { pos: [number, number, number]; lean: number }>,
 };
 
 export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'rpg';
@@ -604,3 +607,6 @@ export const FACE_CONFIG = {
   gazeMax: 0.5, gazeGiveUp: 1.4,
   wanderMin: 0.4, wanderVar: 2.4, wanderYaw: 0.16, wanderPitch: 0.06,
 };
+
+/** a van's own doors: how far a sliding side door steps out and runs back (m), and how wide the cargo doors swing (rad) */
+export const VAN_DOORS = { out: 0.13, travel: 1.45, swing: 1.75 };

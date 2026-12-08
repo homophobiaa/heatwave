@@ -1351,7 +1351,7 @@ export class Game {
     if (this.started && this.onFoot && this.fpFoot) this.chase.updateFootFP(dt, { x: this.foot.x, y: this.foot.y - 0.5 * this.foot.crouchW, z: this.foot.z, speed: this.foot.speed, grounded: !this.foot.airborne }, this.weapons.aim);
     else if (this.started && this.onFoot) this.chase.updateFoot(dt, { x: this.foot.x, y: this.foot.y - 0.38 * this.foot.crouchW, z: this.foot.z, heading: this.foot.heading, speed: this.foot.speed }, Math.max(this.weapons.aim, this.melee.lockAmt * MELEE_CONFIG.holdZoom));
     else if (this.started && this.fpCar) this.chase.updateCockpit(dt, this.car, this.visual.body, this.visual.eye);
-    else if (this.started) { this.chase.nose = this.visual.shape.length / 2; this.chase.update(dt, this.car); }
+    else if (this.started) { this.chase.nose = this.visual.shape.length / 2; this.chase.tall = this.visual.shape.roof; this.chase.update(dt, this.car); }
     if (!this.fpCar && !this.fpFoot) this.chase.thirdPerson();
     if (this.world.venues.lap) this.lapCamera(dt);
     if (this.fpCar && this.cockpit) {

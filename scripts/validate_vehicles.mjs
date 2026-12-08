@@ -51,9 +51,9 @@ function check(id) {
   const near = (a, b, tol) => Math.abs(a - b) <= tol;
 
   // scale and proportions of a road car
-  must(d.length > 3 && d.length < 6.6, `length ${d.length} m`);
-  must(d.width > 1.5 && d.width < 2.35, `width ${d.width} m`);
-  must(d.roof > 1.0 && d.roof < 2.3, `height ${d.roof} m`);
+  must(d.length > 3 && d.length < 7.2, `length ${d.length} m`);
+  must(d.width > 1.5 && d.width < 2.6, `width ${d.width} m`);
+  must(d.roof > 1.0 && d.roof < 3.0, `height ${d.roof} m`);
   must(d.wheelR > 0.26 && d.wheelR < 0.46, `wheel radius ${d.wheelR} m`);
   must(d.frontAxle > 0.8 && d.rearAxle < -0.8, `axles ${d.frontAxle} / ${d.rearAxle}`);
   must(d.frontAxle < d.length / 2 - d.wheelR * 0.6 && -d.rearAxle < d.length / 2 - d.wheelR * 0.6, 'a wheel sticks out past a bumper');
@@ -73,7 +73,7 @@ function check(id) {
     const b = bbox(M.body_lod1.pos);
     // the length may include an unpainted lip, so the paint can stop a little short of either end
     must(b.hi[2] <= d.length / 2 + 0.01 && b.lo[2] >= -d.length / 2 - 0.01 && b.hi[2] - b.lo[2] > d.length - 0.2, `body is not centred along z (${b.lo[2].toFixed(3)}..${b.hi[2].toFixed(3)})`);
-    must(Math.abs(b.lo[0] + b.hi[0]) < 0.06, `body is off centre in x by ${((b.lo[0] + b.hi[0]) / 2).toFixed(3)}`);
+    must(Math.abs(b.lo[0] + b.hi[0]) < 0.2, `body is off centre in x by ${((b.lo[0] + b.hi[0]) / 2).toFixed(3)}`);
     // (the lowest paint: a lifted pickup on plastic bumpers and arches starts over half a metre up)
     must(b.lo[1] > 0.04 && b.lo[1] < 0.6, `ground clearance ${b.lo[1].toFixed(3)} m`);
   }

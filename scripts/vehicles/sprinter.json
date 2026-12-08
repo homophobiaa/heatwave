@@ -1,0 +1,534 @@
+{
+ "source": "sprinter/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 6.711,
+ "drop": "License_Plate|TailLights_Glass",
+ "rules": [
+  [
+   "[|]Tires",
+   "tyre"
+  ],
+  [
+   "[|]Black2",
+   "rim",
+   {
+    "color": "#9a9ca0"
+   }
+  ],
+  [
+   "[|]CarPaint",
+   "paint"
+  ],
+  [
+   "[|](Windows|M_2019_Mercedes_Benz_Sprinter_glass)",
+   "glass"
+  ],
+  [
+   "[|]Color_A0[67]",
+   "tail"
+  ],
+  [
+   "[|]Color_B05",
+   "indicator"
+  ],
+  [
+   "[|]Color_M02",
+   "interior",
+   {
+    "color": "#6e7074"
+   }
+  ],
+  [
+   "[|]Color_M03|details",
+   "chrome"
+  ],
+  [
+   "[|]Color_M08",
+   "interior",
+   {
+    "color": "#2a2b2d"
+   }
+  ],
+  [
+   "[|]Color_M09|[|]Interior",
+   "interior"
+  ],
+  [
+   "[|]FrontColor",
+   "interior",
+   {
+    "color": "#3a3b3d"
+   }
+  ],
+  [
+   "[|]",
+   "trim",
+   {
+    "color": "#0a0a0b"
+   }
+  ]
+ ],
+ "seat": [
+  0.5,
+  0.95,
+  1.2
+ ],
+ "eye": [
+  0.5,
+  1.82,
+  1.12
+ ],
+ "credit": {
+  "name": "2019 Mercedes-Benz Sprinter",
+  "author": "tonielpro520",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2019-mercedes-benz-sprinter-5788a290ddb5483fbbd5831aeef829a1",
+  "notes": "Badges and plates removed."
+ },
+ "erase": [
+  {
+   "names": "Black1",
+   "x": [
+    -0.11,
+    0.11
+   ],
+   "y": [
+    0.87,
+    1.09
+   ],
+   "z": [
+    3.33,
+    3.38
+   ]
+  },
+  {
+   "names": "CarPaint",
+   "x": [
+    -0.07,
+    0.07
+   ],
+   "y": [
+    1.23,
+    1.38
+   ],
+   "z": [
+    -3.37,
+    -3.3
+   ]
+  },
+  {
+   "names": "CarPaint",
+   "x": [
+    0.46,
+    0.54
+   ],
+   "y": [
+    1.53,
+    1.61
+   ],
+   "z": [
+    1.66,
+    1.7
+   ]
+  },
+  {
+   "names": "_glass",
+   "x": [
+    -0.97,
+    0.97
+   ],
+   "y": [
+    0.63,
+    1.22
+   ],
+   "z": [
+    2.73,
+    3.25
+   ]
+  },
+  {
+   "names": ".",
+   "x": [
+    -0.12,
+    0.12
+   ],
+   "y": [
+    0.86,
+    1.1
+   ],
+   "z": [
+    3.33,
+    3.43
+   ]
+  },
+  {
+   "names": ".",
+   "x": [
+    -0.1,
+    0.1
+   ],
+   "y": [
+    1.2,
+    1.41
+   ],
+   "z": [
+    -3.4,
+    -3.29
+   ]
+  },
+  {
+   "names": "CarPaint",
+   "x": [
+    -1.01,
+    -0.88
+   ],
+   "y": [
+    1.41,
+    2.25
+   ],
+   "z": [
+    -3.03,
+    -0.63
+   ]
+  }
+ ],
+ "assign": [
+  {
+   "names": ".",
+   "x": [
+    0.31,
+    0.69
+   ],
+   "y": [
+    1.39,
+    1.76
+   ],
+   "z": [
+    1.62,
+    1.81
+   ],
+   "role": "swheel"
+  },
+  {
+   "names": "CarPaint",
+   "x": [
+    -0.8,
+    0.8
+   ],
+   "y": [
+    0.8,
+    2.0
+   ],
+   "z": [
+    -3.1,
+    1.75
+   ],
+   "role": "chrome"
+  },
+  {
+   "names": "Color_M03",
+   "x": [
+    0.66,
+    0.85
+   ],
+   "y": [
+    1.02,
+    1.15
+   ],
+   "z": [
+    2.87,
+    3.13
+   ],
+   "role": "head",
+   "mirror": true
+  },
+  {
+   "names": "Color_M02",
+   "x": [
+    1.03,
+    1.2
+   ],
+   "y": [
+    1.43,
+    1.74
+   ],
+   "z": [
+    1.93,
+    2.01
+   ],
+   "role": "chrome",
+   "mirror": true
+  },
+  {
+   "names": "Color_M02",
+   "x": [
+    -0.13,
+    0.13
+   ],
+   "y": [
+    1.94,
+    2.02
+   ],
+   "z": [
+    1.8,
+    1.87
+   ],
+   "role": "chrome"
+  },
+  {
+   "names": "Black1",
+   "x": [
+    0.56,
+    1.03
+   ],
+   "y": [
+    0.33,
+    0.96
+   ],
+   "z": [
+    1.9,
+    2.85
+   ],
+   "tag": "arch",
+   "mirror": true
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "CarPaint",
+   "within": {
+    "x": [
+     -0.97,
+     0.97
+    ],
+    "y": [
+     1.1,
+     1.52
+    ],
+    "z": [
+     2.39,
+     3.37
+    ]
+   }
+  },
+  "doorR": {
+   "names": "CarPaint",
+   "within": {
+    "x": [
+     0.74,
+     1.04
+    ],
+    "y": [
+     0.32,
+     2.28
+    ],
+    "z": [
+     0.96,
+     2.19
+    ]
+   },
+   "roles": [
+    "glass",
+    "trim",
+    "chrome",
+    "interior"
+   ],
+   "inner": false,
+   "depth": 0.01,
+   "not": "/arch"
+  },
+  "doorL": {
+   "names": "CarPaint",
+   "within": {
+    "x": [
+     -1.04,
+     -0.74
+    ],
+    "y": [
+     0.32,
+     2.28
+    ],
+    "z": [
+     0.96,
+     2.19
+    ]
+   },
+   "roles": [
+    "glass",
+    "trim",
+    "chrome",
+    "interior"
+   ],
+   "inner": false,
+   "depth": 0.01,
+   "not": "/arch"
+  },
+  "doorR2": {
+   "names": "CarPaint",
+   "within": {
+    "x": [
+     0.74,
+     1.04
+    ],
+    "y": [
+     0.32,
+     2.67
+    ],
+    "z": [
+     -0.68,
+     0.945
+    ]
+   },
+   "roles": [
+    "glass",
+    "trim",
+    "chrome",
+    "interior"
+   ],
+   "inner": false,
+   "depth": 0.03
+  },
+  "doorL2": {
+   "names": "CarPaint",
+   "within": {
+    "x": [
+     -1.04,
+     -0.74
+    ],
+    "y": [
+     0.32,
+     2.67
+    ],
+    "z": [
+     -0.68,
+     0.945
+    ]
+   },
+   "roles": [
+    "glass",
+    "trim",
+    "chrome",
+    "interior"
+   ],
+   "inner": false,
+   "depth": 0.03
+  },
+  "trunkR": {
+   "names": "CarPaint",
+   "within": {
+    "x": [
+     0.0,
+     0.88
+    ],
+    "y": [
+     0.5,
+     2.64
+    ],
+    "z": [
+     -3.35,
+     -3.06
+    ]
+   },
+   "roles": [
+    "glass",
+    "trim",
+    "chrome",
+    "interior"
+   ],
+   "not": "plate"
+  },
+  "trunkL": {
+   "names": "CarPaint",
+   "within": {
+    "x": [
+     -0.88,
+     -0.0
+    ],
+    "y": [
+     0.5,
+     2.64
+    ],
+    "z": [
+     -3.35,
+     -3.06
+    ]
+   },
+   "roles": [
+    "glass",
+    "trim",
+    "chrome",
+    "interior"
+   ],
+   "not": "plate"
+  }
+ },
+ "slide": true,
+ "hubCap": 0.078,
+ "plates": [
+  {
+   "x": [
+    -0.9,
+    0.9
+   ],
+   "y": 0.664,
+   "z": [
+    -3.06,
+    0.95
+   ],
+   "color": "#3b3d40"
+  },
+  {
+   "x": [
+    -0.86,
+    0.86
+   ],
+   "y": 0.652,
+   "z": [
+    -3.3,
+    -3.06
+   ],
+   "color": "#141516"
+  },
+  {
+   "x": [
+    -0.86,
+    0.86
+   ],
+   "y": [
+    0.42,
+    0.652
+   ],
+   "z": -3.3,
+   "color": "#141516"
+  }
+ ],
+ "screen": {
+  "at": [
+   0,
+   1.615,
+   1.885
+  ],
+  "width": 0.46,
+  "height": 0.13,
+  "lean": 0.25
+ },
+ "press": [
+  {
+   "names": "CarPaint",
+   "x": [
+    -0.085,
+    0.085
+   ],
+   "y": [
+    1.225,
+    1.395
+   ],
+   "z": [
+    -3.3375,
+    -3.29
+   ],
+   "to": -3.339
+  }
+ ]
+}

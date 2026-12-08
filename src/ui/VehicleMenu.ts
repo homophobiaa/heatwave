@@ -13,8 +13,8 @@ export interface VehicleMenuHost {
 
 interface Row { label: string; value: () => string; on: () => boolean; act: () => void; dim?: boolean }
 
-const LABEL: Record<PanelName, string> = { doorR: 'Driver door', doorL: 'Passenger door', doorR2: 'Rear door, left', doorL2: 'Rear door, right', hood: 'Bonnet', trunk: 'Boot' };
-const ORDER: PanelName[] = ['doorR', 'doorL', 'doorR2', 'doorL2', 'hood', 'trunk'];
+const LABEL: Record<PanelName, string> = { doorR: 'Driver door', doorL: 'Passenger door', doorR2: 'Rear door, left', doorL2: 'Rear door, right', hood: 'Bonnet', trunk: 'Boot', trunkR: 'Cargo door, left', trunkL: 'Cargo door, right' };
+const ORDER: PanelName[] = ['doorR', 'doorL', 'doorR2', 'doorL2', 'hood', 'trunk', 'trunkR', 'trunkL'];
 
 /**
  * The vehicle interaction menu: a small list in the corner of the screen, opened from the driver's

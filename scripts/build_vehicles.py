@@ -17,10 +17,15 @@ A car is described by a recipe, scripts/vehicles/<id>.json:
     panels.hood/trunk: inner  optional true: a dark skin under a lid that is a bare outer shell
     panels.door*: clean/floor/top   optional: split triangles along the door's inner plane and keep only what lies
                            between floor and top (for a coarse welded cabin that would leave shards)
+    panels.trunkR/trunkL   a van's two cargo doors instead of a boot lid (each swings round its outer edge);
+    slide                  optional true: the second pair of side doors (doorR2/doorL2) slides back instead of swinging
     panels.door*: cut/side/xmin/cutNames   optional: for a welded shell whose shut lines are only grooves, the door
                            is cut out along an outline [[z, y], ...] drawn on the car's side
     tyreRing               optional: wheel pieces wholly outside this fraction of the wheel radius are the tyre
                            (for sources whose tyre shares the rim's material and name)
+    plates   [{x, y, z, color}] flat pieces of cabin floor at height y, where the source's own is missing
+    hubCap                 optional radius (m): the centre cap's face inside it is replaced by a plain cap (a pressed-in emblem)
+    press    [{names, x, y, z, to}] corners inside a box move to depth z = to (an emblem's socket in a flat rear panel)
     seat, outlets, engine  optional, copied into the manifest (game space)
 
 Roles become the layers the game renders with its own materials, so every car shares the paint
@@ -498,6 +503,59 @@ def split_wheels(chunks):
     return rest, keep, info
 
 
+def hub_cap(keep, r):
+    """recipe "hubCap": radius (m). A maker's emblem pressed into the wheel's centre cap: the outer face inside
+    that radius is taken out and a plain, slightly domed cap put in its place, level with what surrounds it."""
+    for c in keep:
+        if c.role != 'rim' or not len(c.P):
+            continue
+        rad = np.hypot(c.P[:, 1], c.P[:, 2])
+        if not (rad < r).any():
+            continue
+        top = c.P[rad < r, 0].max()
+        ring = (rad > r * 0.95) & (rad < r * 1.3) & (c.P[:, 0] > top - 0.03)
+        xe = float(np.median(c.P[ring, 0])) if ring.any() else float(top)
+        gone = ((rad < r) & (c.P[:, 0] > top - 0.03)).reshape(-1, 3).all(axis=1)
+        keep3 = np.repeat(~gone, 3)
+        col = c.C[np.repeat(gone, 3)].mean(axis=0) if gone.any() else c.C.mean(axis=0)
+        seg, rings, dome = 32, [r / 3, 2 * r / 3, r], 0.002
+        at = lambda q, a: (xe + 0.0008 + dome * (1 - (q / r) ** 2), q * np.cos(a), q * np.sin(a))
+        nor = lambda q, a: (1.0, 2 * dome * q / r ** 2 * np.cos(a), 2 * dome * q / r ** 2 * np.sin(a))
+        P, N = [], []
+        for k in range(seg):
+            a0, a1 = 2 * np.pi * k / seg, 2 * np.pi * (k + 1) / seg
+            tri = [((0, 0), (rings[0], a0), (rings[0], a1))]
+            for q0, q1 in zip(rings[:-1], rings[1:]):
+                tri += [((q0, a0), (q1, a0), (q1, a1)), ((q0, a0), (q1, a1), (q0, a1))]
+            for t in tri:
+                P += [at(*v) for v in t]
+                N += [nor(*v) for v in t]
+        N = np.array(N)
+        c.P = np.concatenate([c.P[keep3], np.array(P)])
+        c.N = np.concatenate([c.N[keep3], N / np.linalg.norm(N, axis=1, keepdims=True)])
+        c.C = np.concatenate([c.C[keep3], np.tile(col, (len(P), 1))])
+        log(f'  hub cap: {int(gone.sum())} tris replaced by a plain cap of radius {r} m')
+
+
+def press(chunks, recipe):
+    """recipe "press": [{"names": regex, "x": .., "y": .., "z": .., "to": z}, ...] (game space). An emblem's socket in
+    a flat panel across the car (a van's cargo doors): corners inside the box are moved to the panel's own depth
+    "to" and face straight out."""
+    for box in recipe.get('press', []):
+        rx = re.compile(box['names'], re.I) if box.get('names') else None
+        lo = np.array([box.get(a, [-1e9, 1e9])[0] for a in 'xyz'])
+        hi = np.array([box.get(a, [-1e9, 1e9])[1] for a in 'xyz'])
+        n = 0
+        for c in chunks:
+            if (rx and not rx.search(c.name)) or not len(c.P):
+                continue
+            sel = ((c.P >= lo) & (c.P <= hi)).all(axis=1)
+            c.P[sel, 2] = box['to']
+            c.N[sel] = (0, 0, np.sign(box['to']))
+            n += int(sel.sum())
+        log(f'  pressed {n} corners flat in {box}')
+
+
 def true_wheel(keep):
     """a source wheel carries camber and toe, and its bounding box is not its axle: spun as it is, it wobbles.
     Turn it so the tyre's own axis lies along X and put the axle through the centre of the tread circle."""
@@ -638,7 +696,8 @@ def erase(chunks, recipe):
 def assign(chunks, recipe):
     """recipe "assign": [{"names": regex, "x": .., "y": .., "z": .., "role": "head", "mirror": true, "facing": 0.6}, ...] (game
     space). Whole connected pieces inside a box take a role: the lit modules of a lamp unit that has no glow map.
-    With "part" instead of (or as well as) "role" they join an opening panel: a vent that sits in a bonnet."""
+    With "part" instead of (or as well as) "role" they join an opening panel: a vent that sits in a bonnet.
+    With "tag" their name gains "/tag", for a panel's "not" to match."""
     boxes = []
     for b in recipe.get('assign', []):
         boxes.append(b)
@@ -669,6 +728,8 @@ def assign(chunks, recipe):
                 k = c.take(np.repeat(pick, 3))
                 k.role = role or c.role
                 k.part = box.get('part', k.part)
+                if box.get('tag'):
+                    k.name += '/' + box['tag']  # so a panel's "not" can leave these pieces out
                 if role in LAMP:
                     k.C = np.tile(np.array(LAMP[role], float), (len(k.P), 1))
                 k3 = np.repeat(~pick, 3)
@@ -676,6 +737,27 @@ def assign(chunks, recipe):
                 chunks.append(k)
                 n += int(pick.sum())
         log(f'  assigned {n} tris to {role or box.get("part")} in {box}')
+
+
+def plates(recipe):
+    """recipe "plates": [{"x": [a, b], "y": h, "z": [c, d], "color": "#rrggbb"}, ...] (game space). A flat piece of
+    cabin floor where the source's own is missing or torn: a van's load floor."""
+    out = []
+    for i, b in enumerate(recipe.get('plates', [])):
+        (x0, x1) = b['x']
+        c = Chunk()
+        c.name, c.role, c.part, c.opts = f'plate{i}', b.get('role', 'interior'), '', {}
+        if isinstance(b['z'], (int, float)):  # upright, across the car: the step up to a load floor ("y": [bottom, top])
+            (y0, y1), z = b['y'], b['z']
+            c.P = np.array([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y0, z), (x1, y1, z), (x0, y1, z)], float)
+            c.N = np.tile(np.array((0.0, 0.0, -1.0)), (6, 1))
+        else:
+            y, (z0, z1) = b['y'], b['z']
+            c.P = np.array([(x0, y, z0), (x0, y, z1), (x1, y, z1), (x0, y, z0), (x1, y, z1), (x1, y, z0)], float)
+            c.N = np.tile(np.array((0.0, 1.0, 0.0)), (6, 1))
+        c.C = np.tile(np.array(hexcol(b.get('color', '#2a2b2d'))), (6, 1))
+        out.append(c)
+    return out
 
 
 def flatten(chunks, recipe):
@@ -823,15 +905,18 @@ def assign_panels(rest, recipe):
             side = 1 if lo[0] + hi[0] > 0 else -1
             inner = min(abs(lo[0]), abs(hi[0])) - spec.get('depth', 0.13)
             top = spec.get('top', hi[1])
+            # along the car a panel takes what lies between its own ends; a van's cargo door is a slab across the
+            # car, and takes everything through its thickness (its glass sits proud of the skin)
+            zl, zh = (lo[2] - 0.06, hi[2] + 0.02) if part in ('trunkR', 'trunkL') else (lo[2] + 0.015, hi[2] - 0.015)
             for c in list(rest):
                 if c.part or (skip and re.search(skip, c.name)) or not (c.role in roles or (also and re.search(also, c.name))):
                     continue
                 # only pieces that reach into the panel's box are cut, and cut cleanly along its edges
                 clo, chi = c.P.min(axis=0), c.P.max(axis=0)
-                if chi[2] < lo[2] or clo[2] > hi[2] or chi[1] < lo[1] or clo[1] > top or chi[0] < lo[0] - 0.3 or clo[0] > hi[0] + 0.3:
+                if chi[2] < zl or clo[2] > zh or chi[1] < lo[1] or clo[1] > top or chi[0] < lo[0] - 0.3 or clo[0] > hi[0] + 0.3:
                     continue
-                clip_soup(c, 2, lo[2] + 0.015)
-                clip_soup(c, 2, hi[2] - 0.015)
+                clip_soup(c, 2, zl)
+                clip_soup(c, 2, zh)
                 if door and spec.get('clean'):
                     # "clean": split triangles along the door's inner plane and its floor and top, so a coarse
                     # welded cabin does not leave shards on the open door
@@ -847,7 +932,7 @@ def assign_panels(rest, recipe):
                     clip_soup(c, 0, lo[0] + spec.get('inset', 0))
                     clip_soup(c, 0, hi[0] - spec.get('inset', 0))
                 m = c.P.reshape(-1, 3, 3).mean(axis=1)
-                ok = (m[:, 2] > lo[2] + 0.015) & (m[:, 2] < hi[2] - 0.015) & (m[:, 1] > max(lo[1] + 0.03, spec.get('floor', -1e9))) & (m[:, 1] < top)
+                ok = (m[:, 2] > zl) & (m[:, 2] < zh) & (m[:, 1] > max(lo[1] + 0.03, spec.get('floor', -1e9))) & (m[:, 1] < top)
                 if door:
                     # the glass leans in above the belt line: so does the box ("belt": where that starts, when the skin includes the window frame)
                     ok &= m[:, 0] * side > inner - np.maximum(0, m[:, 1] - spec.get('belt', hi[1])) * spec.get('lean', 0.55)
@@ -882,6 +967,11 @@ def assign_panels(rest, recipe):
         if door:
             front = P[P[:, 2] > hi[2] - 0.06]
             pivots[part] = [round(float(np.median(front[:, 0])), 3), round(float((lo[1] + hi[1]) / 2), 3), round(float(hi[2]), 3)]
+        elif part in ('trunkR', 'trunkL'):
+            # one of a van's two cargo doors: hinged on its outer edge, at the corner of the body
+            x = hi[0] if part == 'trunkR' else lo[0]
+            edge = P[np.abs(P[:, 0] - x) < 0.06]
+            pivots[part] = [round(float(x), 3), round(float((lo[1] + hi[1]) / 2), 3), round(float(np.median(edge[:, 2])), 3)]
         elif part == 'hood':
             edge = P[P[:, 2] < lo[2] + 0.06]
             pivots[part] = [0, round(float(edge[:, 1].max()), 3), round(float(lo[2]), 3)]
@@ -1313,11 +1403,15 @@ def build(cid):
     erase(chunks, recipe)
     assign(chunks, recipe)
     chunks = [c for c in chunks if len(c.P)]  # an erase or assign box can take a whole chunk
+    press(chunks, recipe)
+    chunks += plates(recipe)
     flatten(chunks, recipe)
     recolour(chunks, recipe)
     if recipe.get('tyreRing'):
         ring_tyres(chunks, recipe['tyreRing'])
     rest, wheel, info = split_wheels(chunks)
+    if recipe.get('hubCap'):
+        hub_cap(wheel, recipe['hubCap'])
     dims = measure(rest, info)
     for c in rest:
         if c.role in LAMP:
@@ -1381,7 +1475,7 @@ def build(cid):
     manifest = {'id': cid, 'version': 1, 'dims': dims, 'scale': round(scale, 5), 'lamps': lamps(rest), 'steering': sw,
                 'parts': [p for p in parts if p], 'tris': tris, 'trisTotal': total,
                 'hasInterior': any(c.role == 'interior' for c in rest), 'credit': recipe.get('credit', {})}
-    for k in ('seat', 'eye', 'dihedral', 'outlets', 'engine', 'pivots', 'local'):
+    for k in ('seat', 'eye', 'dihedral', 'slide', 'outlets', 'engine', 'pivots', 'local'):
         if k in recipe:
             manifest[k] = recipe[k]
     scr = screen_patch(rest, recipe)

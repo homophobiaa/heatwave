@@ -25,8 +25,9 @@ export interface PanelSpec {
 
 /** the panels an authored body is cut into */
 export type CorePanel = 'hood' | 'trunk' | 'doorR' | 'doorL';
-/** every panel a car can have: a baked body with four doors adds the rear pair (R = driver's side) */
-export type PanelName = CorePanel | 'doorR2' | 'doorL2';
+/** every panel a car can have: a baked body with four doors adds the rear pair (R = driver's side),
+ * a van the two halves of its cargo doors */
+export type PanelName = CorePanel | 'doorR2' | 'doorL2' | 'trunkR' | 'trunkL';
 export const LAYERS = ['body', 'glass', 'trim', 'chrome', 'lights'] as const;
 export type LayerName = (typeof LAYERS)[number];
 export type Layered = Record<LayerName, THREE.BufferGeometry>;

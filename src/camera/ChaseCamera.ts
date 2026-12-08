@@ -8,6 +8,8 @@ export class ChaseCamera {
   mode = 0;
   /** half the driven car's length (m): where the bumper camera sits */
   nose = 2.2;
+  /** the driven car's roof height (m): a van or a tall truck is followed from further back and higher */
+  tall = 1.4;
   yaw = 0;
   private yawVel = 0;
   private pos = new THREE.Vector3();
@@ -181,9 +183,11 @@ export class ChaseCamera {
     const yaw = this.yaw + this.freeYaw + (this.lookBack ? Math.PI : 0);
     // distance & height react to speed/accel
     const accelPull = clamp(car.accelLong * 0.04, -0.6, 0.8) * CC.accelPull;
-    const targetDist = bumper ? m.distance : m.distance + speed * CC.speedDistance + accelPull;
+    // a long or tall vehicle would fill the frame from a car's distance
+    const long = Math.max(0, this.nose - CC.big.halfLength), high = Math.max(0, this.tall - CC.big.roof);
+    const targetDist = bumper ? m.distance : m.distance + speed * CC.speedDistance + accelPull + long * CC.big.back + high * CC.big.backPerRoof;
     this.dist += (targetDist - this.dist) * damp(4, dt);
-    this.height += (m.height + (bumper ? 0 : Math.min(speed, 70) * 0.006) - this.height) * damp(4, dt);
+    this.height += (m.height + (bumper ? 0 : Math.min(speed, 70) * 0.006 + high * CC.big.up) - this.height) * damp(4, dt);
     // vertical follow with lag (smooth over bumps, follow jumps)
     this.yFollow += (car.iy - this.yFollow) * damp(bumper ? 30 : 7, dt);
     if (!this.initialized) this.yFollow = car.iy;
@@ -191,7 +195,7 @@ export class ChaseCamera {
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     const pitch = this.freePitch;
     const horiz = this.dist * Math.cos(pitch * 0.8);
-    const focus = new THREE.Vector3(car.ix, this.yFollow + m.lookHeight, car.iz);
+    const focus = new THREE.Vector3(car.ix, this.yFollow + m.lookHeight + (bumper ? 0 : high * CC.big.look), car.iz);
     const desired = new THREE.Vector3(
       car.ix - fx * horiz,
       this.yFollow + this.height + this.dist * Math.sin(pitch) * 0.9,

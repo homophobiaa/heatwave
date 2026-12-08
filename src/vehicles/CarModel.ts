@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
-import { NIGHT_LIGHT } from '../config';
+import { NIGHT_LIGHT, VAN_DOORS } from '../config';
 import { carProfile } from './CarProfile';
 import { addExterior, buildInterior, styleOf, type CarStyle } from './CarDetails';
 import { fitCabin } from './body/cabin';
@@ -397,7 +397,7 @@ export class CarVisual {
   readonly shapeName: string;
   private caliperMat!: THREE.MeshStandardMaterial;
   /** opening panels (authored cars at near detail): hinge group, how open it is and where it is going */
-  panels: { name: PanelName; group: THREE.Group; open: number; target: number; dihedral: boolean }[] = [];
+  panels: { name: PanelName; group: THREE.Group; open: number; target: number; dihedral: boolean; slide?: THREE.Vector3 }[] = [];
   /** engine bay or boot behind the front and rear lids, shown while they are open */
   bays: { front?: THREE.Object3D; rear?: THREE.Object3D } = {};
   /** where the engine is, for cameras: under the front lid or the rear one */
@@ -593,7 +593,7 @@ export class CarVisual {
         group.add(m);
       }
     };
-    for (const name of ['hood', 'trunk', 'doorR', 'doorL', 'doorR2', 'doorL2'] as const) {
+    for (const name of ['hood', 'trunk', 'trunkR', 'trunkL', 'doorR', 'doorL', 'doorR2', 'doorL2'] as const) {
       const layers = B.parts[name], at = piv[name];
       if (!layers || !at) continue;
       const group = new THREE.Group();
@@ -601,7 +601,7 @@ export class CarVisual {
       group.userData.baked = true;
       fill(group, layers, group.position);
       this.body.add(group);
-      this.panels.push({ name, group, open: 0, target: 0, dihedral: !!B.manifest.dihedral && name.startsWith('door') });
+      this.panels.push({ name, group, open: 0, target: 0, dihedral: !!B.manifest.dihedral && name.startsWith('door'), slide: B.manifest.slide && name.endsWith('2') && name.startsWith('door') ? group.position.clone() : undefined });
     }
     for (const [part, k] of [['bay', 'front'], ['boot', 'rear']] as const) {
       const layers = B.parts[part];
@@ -722,7 +722,7 @@ export class CarVisual {
 
   /** open or close a panel ('doors' = both front doors); the hinges swing over the next half second */
   setPanel(name: PanelName | 'doors', open: boolean) {
-    for (const p of this.panels) if (p.name === name || (name === 'doors' && p.name.startsWith('door'))) p.target = open ? 1 : 0;
+    for (const p of this.panels) if (p.name === name || (name === 'doors' && p.name.startsWith('door')) || (name === 'trunk' && p.name.startsWith('trunk'))) p.target = open ? 1 : 0;
   }
 
   get hasPanels() { return this.panels.length > 0; }
@@ -740,15 +740,18 @@ export class CarVisual {
       const g = p.group;
       if (p.name === 'hood') g.rotation.set(-e * 0.95, 0, 0);
       else if (p.name === 'trunk') g.rotation.set(e * 1.05, 0, 0);
+      else if (p.name.startsWith('trunk')) g.rotation.set(0, (p.name === 'trunkR' ? -1 : 1) * e * VAN_DOORS.swing, 0); // a van's cargo doors, hinged at the corners
       else {
         const s = p.name.startsWith('doorR') ? 1 : -1;
-        if (p.dihedral) g.rotation.set(e * 1.25, -s * e * 0.3, 0, 'YXZ');
+        // a sliding door pops out of its opening first, then runs back along the body
+        if (p.slide) g.position.set(p.slide.x + s * VAN_DOORS.out * Math.min(1, e * 4), p.slide.y, p.slide.z - VAN_DOORS.travel * Math.max(0, e * 1.1 - 0.1));
+        else if (p.dihedral) g.rotation.set(e * 1.25, -s * e * 0.3, 0, 'YXZ');
         else g.rotation.set(0, -s * e * 1.05, 0);
       }
       changed = true;
     }
     if (!changed) return;
-    const open = (n: PanelName) => this.panels.some((p) => p.name === n && p.open > 0.01);
+    const open = (n: PanelName) => this.panels.some((p) => p.name.startsWith(n) && p.open > 0.01);
     if (this.bays.front) this.bays.front.visible = open('hood');
     if (this.bays.rear) this.bays.rear.visible = open('trunk');
     this.setSeeThrough(this.seeThroughOn);
