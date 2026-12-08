@@ -6,9 +6,8 @@ import { createTerrain, createWater } from './Terrain';
 import { BuildingSystem, type Spots } from './Buildings';
 import { Props } from './Props';
 import { createPalms, createBushes } from './Vegetation';
-import { buildCarGeometry, placedWheel, isLeanCars } from '../vehicles/CarModel';
-import { allCarsReady, carReady } from '../vehicles/carBuilds';
-import { vehicle, VEHICLES } from '../vehicles/Vehicles';
+import { buildCarGeometry, placedWheel } from '../vehicles/CarModel';
+import { vehicle } from '../vehicles/Vehicles';
 import { pickVehicle, pickPaint, isCustom, trafficDistrict } from '../vehicles/Spawner';
 import { RNG } from '../utils/math';
 import { PALETTE } from '../config';
@@ -156,17 +155,6 @@ export class World {
     this.venues.prebuildStaff();
     progress(0.67, 'Polishing chrome');
     await tick();
-    // authored car bodies take a moment to build: have them all now rather than when one first
-    // drives by (the workers started on them at the beginning of the load; see carBuilds.ts)
-    // (low vehicle detail never shows the near model on parked or traffic cars: it is left to
-    // finish in the background and is only used when one of those cars is knocked loose)
-    const lods = isLeanCars() ? [1] : [0, 1];
-    await allCarsReady((f) => progress(0.67 + 0.04 * f, 'Polishing chrome'), lods);
-    const models = VEHICLES.filter((d) => d.shape.model);
-    for (let i = 0; i < models.length; i++) {
-      for (const lod of lods) buildCarGeometry(models[i].shape, lod ? 0.55 : 0.85, { lod }).wheel.dispose();
-      await tick();
-    }
   }
 
   private addStreetParking(spots: Spots) {
@@ -222,7 +210,6 @@ export class World {
       if (!list2.length) continue;
       const def = vehicle(name);
       report(si / shapes.length, `${def.make} ${def.model}`);
-      if (def.shape.model) await carReady(def.id, isLeanCars() ? [1] : [0, 1]);
       await tick();
       const S = def.shape;
       const cols: Col[] = [];

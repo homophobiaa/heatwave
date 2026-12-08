@@ -1,60 +1,33 @@
 import * as THREE from 'three';
-import { GeoBuilder } from '../utils/GeoBuilder';
 import { NIGHT_LIGHT, VAN_DOORS } from '../config';
-import { carProfile } from './CarProfile';
-import { addExterior, buildInterior, styleOf, type CarStyle } from './CarDetails';
-import { fitCabin } from './body/cabin';
-import { buildAero, TIP_TINTS, FLARE_TRACK } from './aero';
-import { bodyFrame } from './body/dress';
-import { STOCK_MODS, withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, CAMBER, UNDERGLOW, INTERIORS, type CarMods } from './CarMods';
+import { withStock, RIM_COLORS, CALIPER_COLORS, FINISHES, PAINTS, CAMBER, UNDERGLOW, type CarMods } from './CarMods';
 import { STOCK_PERF, type PerfMods } from './Performance';
 import { buildWheelGeometry, buildCaliperGeometry, rimRadius, type WheelSpec } from './Wheel';
-import { MODELS } from './body/models';
-import { Kit } from './body/Kit';
-import type { BodyShape } from './body/Body';
 import { paintUniforms, patchPaint, addPivot, CARBON, type PaintUniforms } from './paintShader';
-import { splitPanels, type Panel, type PanelName, type Layered } from './body/panels';
-import { buildEngineBays, type EngineBays } from './body/engineBay';
-import { collectOutlets, fallbackOutlets, type Outlet } from './exhaustOutlets';
-import { takeCached, rememberBuilt } from './carCache';
+import type { PanelName } from './panels';
+import { fallbackOutlets, type Outlet } from './exhaustOutlets';
 import { buildExhaustHardware, ExhaustFlames } from './ExhaustFx';
 import { bakedOf, type BakedCar } from './baked';
 import { infotainmentTexture, INFOTAINMENT_ASPECT, INFOTAINMENT_TALL_ASPECT } from './infotainment';
 
-/** Parametric body description. Car forward = +Z, origin at ground under centre. */
+/**
+ * A car's body: the name of its model (public/cars/<baked>.glb, see baked.ts) and the dimensions
+ * the rest of the game works from. Car forward = +Z, origin at ground under centre. The numbers
+ * written in the roster are replaced by the ones measured from the model when it loads.
+ */
 export interface CarShape {
+  /** the body model (public/cars/<name>.glb and .json) */
+  baked: string;
   length: number; width: number;
   frontAxle: number; rearAxle: number; wheelR: number; track: number;
   sill: number; belt: number; hood: number; nose: number; deck: number; tail: number;
   roof: number; cabinFront: number; cabinRear: number; windshield: number; fastback: number;
-  roofWidth: number; squareness: number;
-  /** plan-view rounding of the nose and tail (defaults 0.22 and 0.1) */
-  frontTaper?: number; rearTaper?: number;
-  /** extra half-width over the wheels: flared arches (m) */
-  flare?: number;
-  /** pickup: length of the load bed behind the cab (m) */
-  bed?: number;
-  /** panel van: side and rear glass behind this z is solid bodywork */
-  panel?: number;
-  /** muscle-car hood scoop */
-  scoop?: boolean;
-  /** authored body (key into the authored models) instead of the template loft */
-  model?: string;
-  /** baked body (public/cars/<name>.glb, see baked.ts); the authored one is used when its files are missing */
-  baked?: string;
-  /** the car's stock wheels: design (index into the wheel styles), rim radius and tyre width (m) */
+  /** garage rims: design (index into the wheel styles), rim radius and tyre width (m), when not the defaults */
   wheel?: { style?: number; rimR?: number; width?: number; color?: number };
-  /** design choices that override the ones guessed from the proportions */
-  style?: Partial<CarStyle>;
 }
 
-export const SHAPES: Record<string, CarShape> = {
-  supercar: { length: 4.6, width: 2.0, frontAxle: 1.38, rearAxle: -1.36, wheelR: 0.35, track: 1.68, sill: 0.2, belt: 0.86, hood: 0.78, nose: 0.5, deck: 0.92, tail: 0.84, roof: 1.18, cabinFront: 1.05, cabinRear: -1.75, windshield: 0.95, fastback: 1.2, roofWidth: 0.6, squareness: 0.32 },
-  sedan: { length: 4.8, width: 1.86, frontAxle: 1.45, rearAxle: -1.4, wheelR: 0.34, track: 1.58, sill: 0.25, belt: 0.95, hood: 0.92, nose: 0.68, deck: 0.98, tail: 0.92, roof: 1.45, cabinFront: 0.85, cabinRear: -1.55, windshield: 0.75, fastback: 0.55, roofWidth: 0.68, squareness: 0.3 },
-  suv: { length: 4.85, width: 1.95, frontAxle: 1.45, rearAxle: -1.45, wheelR: 0.39, track: 1.66, sill: 0.42, belt: 1.15, hood: 1.12, nose: 0.92, deck: 1.15, tail: 1.12, roof: 1.78, cabinFront: 0.95, cabinRear: -2.2, windshield: 0.62, fastback: 0.15, roofWidth: 0.8, squareness: 0.22 },
-  compact: { length: 4.1, width: 1.78, frontAxle: 1.25, rearAxle: -1.25, wheelR: 0.31, track: 1.52, sill: 0.24, belt: 0.92, hood: 0.88, nose: 0.66, deck: 0.98, tail: 0.95, roof: 1.42, cabinFront: 0.7, cabinRear: -1.75, windshield: 0.62, fastback: 0.3, roofWidth: 0.7, squareness: 0.3 },
-  coupe: { length: 4.5, width: 1.9, frontAxle: 1.4, rearAxle: -1.3, wheelR: 0.34, track: 1.6, sill: 0.22, belt: 0.88, hood: 0.84, nose: 0.6, deck: 0.92, tail: 0.88, roof: 1.3, cabinFront: 0.75, cabinRear: -1.6, windshield: 0.85, fastback: 0.95, roofWidth: 0.64, squareness: 0.3 },
-};
+/** every car's body by its roster id (filled by Vehicles.ts) */
+export const SHAPES: Record<string, CarShape> = {};
 
 export interface CarGeometry {
   body: THREE.BufferGeometry; // painted
@@ -72,277 +45,42 @@ export interface CarBuildOptions {
   mods?: Partial<CarMods>;
 }
 
-/** authored bodies are expensive to build: cache their layers per model and level of detail */
-const authoredCache = new Map<string, Omit<CarGeometry, 'wheel' | 'shape'>>();
-/** each authored build's tailpipes (body space), recorded when it was built */
-const authoredOutlets = new Map<string, Outlet[]>();
-const authoredBodies = new Map<string, BodyShape>();
-
-/** the lofted body a car was built from (after its geometry has been built once) */
-export function authoredBody(S: CarShape) { return S.model && !bakedOf(S) ? bodyOf(S) : undefined; }
-
-/** wheel track at an axle: baked cars measure the front and rear separately */
+/** wheel track at an axle: the models measure the front and rear separately */
 export function trackAt(S: CarShape, front: boolean) {
   const d = bakedOf(S)?.manifest.dims;
   return (d && (front ? d.trackFront : d.trackRear)) || S.track;
 }
 
-/** whether this car is drawn with its baked body's own wheel (a garage rim replaces it) */
-export function bakedWheel(S: CarShape, m: CarMods) { return !!bakedOf(S) && !(m.rim > 0); }
+/** whether a car is drawn with its model's own wheel (a garage rim replaces it) */
+export function ownWheel(m: CarMods) { return !(m.rim > 0); }
 
-/**
- * The lofted body of an authored car. Geometry read from the cache or built in a worker comes
- * without it: then set up just the body (its derived window outlines), with no geometry built.
- */
-function bodyOf(S: CarShape) {
-  let b = authoredBodies.get(S.model!);
-  if (!b) {
-    const M = MODELS[S.model!];
-    const none = new GeoBuilder();
-    const k = new Kit(M.body, { body: none, glass: none, trim: none, chrome: none, lights: none }, 1);
-    k.mods = STOCK_MODS;
-    M.setup?.(k);
-    b = k.b;
-    authoredBodies.set(S.model!, b);
-  }
-  return b;
-}
-
-/** the garage parts an authored car is built with, as a cache key ('' for a stock car) */
-function aeroKey(m: CarMods) {
-  const v = [m.spoiler, m.frontBumper, m.rearBumper, m.skirts, m.exhaust, m.canards, m.flares, m.aeroMat, m.tips];
-  return v.every((x) => !x) ? '' : v.join(',');
-}
-
-function buildAuthored(S: CarShape, lod: number, mods: CarMods = STOCK_MODS): Omit<CarGeometry, 'wheel' | 'shape'> {
-  const ak = aeroKey(mods);
-  const key = `${S.model}:${lod}:${ak}`;
-  let g = authoredCache.get(key);
-  if (!g) {
-    const hit = takeCached(key);
-    if (hit) {
-      g = hit.layers as unknown as Omit<CarGeometry, 'wheel' | 'shape'>;
-      authoredCache.set(key, g);
-      authoredOutlets.set(key, hit.outlets);
-    } else {
-      const outlets = collectOutlets(() => (g = buildAuthoredNow(S, lod, mods, key))).outlets;
-      authoredOutlets.set(key, outlets);
-      rememberBuilt(key, g! as unknown as Record<string, THREE.BufferGeometry>, outlets);
-    }
-  }
-  // callers own (and dispose) what they get
-  return { body: g!.body.clone(), glass: g!.glass.clone(), trim: g!.trim.clone(), chrome: g!.chrome.clone(), lights: g!.lights.clone() };
-}
-
-/** the outlets of an authored car as last built with these parts */
-export function authoredOutletsOf(S: CarShape, mods: CarMods): Outlet[] | undefined {
-  return authoredOutlets.get(`${S.model}:0:${aeroKey(mods)}`) ?? authoredOutlets.get(`${S.model}:1:${aeroKey(mods)}`);
-}
-
-/** build an authored car's stock layers from scratch, bypassing every cache (the car worker runs this) */
-export function buildAuthoredStock(S: CarShape, lod: number) {
-  let g: Omit<CarGeometry, 'wheel' | 'shape'> | undefined;
-  const outlets = collectOutlets(() => (g = buildAuthoredNow(S, lod, STOCK_MODS, `${S.model}:${lod}:`))).outlets;
-  authoredCache.delete(`${S.model}:${lod}:`);
-  return { layers: g! as unknown as Record<string, THREE.BufferGeometry>, outlets };
-}
-
-function buildAuthoredNow(S: CarShape, lod: number, mods: CarMods, key: string) {
-  const ak = aeroKey(mods);
-  let g: Omit<CarGeometry, 'wheel' | 'shape'>;
-  {
-    const M = MODELS[S.model!];
-    const L = { body: new GeoBuilder(), glass: new GeoBuilder(), trim: new GeoBuilder(), chrome: new GeoBuilder(), lights: new GeoBuilder() };
-    const k = new Kit(M.body, L, lod === 0 ? 1 : 0.5);
-    // garage parts replace the model's own: it leaves those out
-    const rep: [keyof CarMods, string][] = [['frontBumper', 'front'], ['rearBumper', 'rear'], ['skirts', 'skirts'], ['exhaust', 'exhaust'], ['spoiler', 'spoiler']];
-    for (const [m, part] of rep) if (mods[m]) k.skip.add(part);
-    if (mods.tips) k.tipTint = TIP_TINTS[mods.tips];
-    k.mods = mods;
-    M.setup?.(k);
-    k.shell();
-    M.build(k, lod === 0);
-    if (ak && !M.ownAero) buildAero(L, bodyFrame(k.b, S), {
-      front: mods.frontBumper, rear: mods.rearBumper, skirts: mods.skirts === 1 ? 1 : 0, exhaust: mods.exhaust,
-      spoiler: mods.spoiler, canards: mods.canards, flares: mods.flares, mat: mods.aeroMat - 1, tips: mods.tips,
-    }, lod === 0);
-    g = { body: L.body.build(), glass: L.glass.build(), trim: L.trim.build(), chrome: L.chrome.build(), lights: L.lights.build() };
-    authoredCache.set(key, g);
-    authoredBodies.set(S.model!, k.b);
-  }
-  return g;
-}
-
-/** an authored car split into its fixed body and opening panels, with the bays behind them (near detail only) */
-const panelCache = new Map<string, { rest: Layered; panels: Panel[]; bays: EngineBays }>();
-function authoredPanels(S: CarShape, mods: CarMods) {
-  const key = `${S.model}:${aeroKey(mods)}`;
-  let r = panelCache.get(key);
-  if (!r) {
-    const M = MODELS[S.model!];
-    const L = buildAuthored(S, 0, mods) as Layered;
-    const b = bodyOf(S)!;
-    const sp = splitPanels(L, b, M.panels!);
-    Object.values(L).forEach((g) => g.dispose());
-    r = { ...sp, bays: buildEngineBays(b, M.panels!, S.frontAxle) };
-    panelCache.set(key, r);
-  }
-  const cl = (l: Partial<Layered>) => Object.fromEntries(Object.entries(l).map(([k, g]) => [k, g!.clone()])) as Partial<Layered>;
-  return {
-    rest: cl(r.rest) as Layered,
-    panels: r.panels.map((p) => ({ name: p.name, pivot: p.pivot.clone(), layers: cl(p.layers) })),
-    bays: { front: r.bays.front?.clone(), rear: r.bays.rear?.clone() } as EngineBays,
-  };
+/** a car's loaded model: every roster car has one once loadBakedCars has run (a missing file gets a stand-in) */
+function modelOf(S: CarShape): BakedCar {
+  const B = bakedOf(S);
+  if (!B) throw new Error(`car model '${S.baked}' is not loaded`);
+  return B;
 }
 
 /**
- * Low vehicle detail: parked and traffic cars use the simple model even up close. The detailed
- * build is about three times the work and four times the memory, which matters most on weak PCs.
- * Set before the world builds; the player's car (detail >= 1) is never affected.
+ * Low vehicle detail: parked and traffic cars use the mid level even up close, which is far
+ * lighter to draw and to hold in memory. Set before the world builds; the player's car
+ * (detail >= 1) is never affected.
  */
 let leanCars = false;
 export function setLeanCars(on: boolean) { leanCars = on; }
 export function isLeanCars() { return leanCars; }
 
+/** a car's layers at a level of detail: 0 the player's car and close-ups, 1 instanced cars nearby, 2 far away */
 export function buildCarGeometry(S: CarShape, detail = 1, opts: CarBuildOptions = {}): CarGeometry {
   let lod = opts.lod ?? (detail >= 0.8 ? 0 : 1);
   if (leanCars && detail < 1 && !opts.mods) lod = 1;
-  const B = bakedOf(S);
-  if (B) {
-    // baked levels: 0 the player's car and close-ups, 1 instanced cars nearby, 2 far away
-    const mods = withStock(opts.mods);
-    const l = detail >= 1 ? 0 : lod === 0 ? 1 : 2, L = B.lods[l];
-    const wheel = bakedWheel(S, mods) ? B.wheels[l].clone() : buildWheelGeometry(wheelSpec(S, mods, detail >= 1));
-    return { body: L.body.clone(), glass: L.glass.clone(), trim: L.trim.clone(), chrome: L.chrome.clone(), lights: L.lights.clone(), wheel, shape: S };
-  }
-  if (S.model && MODELS[S.model]) {
-    const ws = wheelSpec(S, withStock(opts.mods), detail >= 1);
-    return { ...buildAuthored(S, lod, withStock(opts.mods)), wheel: buildWheelGeometry(ws), shape: S };
-  }
-  const L = S.length, hl = L / 2, hw = S.width / 2;
-  const body = new GeoBuilder();
-  const glass = new GeoBuilder();
-  const trim = new GeoBuilder();
-  const lights = new GeoBuilder();
-
-  // profile functions over z in [-hl, hl] (shared with the detail placement)
-  const P = carProfile(S);
-  const { halfW, yBot, yTop, roofTop } = P;
-
-  // body loft
-  const nz = Math.round(44 * detail), nr = Math.round(22 * detail);
-  const ring = (z: number) => {
-    const w = halfW(z), y0 = yBot(z), y1 = yTop(z);
-    const yc = (y0 + y1) / 2, hh = (y1 - y0) / 2;
-    const pts: number[][] = [];
-    for (let i = 0; i <= nr; i++) {
-      const a = (i / nr) * Math.PI * 2 - Math.PI / 2;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const p = S.squareness;
-      let x = w * Math.sign(ca) * Math.pow(Math.abs(ca), p);
-      let y = yc + hh * Math.sign(sa) * Math.pow(Math.abs(sa), p);
-      // tumblehome near the top
-      if (sa > 0) x *= 1 - 0.08 * sa;
-      // flatten bottom
-      if (sa < 0) y = Math.max(y, y0);
-      pts.push([x, y, ca, sa]);
-    }
-    return pts;
-  };
-  const rings: number[][][] = [];
-  const zs: number[] = [];
-  for (let i = 0; i <= nz; i++) {
-    const t = i / nz;
-    const z = -hl + L * (0.5 - 0.5 * Math.cos(t * Math.PI));
-    zs.push(z);
-    rings.push(ring(z));
-  }
-  const base = body.count;
-  for (let i = 0; i <= nz; i++) {
-    for (let j = 0; j <= nr; j++) {
-      const p = rings[i][j];
-      body.vert(p[0], p[1], zs[i], p[2], p[3] * 0.8, 0, j / nr, i / nz);
-    }
-  }
-  for (let i = 0; i < nz; i++)
-    for (let j = 0; j < nr; j++) {
-      const a = base + i * (nr + 1) + j;
-      const b = a + nr + 1;
-      body.quadIdx(a, a + 1, b + 1, b);
-    }
-  // end caps
-  for (const [i, sgn] of [[0, -1], [nz, 1]] as [number, number][]) {
-    const c = body.vert(0, (yBot(zs[i]) + yTop(zs[i])) / 2, zs[i], 0, 0, sgn, 0, 0);
-    for (let j = 0; j < nr; j++) {
-      const a = base + i * (nr + 1) + j;
-      if (sgn > 0) body.tri(c, a, a + 1); else body.tri(c, a + 1, a);
-    }
-  }
-
-  // cabin (glass + roof)
-  const cz0 = S.cabinRear, cz1 = S.cabinFront;
-  const ncz = Math.round(20 * detail), ncr = 12;
-  const cabBase = glass.count;
-  const roofB = body;
-  const cabinPts: number[][][] = [];
-  for (let i = 0; i <= ncz; i++) {
-    const z = cz0 + ((cz1 - cz0) * i) / ncz;
-    const yb = yTop(z) - 0.02, yt = roofTop(z);
-    const wb = halfW(z) * 0.9, wt = halfW(z) * S.roofWidth;
-    const row: number[][] = [];
-    for (let j = 0; j <= ncr; j++) {
-      const t = j / ncr; // 0..1 from left base over the roof to right base
-      const a = t * Math.PI;
-      const x = -Math.cos(a) * (wb + (wt - wb) * Math.sin(a) ** 0.6);
-      const y = yb + (yt - yb) * Math.pow(Math.sin(a), 0.35);
-      row.push([x, y, -Math.cos(a), Math.sin(a)]);
-    }
-    cabinPts.push(row);
-  }
-  const zc = (i: number) => cz0 + ((cz1 - cz0) * i) / ncz;
-  for (let i = 0; i < ncz; i++)
-    for (let j = 0; j < ncr; j++) {
-      const z0 = zc(i), z1 = zc(i + 1);
-      const wsTop = cz1 - S.windshield + 0.05, fbTop = cz0 + S.fastback - 0.05;
-      const isRoof = j >= 3 && j < ncr - 3 && (z0 + z1) / 2 < wsTop && (z0 + z1) / 2 > fbTop;
-      const pillar = (j === 2 || j === ncr - 3) && ((z0 + z1) / 2 > wsTop - 0.12 && (z0 + z1) / 2 < wsTop + 0.15);
-      // panel van: no windows behind the front doors
-      const panel = S.panel !== undefined && (z0 + z1) / 2 < S.panel;
-      const B = isRoof || pillar || panel ? roofB : glass;
-      const p00 = cabinPts[i][j], p01 = cabinPts[i][j + 1], p10 = cabinPts[i + 1][j], p11 = cabinPts[i + 1][j + 1];
-      const v = (p: number[], z: number) => B.vert(p[0], p[1], z, p[2] * 0.7, p[3], 0, 0, 0);
-      const a = v(p00, z0), b = v(p01, z0), c = v(p11, z1), d = v(p10, z1);
-      B.quadIdx(a, d, c, b);
-    }
-  void cabBase;
-
-  // ---- exterior detail (lights, grille, mirrors, seams, bumpers, exhausts, spoiler) ----
-  const chrome = new GeoBuilder();
-  chrome.setColor(0xffffff);
-  addExterior(P, { body, trim, chrome, lights }, withStock(opts.mods), lod === 0);
-  // wheel arch liners: a short dark upper half-shell over each wheel (not one tube across the car)
-  trim.setColor(0x050506);
-  {
-    const lw = 0.42;
-    const g = new THREE.CylinderGeometry(S.wheelR + 0.07, S.wheelR + 0.07, lw, 18, 1, true, 0, Math.PI).rotateZ(Math.PI / 2);
-    // render the inside of the shell too: flip a copy
-    const inner = g.clone();
-    const ix = inner.index!.array as Uint16Array | Uint32Array;
-    for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = t; }
-    const n = inner.getAttribute('normal');
-    for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
-    for (const za of [S.frontAxle, S.rearAxle]) for (const sx of [-1, 1]) {
-      const m = new THREE.Matrix4().makeTranslation(sx * (S.track / 2 - 0.02), S.wheelR, za);
-      trim.geometry(g, m); trim.geometry(inner, m);
-    }
-  }
-
-  // wheel geometry (tyre, rim, brake disc), axis along X, outer face +X
-  const ws = wheelSpec(S, withStock(opts.mods), detail >= 1);
-  const wheel = buildWheelGeometry(ws);
-
-  return { body: body.build(), glass: glass.build(), trim: trim.build(), lights: lights.build(), chrome: chrome.build(), wheel, shape: S };
+  const B = modelOf(S);
+  const mods = withStock(opts.mods);
+  const l = detail >= 1 ? 0 : lod === 0 ? 1 : 2, L = B.lods[l];
+  const wheel = ownWheel(mods) ? B.wheels[l].clone() : buildWheelGeometry(wheelSpec(S, mods, detail >= 1));
+  return { body: L.body.clone(), glass: L.glass.clone(), trim: L.trim.clone(), chrome: L.chrome.clone(), lights: L.lights.clone(), wheel, shape: S };
 }
+
 
 /** the wheel a car is built with: its stock design unless the rim mod picks another */
 export function wheelSpec(S: CarShape, m: CarMods, hi = true): WheelSpec {
@@ -396,7 +134,7 @@ export class CarVisual {
   custom = false;
   readonly shapeName: string;
   private caliperMat!: THREE.MeshStandardMaterial;
-  /** opening panels (authored cars at near detail): hinge group, how open it is and where it is going */
+  /** opening panels (near detail): hinge group, how open it is and where it is going */
   panels: { name: PanelName; group: THREE.Group; open: number; target: number; dihedral: boolean; slide?: THREE.Vector3 }[] = [];
   /** engine bay or boot behind the front and rear lids, shown while they are open */
   bays: { front?: THREE.Object3D; rear?: THREE.Object3D } = {};
@@ -411,16 +149,14 @@ export class CarVisual {
   flames: ExhaustFlames | null = null;
   private seeThroughOn = false;
 
-  constructor(shapeName = 'supercar', color = 0xff2d7a, detail = 1.4, mods?: Partial<CarMods>) {
+  constructor(shapeName: string, color = 0xff2d7a, detail = 1.4, mods?: Partial<CarMods>) {
     const S = (this.shape = SHAPES[shapeName]);
     this.shapeName = shapeName;
     this.mods = withStock(mods);
-    const built = collectOutlets(() => buildCarGeometry(S, detail, { mods: this.mods }));
-    const g = built.result;
-    const B = bakedOf(S);
-    const own = B ? B.manifest.outlets : S.model ? authoredOutletsOf(S, this.mods) : built.outlets;
-    // a baked car's recipe lists its real tips; an empty list means it has none (electric)
-    this.outlets = own && (own.length || B) ? own : fallbackOutlets(S.length / 2, S.track);
+    const g = buildCarGeometry(S, detail, { mods: this.mods });
+    const B = modelOf(S);
+    // the model's recipe lists its real tips; an empty list means it has none (electric)
+    this.outlets = B.manifest.outlets ?? fallbackOutlets(S.length / 2, S.track);
     this.paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.25 });
     this.paintU = paintUniforms(S);
     patchPaint(this.paint, this.paintU);
@@ -451,94 +187,43 @@ export class CarVisual {
       this.body.add(mesh);
       return mesh;
     };
-    const spec = S.model && !B ? MODELS[S.model]?.panels : undefined;
-    const split = spec && detail >= 1 ? authoredPanels(S, this.mods) : null;
-    const lay = split ? split.rest : g;
-    if (split) for (const k of ['body', 'glass', 'trim', 'chrome', 'lights'] as const) g[k].dispose();
+    const lay = g;
     addPivot(lay.body, new THREE.Vector3());
-    // a baked body up close is far too dense to draw again into the shadow map: its mid level casts instead
-    const proxy = B && detail >= 1 ? new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : null;
+    // a body up close is far too dense to draw again into the shadow map: its mid level casts instead
+    const proxy = detail >= 1 ? new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : null;
     add(lay.body, this.paint, !proxy);
     add(lay.glass, this.glass, false);
     add(lay.trim, trimMat, !proxy);
     add(lay.chrome, chromeMat, !proxy);
     add(lay.lights, this.lightMat, false);
-    if (B && proxy) for (const k of ['body', 'trim'] as const) {
+    if (proxy) for (const k of ['body', 'trim'] as const) {
       const sh = add(B.lods[1][k].clone(), proxy);
       sh.receiveShadow = false;
       sh.userData.shadowProxy = true;
     }
-    if (split && spec) {
-      const mats = { body: this.paint, glass: this.glass, trim: trimMat, chrome: chromeMat, lights: this.lightMat };
-      for (const p of split.panels) {
-        const group = new THREE.Group();
-        group.position.copy(p.pivot);
-        if (p.layers.body) addPivot(p.layers.body, p.pivot);
-        for (const [k, geo] of Object.entries(p.layers)) {
-          const m = new THREE.Mesh(geo!, mats[k as keyof typeof mats]);
-          m.castShadow = k !== 'glass' && k !== 'lights';
-          m.receiveShadow = true;
-          group.add(m);
-        }
-        this.body.add(group);
-        this.panels.push({ name: p.name, group, open: 0, target: 0, dihedral: !!spec.door?.dihedral });
-      }
-      const bayMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
-      for (const k of ['front', 'rear'] as const) {
-        const geo = split.bays[k];
-        if (!geo) continue;
-        const m = new THREE.Mesh(geo, bayMat);
-        m.visible = false;
-        m.receiveShadow = true;
-        this.body.add(m);
-        this.bays[k] = m;
-      }
-      this.engineAt = spec.engine === 'mid' ? 'rear' : 'front';
-    }
-    if (B && detail >= 1) this.bakedPanels(B, { body: this.paint, glass: this.glass, trim: trimMat, chrome: chromeMat, lights: this.lightMat });
+    if (detail >= 1) this.bakedPanels(B, { body: this.paint, glass: this.glass, trim: trimMat, chrome: chromeMat, lights: this.lightMat });
     this.root.add(this.body);
     // cabin and steering wheel for detailed cars; shown when the glass is see-through
-    if (detail >= 1 && B) {
+    if (detail >= 1) {
       this.bakedCabin(B);
       if (B.manifest.engine) this.engineAt = B.manifest.engine;
-      this.setSeeThrough(CarVisual.seeThrough);
-    } else if (detail >= 1) {
-      // a lofted body gets a cabin fitted to its own surfaces; the analytic profile keeps its own
-      const ab = S.model ? bodyOf(S) : undefined;
-      const ic = INTERIORS[this.mods.interior];
-      const cols = ic && ic.seat >= 0 ? { seat: ic.seat, dash: ic.dash } : undefined;
-      const st = styleOf({ S } as never);
-      const it = ab ? fitCabin(ab, S, st.doors, !!st.brightTrim, cols) : buildInterior(carProfile(S), undefined, cols);
-      const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
-      this.interior = new THREE.Mesh(it.geo, im);
-      this.interior.receiveShadow = true;
-      this.body.add(this.interior);
-      this.steeringWheel = new THREE.Group();
-      this.steeringWheel.position.copy(it.wheelPos);
-      this.steeringWheel.rotation.x = it.wheelTilt;
-      this.steeringWheel.add(new THREE.Mesh(it.wheel, im));
-      this.body.add(this.steeringWheel);
-      this.seat.copy(it.seat);
-      // eye: seated height above the hip, an arm's length behind the rim, at least 9 cm under the headliner
-      const ez = Math.min(it.seat.z - 0.06, Math.max(it.wheelPos.z - 0.6, it.seat.z - 0.14)), roof = ab ? ab.topY(it.seat.x, ez) : S.roof;
-      this.eye.set(it.seat.x, Math.min(it.seat.y + 0.7, roof - 0.09), ez);
       this.setSeeThrough(CarVisual.seeThrough);
     }
     const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
     const caliperMat = (this.caliperMat = new THREE.MeshStandardMaterial({ color: CALIPER_COLORS[this.mods.caliper]?.c ?? 0xffcc00, roughness: 0.35, metalness: 0.2 }));
     const caliperGeo = buildCaliperGeometry(wheelSpec(S, this.mods));
-    // a baked wheel brings its own brakes
-    const ownBrakes = bakedWheel(S, this.mods);
+    // the model's own wheel brings its own brakes
+    const ownBrakes = ownWheel(this.mods);
     for (const [z, front] of [[S.frontAxle, true], [S.rearAxle, false]] as [number, boolean][]) {
       for (const side of [-1, 1]) {
         const pivot = new THREE.Group();
-        pivot.position.set(side * (trackAt(S, front) / 2 + 0.015 * this.mods.wheelOffset + (FLARE_TRACK[this.mods.flares] ?? 0)), S.wheelR, z);
+        pivot.position.set(side * (trackAt(S, front) / 2 + 0.015 * this.mods.wheelOffset), S.wheelR, z);
         // negative camber: the top of the wheel leans in (steering yaw is applied outside it)
         pivot.rotation.z = side * (CAMBER[this.mods.camber] ?? 0);
         const spin = new THREE.Group();
         const wm = new THREE.Mesh(g.wheel, wheelMat);
         wm.castShadow = !(proxy && ownBrakes);
-        if (B && proxy && ownBrakes) {
+        if (proxy && ownBrakes) {
           const sh = new THREE.Mesh(B.wheels[1].clone(), proxy);
           sh.castShadow = true;
           spin.add(sh);
@@ -553,7 +238,7 @@ export class CarVisual {
         holder.rotation.x = front ? -1.15 : 1.15;
         holder.add(cal);
         if (!ownBrakes) pivot.add(holder);
-        else if (B?.caliper) {
+        else if (B.caliper) {
           const own = new THREE.Mesh(B.caliper, wheelMat);
           if (side < 0) own.rotation.y = Math.PI;
           pivot.add(own);
@@ -576,8 +261,7 @@ export class CarVisual {
     this.setUnderglow(this.mods.underglow);
   }
 
-  /** fit the visible parts of an exhaust system (0 factory .. 4 straight pipe) */
-  /** a baked body's own doors, bonnet and boot lid on their hinges, and what is behind them */
+  /** the model's own doors, bonnet and boot lid on their hinges, and what is behind them */
   private bakedPanels(B: BakedCar, mats: Record<string, THREE.Material>) {
     const piv = B.manifest.pivots ?? {};
     const inner = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
@@ -598,7 +282,6 @@ export class CarVisual {
       if (!layers || !at) continue;
       const group = new THREE.Group();
       group.position.fromArray(at);
-      group.userData.baked = true;
       fill(group, layers, group.position);
       this.body.add(group);
       this.panels.push({ name, group, open: 0, target: 0, dihedral: !!B.manifest.dihedral && name.startsWith('door'), slide: B.manifest.slide && name.endsWith('2') && name.startsWith('door') ? group.position.clone() : undefined });
@@ -619,10 +302,11 @@ export class CarVisual {
   private bakedCabin(B: BakedCar) {
     const S = this.shape, man = B.manifest;
     const im = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
-    const fallback = B.interior && B.swheel ? undefined : buildInterior(carProfile(S));
-    this.interior = new THREE.Mesh(B.interior ? B.interior.clone() : fallback!.geo, im);
-    this.interior.receiveShadow = true;
-    this.body.add(this.interior);
+    if (B.interior) {
+      this.interior = new THREE.Mesh(B.interior.clone(), im);
+      this.interior.receiveShadow = true;
+      this.body.add(this.interior);
+    }
     // driver's hip: from the recipe, or a seated position under the front of the roof
     const drvX = Math.min(0.39, Math.max(0.25, S.width * 0.2));
     if (man.seat) this.seat.fromArray(man.seat);
@@ -636,11 +320,8 @@ export class CarVisual {
       this.steeringWheel.position.fromArray(man.steering.pos);
       this.steeringWheel.add(new THREE.Mesh(B.swheel.clone().applyMatrix4(new THREE.Matrix4().makeRotationX(-tilt)), im));
     } else {
+      // a cabin that has its wheel modelled in keeps it there (it does not turn)
       this.steeringWheel.position.set(this.seat.x, S.belt + 0.02, this.seat.z + 0.42);
-      // a cabin that has its wheel modelled in keeps it (it does not turn); otherwise the generic one
-      const w = new THREE.Mesh(fallback!.wheel, im);
-      w.visible = !B.interior;
-      this.steeringWheel.add(w);
     }
     this.steeringWheel.rotation.x = tilt;
     this.body.add(this.steeringWheel);
@@ -674,9 +355,10 @@ export class CarVisual {
     this.body.add(m);
   }
 
+  /** fit the visible parts of an exhaust system (0 factory .. 4 straight pipe) */
   setExhaustSystem(level: number) {
     if (this.exhaustHw) { this.exhaustHw.removeFromParent(); this.exhaustHw.geometry.dispose(); this.exhaustHw = null; }
-    this.exhaustHw = buildExhaustHardware(this.outlets, level, this.mods.tips, this.shape.length / 2, true, !!bakedOf(this.shape));
+    this.exhaustHw = buildExhaustHardware(this.outlets, level, true);
     if (this.exhaustHw) this.body.add(this.exhaustHw);
     this.exhaustLevel = level;
   }

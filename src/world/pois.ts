@@ -10,7 +10,7 @@ import { venueBlurb, type Venue } from './venues/Venues';
 const GARAGE_SERVICES = [
   'Paint: colours and finishes',
   'Wheels: rim designs, colours, brake calipers',
-  'Body: spoilers, bumpers, skirts, exhausts',
+  'Exhaust: systems, pops and flames',
   'Window tint, headlights, ride height',
   'Performance: engine, turbo, gearbox, brakes, tyres, suspension',
 ];

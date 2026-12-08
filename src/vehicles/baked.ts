@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CarShape } from './CarModel';
-import type { Layered } from './body/panels';
+import type { Layered } from './panels';
 import type { Outlet } from './exhaustOutlets';
 
 /*
- * Baked cars: bodies made offline by scripts/build_vehicles.py and shipped as public/cars/<id>.glb
- * with a <id>.json manifest. A baked car comes as the same five layers the procedural bodies are
- * built in (paint, glass, trim, chrome, lights), so paint, lights, dents, traffic, parking and the
- * dealer treat it like any other car. It also brings its own wheel, cabin and measured dimensions.
+ * Car bodies: made offline from real 3D models by scripts/build_vehicles.py and shipped as
+ * public/cars/<id>.glb with a <id>.json manifest. A body comes as five layers (paint, glass, trim,
+ * chrome, lights) at three levels of detail, so paint, lights, dents, traffic, parking and the
+ * dealer treat every car alike. It also brings its own wheel, cabin, opening panels and measured
+ * dimensions.
  *
- * A car names its baked body in `shape.baked`. When the files are missing (the body is optional and
- * some are not in the repository; see docs/ASSET_CREDITS.md) the car keeps its procedural body.
+ * A car names its body in `shape.baked`. There is no other kind of body: a file that is missing or
+ * broken is replaced by another car's body (with a warning), so the game still runs.
  */
 
 /** levels of detail in a baked file: 0 the player's car and close-ups, 1 traffic and parked cars nearby, 2 far away */
@@ -67,11 +68,11 @@ export interface BakedCar {
 const CARS = new Map<string, BakedCar>();
 const LAYERS = ['body', 'glass', 'trim', 'chrome', 'lights'] as const;
 /** the shape numbers a baked car overrides with its measured ones */
-const DIM_KEYS = ['length', 'width', 'frontAxle', 'rearAxle', 'wheelR', 'track', 'sill', 'belt', 'hood', 'nose', 'deck', 'tail', 'roof', 'cabinFront', 'cabinRear', 'windshield', 'fastback', 'roofWidth'] as const;
+const DIM_KEYS = ['length', 'width', 'frontAxle', 'rearAxle', 'wheelR', 'track', 'sill', 'belt', 'hood', 'nose', 'deck', 'tail', 'roof', 'cabinFront', 'cabinRear', 'windshield', 'fastback'] as const;
 
-/** the baked body of a shape, if it has one and it loaded */
+/** a shape's loaded body (undefined only before loadBakedCars has finished) */
 export function bakedOf(S: CarShape): BakedCar | undefined {
-  return S.baked ? CARS.get(S.baked) : undefined;
+  return CARS.get(S.baked);
 }
 export function bakedCars() { return CARS; }
 
@@ -154,23 +155,30 @@ async function loadOne(id: string, base: string): Promise<BakedCar | null> {
 }
 
 /**
- * Load the baked bodies the roster names (in parallel) and give each car its measured dimensions.
+ * Load the bodies the roster names (in parallel) and give each car its measured dimensions.
  * Must finish before anything reads a car's shape (physics, colliders, the world's parked cars).
- * A body that is missing or fails to load is skipped: that car keeps its procedural body.
+ * A body that is missing or fails to load gets another car's body as a stand-in; with no body at
+ * all there is nothing to draw a car with, and loading fails.
  */
 export async function loadBakedCars(shapes: CarShape[], base = import.meta.env.BASE_URL) {
-  let off = false;
-  try { off = localStorage.getItem('heatwave.bakedCars') === '0'; } catch { /* no storage */ }
-  if (off) return;
-  const ids = [...new Set(shapes.map((s) => s.baked).filter((x): x is string => !!x && !CARS.has(x)))];
+  const ids = [...new Set(shapes.map((s) => s.baked).filter((x) => !CARS.has(x)))];
+  const missing: string[] = [];
   await Promise.all(ids.map(async (id) => {
     try {
       const car = await loadOne(id, base);
       if (car) CARS.set(id, car);
+      else missing.push(id);
     } catch (e) {
-      console.warn('baked car unavailable', id, e);
+      console.warn('car model failed to load', id, e);
+      missing.push(id);
     }
   }));
+  if (missing.length) {
+    const standIn = CARS.values().next().value;
+    if (!standIn) throw new Error('no car models could be loaded (public/cars is missing or unreadable)');
+    console.warn(`car models missing: ${missing.join(', ')}; using '${standIn.manifest.id}' in their place`);
+    for (const id of missing) CARS.set(id, standIn);
+  }
   for (const S of shapes) {
     const car = bakedOf(S);
     if (!car) continue;

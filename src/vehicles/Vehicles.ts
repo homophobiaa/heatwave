@@ -2,8 +2,6 @@ import { SHAPES } from './CarModel';
 import { applyPerformance, STOCK_PERF, type PerfMods, type FitMods } from './Performance';
 import { configFor, type VehicleDef } from './VehicleDef';
 import { ROSTER } from './roster';
-import { MODELS } from './body/models';
-import { fleetModel } from './body/models/fleet';
 
 /**
  * The vehicle registry. Every roster car's body is registered as a shape under its id,
@@ -11,11 +9,7 @@ import { fleetModel } from './body/models/fleet';
  */
 export const VEHICLES: VehicleDef[] = ROSTER;
 const byId = new Map(VEHICLES.map((d) => [d.id, d]));
-// cars without a hand-authored body get a generated one, keyed by their id
-for (const d of VEHICLES) {
-  if (!d.shape.model) { d.shape.model = d.id; MODELS[d.id] = fleetModel(d.id, d.shape); }
-  SHAPES[d.id] = d.shape;
-}
+for (const d of VEHICLES) SHAPES[d.id] = d.shape;
 
 /** the player's car when there is no save */
 export const DEFAULT_VEHICLE = 'saetta';

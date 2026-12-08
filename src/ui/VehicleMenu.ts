@@ -1,4 +1,4 @@
-import type { PanelName } from '../vehicles/body/panels';
+import type { PanelName } from '../vehicles/panels';
 
 /** what the menu needs from the game: the driven car's panels and lights */
 export interface VehicleMenuHost {

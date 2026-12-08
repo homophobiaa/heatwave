@@ -4,7 +4,7 @@ Shared instructions for coding agents (Claude Code, Codex, others). `CLAUDE.md` 
 
 ## What this is
 
-Heatwave is a long-term, experimental project: an increasingly ambitious tech demo, inspired by GTA VI, that should be genuinely fun to play. It is a driving sandbox that runs entirely in the browser (Three.js + TypeScript + Vite). Everything — cars, buildings, palms, sky, ocean, audio — is procedural; there are no external assets, API keys or backend. Fictional setting: Vice City in the state of Leonida (South Florida).
+Heatwave is a long-term, experimental project: an increasingly ambitious tech demo, inspired by GTA VI, that should be genuinely fun to play. It is a driving sandbox that runs entirely in the browser (Three.js + TypeScript + Vite). The world — buildings, palms, sky, ocean — is procedural; cars are real 3D models baked offline into `public/cars` (see docs/ASSET_CREDITS.md) and people are skinned models. There are no API keys and no backend. Fictional setting: Vice City in the state of Leonida (South Florida).
 
 **Direction (owner-confirmed):** Heatwave is not meant to become a commercially serious indie game or a GTA VI competitor. It exists to explore what AI coding agents and browser 3D can do, and to be entertaining. Favour cool, ambitious, fun features and immersion over conventional game-studio requirements. It is still not disposable: keep the code healthy, the docs current and the history clean.
 
@@ -30,7 +30,7 @@ npm run typecheck    # tsc --noEmit
 npm run build        # typecheck + production build into dist/
 ```
 
-There is no unit-test framework. In dev, `htest()` in the browser console runs scripted handling tests (see `src/dev/handlingTest.ts`), and `ctest()` runs collision regression checks: ramming parked cars (no duplicates) and running at pedestrians (no pass-through or teleports); see `src/dev/worldTest.ts`. Run `ctest()` after touching crashes, traffic or pedestrians. `itest()` checks that every car's cabin lies inside its body (`src/dev/interiorTest.ts`); run it after touching bodies or interiors. `window.game` exposes the running `Game`; `game.frame(dt)` steps it deterministically for scripted checks.
+There is no unit-test framework. In dev, `htest()` in the browser console runs scripted handling tests (see `src/dev/handlingTest.ts`), and `ctest()` runs collision regression checks: ramming parked cars (no duplicates) and running at pedestrians (no pass-through or teleports); see `src/dev/worldTest.ts`. Run `ctest()` after touching crashes, traffic or pedestrians. `npm run validate:cars` checks every car model's scale, origin, wheels, layers and triangle budgets; run it after building a model. `window.game` exposes the running `Game`; `game.frame(dt)` steps it deterministically for scripted checks.
 
 ## Conventions
 
@@ -40,7 +40,7 @@ There is no unit-test framework. In dev, `htest()` in the browser console runs s
 - Physics runs at a fixed 120 Hz step with render interpolation; never tie handling to frame rate.
 - World units are metres; +X east, +Z south; car forward is `(sin heading, cos heading)`.
 - Repeated objects must be instanced (`src/utils/chunked.ts`) or merged (`GeoBuilder`); avoid thousands of separate meshes. Prefer shared geometry and materials.
-- Procedural content must remain visually sophisticated (real architectural features, individual palm fronds, proportioned cars) — never plain boxes and spheres.
+- Procedural content must remain visually sophisticated (real architectural features, individual palm fronds) — never plain boxes and spheres. Cars are never generated: a new car is a real 3D model built with `scripts/build_vehicles.py` and taken through docs/VEHICLE_CHECKLIST.md.
 - Never let a missing optional resource prevent the game from running.
 - Inspect existing systems before replacing or significantly modifying them. Avoid unnecessary architectural complexity and premature abstraction.
 - TypeScript is `strict`. Keep modules small and separated by system.

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { EXHAUST_FX } from '../config';
-import { TIP_TINTS } from './aero';
 import type { Outlet } from './exhaustOutlets';
 
 /**
@@ -47,13 +46,13 @@ const hwMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1,
 /**
  * the visible parts of an exhaust system, in body space, as one mesh (or null for factory):
  * sport and performance sleeves over the tips, a burnt-titanium race system with its pipes on
- * show, and raw straight pipes with no muffler. tipsOnly: a car that models its own system gets the sleeves alone
+ * show, and raw straight pipes with no muffler. The cars model their own systems, so this is the sleeves alone.
  */
-export function buildExhaustHardware(outlets: Outlet[], level: number, tips: number, halfLength: number, hi: boolean, tipsOnly = false): THREE.Mesh | null {
+export function buildExhaustHardware(outlets: Outlet[], level: number, hi: boolean): THREE.Mesh | null {
   if (level <= 0 || !outlets.length) return null;
   const seg = hi ? 18 : 8;
   const geos: THREE.BufferGeometry[] = [];
-  const tint = new THREE.Color(TIP_TINTS[tips] ?? 0xffffff).multiplyScalar(0.92);
+  const tint = new THREE.Color(0xffffff).multiplyScalar(0.92);
   const titanium = new THREE.Color(0x8c7bd0), straw = new THREE.Color(0xc9a25a), steel = new THREE.Color(0x6d6f73), dark = new THREE.Color(0x1a1b1d);
   const S = EXHAUST_FX.hardware[level];
   for (const o of outlets) {
@@ -66,20 +65,6 @@ export function buildExhaustHardware(outlets: Outlet[], level: number, tips: num
     for (const g of tube(r, len + 0.03, seg, level >= 2 && level <= 3 ? r * 0.72 : 0)) geos.push(paint(g, col, fade).applyMatrix4(start).applyMatrix4(m));
     // a dark bore so the pipe reads as open
     geos.push(paint(new THREE.CircleGeometry(r * 0.7, seg).rotateX(-Math.PI / 2).translate(0, len - 0.02, 0), dark).applyMatrix4(start).applyMatrix4(m));
-    // race and straight-pipe systems show their tubes running forward under the car
-    if (!tipsOnly && level >= 3 && o.dz < -0.5) {
-      const pr = Math.max(0.022, o.r * 0.75), run = Math.min(1.1, halfLength * 0.55);
-      const g = new THREE.CylinderGeometry(pr, pr, run, seg, 1, true).rotateX(Math.PI / 2).translate(o.x * 0.8, o.y - 0.03, o.z + run / 2 + 0.03);
-      geos.push(paint(g, level === 3 ? titanium : steel));
-    }
-  }
-  // a muffler can between the pipes (sport and performance; race has a small resonator; straight pipe none)
-  const rear = outlets.filter((o) => o.dz < -0.5);
-  if (!tipsOnly && rear.length && level <= 3 && S.can > 0) {
-    const cx = rear.reduce((a, o) => a + o.x, 0) / rear.length, cy = Math.min(...rear.map((o) => o.y)), cz = Math.max(...rear.map((o) => o.z));
-    const w = Math.max(0.28, Math.min(0.9, Math.max(...rear.map((o) => Math.abs(o.x - cx))) * 2 + 0.2)) * S.can;
-    const g = new THREE.CylinderGeometry(0.1, 0.1, w, seg, 1).rotateZ(Math.PI / 2).scale(1, 0.75, 1).translate(cx, cy + 0.02, cz + 0.32);
-    geos.push(paint(g, level === 3 ? titanium : steel));
   }
   const merged = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g)));
   geos.forEach((g) => g.dispose());

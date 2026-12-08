@@ -48,8 +48,6 @@ export class Cockpit {
   private frameN = 0;
   private group = new THREE.Group();
   private mats: THREE.Material[] = [];
-  private doorLinings: THREE.Mesh[] = [];
-  private doorTrim: THREE.Mesh[] = [];
   private floor: THREE.Mesh | null = null;
 
   constructor(private v: CarVisual) {
@@ -63,24 +61,6 @@ export class Cockpit {
       // no shadow receiving: back faces of a closed shell self-shadow into jagged acne
       this.shell.receiveShadow = false;
       this.group.add(this.shell);
-      // the opening doors carry their own skin and frame: line their skin the same way, and hide
-      // the frame trim from inside (an open shell whose inward faces draw as jagged black slivers)
-      for (const p of v.panels) {
-        // a baked door has its own inner skin and door card
-        if (!p.name.startsWith('door') || p.group.userData.baked) continue;
-        for (const c of p.group.children) {
-          const mesh = c as THREE.Mesh;
-          if (!mesh.isMesh) continue;
-          if (mesh.material === v.paint) {
-            const lin = new THREE.Mesh(mesh.geometry, m);
-            this.doorLinings.push(lin);
-            lin.visible = false;
-            p.group.add(lin);
-          } else if (!(mesh.material as THREE.Material & { transmission?: number }).transparent && (mesh.material as THREE.Material).type === 'MeshStandardMaterial') {
-            this.doorTrim.push(mesh);
-          }
-        }
-      }
     }
     // a floor under the pedals, so the road never shows through the footwells
     const im = v.interior;
@@ -118,9 +98,9 @@ export class Cockpit {
       // in the binnacle behind the rim, facing the driver and leaning back with the column
       this.gauge.position.set(w.position.x, w.position.y + 0.07, w.position.z + 0.17);
       this.gauge.rotation.set(-0.3, Math.PI, 0, 'YXZ');
-      // a baked cabin has its own instrument panel: find it by looking from the eye over the wheel's hub
+      // the cabin has its own instrument panel: find it by looking from the eye over the wheel's hub
       // and lay the gauges on it, so they do not hang in the air in front of the real dashboard
-      const baked = bakedOf(v.shape), own = baked?.interior, fixed = baked && FP.gaugeAt[baked.manifest.id];
+      const model = bakedOf(v.shape), own = model?.interior, fixed = model && FP.gaugeAt[model.manifest.id];
       if (fixed) {
         this.gauge.position.fromArray(fixed.pos);
         this.gauge.rotation.set(-fixed.lean, Math.PI, 0, 'YXZ');
@@ -166,8 +146,6 @@ export class Cockpit {
 
   set visible(on: boolean) {
     this.group.visible = on;
-    for (const l of this.doorLinings) l.visible = on;
-    for (const t of this.doorTrim) t.visible = !on;
     // the cabin is in the roof's shadow: a little of the light coming in through the glass
     const im = this.v.interior?.material as THREE.MeshStandardMaterial | undefined;
     if (im) { im.emissive.setHex(on ? 0x18181a : 0x000000); }
@@ -257,7 +235,6 @@ export class Cockpit {
 
   dispose() {
     this.visible = false;
-    for (const l of this.doorLinings) l.removeFromParent();
     this.floor?.geometry.dispose();
     this.group.removeFromParent();
     this.rt?.dispose();

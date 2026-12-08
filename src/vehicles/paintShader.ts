@@ -3,7 +3,7 @@ import type { CarShape } from './CarModel';
 
 /**
  * Liveries and carbon panels drawn in the paint shader from the car's own (rest) body space, so
- * they follow the bodywork on every car, generic or authored, without textures or UVs. Opening
+ * they follow the bodywork on every car without textures or UVs. Opening
  * panels carry an `aPivot` attribute (their hinge) so a stripe on an opened hood still lines up.
  */
 

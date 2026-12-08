@@ -1,5 +1,4 @@
 import { CAR_CONFIG } from '../config';
-import { aeroEffect } from './aero';
 
 export type CarConfig = typeof CAR_CONFIG;
 
@@ -45,7 +44,6 @@ export const EXHAUST_POWER = [1, 1.012, 1.025, 1.04, 1.05];
 /** a car's physics configuration with its upgrades applied to its own base values */
 export interface FitMods {
   drop?: number; wheelWidth?: number; wheelOffset?: number; camber?: number;
-  spoiler?: number; frontBumper?: number; rearBumper?: number; canards?: number; flares?: number;
 }
 
 export function applyPerformance(base: CarConfig, p: PerfMods, fit: FitMods = {}): CarConfig {
@@ -59,15 +57,11 @@ export function applyPerformance(base: CarConfig, p: PerfMods, fit: FitMods = {}
   c.shiftTime = base.shiftTime * (1 - 0.22 * p.transmission);
   c.finalDrive = base.finalDrive * (1 + 0.035 * p.transmission);
   c.brakeForce = base.brakeForce * (1 + 0.12 * p.brakes);
-  // garage aero: wings, splitters, diffusers and canards press the car down; wings and flares cost some drag
-  const aero = aeroEffect({ spoiler: fit.spoiler, front: fit.frontBumper, rear: fit.rearBumper, canards: fit.canards, flares: fit.flares });
-  c.downforce = base.downforce + aero.df;
-  c.drag = base.drag + aero.drag;
   // wider tyres grip more; some camber helps a loaded tyre, stance camber leaves only its edge on the road
-  c.mu = base.mu * (1 + 0.045 * p.tyres) * (1 + 0.02 * (fit.wheelWidth ?? 0)) * [1, 1.015, 1.025, 0.95][cam] * (1 + 0.012 * (fit.flares ?? 0));
+  c.mu = base.mu * (1 + 0.045 * p.tyres) * (1 + 0.02 * (fit.wheelWidth ?? 0)) * [1, 1.015, 1.025, 0.95][cam];
   // stiffer, lower suspension: less weight transfer and roll, a little more turn-in
   // a wider track (wheel offset) resists weight transfer like a lower centre of gravity
-  c.cgHeight = Math.max(0.3, base.cgHeight - 0.03 * p.suspension - drop * 0.6 - 0.012 * (fit.wheelOffset ?? 0) - 0.015 * (fit.flares ?? 0));
+  c.cgHeight = Math.max(0.3, base.cgHeight - 0.03 * p.suspension - drop * 0.6 - 0.012 * (fit.wheelOffset ?? 0));
   c.yawDamping = base.yawDamping * (1 + 0.05 * p.suspension);
   // stiffer springs and dampers lean and bounce less; a lowered car has less travel before the bump stops
   c.rollGain = base.rollGain * (1 - 0.12 * p.suspension);

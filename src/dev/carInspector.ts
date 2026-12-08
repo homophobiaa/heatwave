@@ -174,7 +174,7 @@ function stats() {
   });
   if (car) car.body.children.forEach((c, i) => { const g = (c as THREE.Mesh).geometry; if (i < 5 && g) per[LAYER_NAMES[i]] = (g.index ? g.index.count : g.attributes.position.count) / 3; });
   return {
-    id: d.id, name: `${d.make} ${d.model}`, source: B ? 'baked' : Sh.baked ? 'procedural (baked files missing)' : 'procedural',
+    id: d.id, name: `${d.make} ${d.model}`, source: B?.manifest.id === Sh.baked ? 'baked' : 'stand-in (model file missing)',
     tris: Math.round(tris), verts, meshes, layers: per, calls: renderer.info.render.calls, frameTris: renderer.info.render.triangles,
     geometries: renderer.info.memory.geometries, bakedBytes: B?.stats.bytes ?? 0, bakedLoadMs: B ? +B.stats.ms.toFixed(1) : 0, bakedTris: B?.manifest.trisTotal,
     dims: { length: Sh.length, width: Sh.width, roof: Sh.roof, wheelbase: +(Sh.frontAxle - Sh.rearAxle).toFixed(3), track: Sh.track, wheelR: Sh.wheelR },

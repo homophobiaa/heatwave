@@ -21,7 +21,6 @@ const COMMANDS: [string, string][] = [
   ['htest()', 'Scripted handling tests on the current car: launch, braking, cornering, standstill steering.'],
   ['htestAll()', 'The handling tests across the whole roster.'],
   ['ctest()', 'Collision regressions: ramming parked cars, running at pedestrians.'],
-  ['itest()', 'Every car: cabin inside the body, eye and wheel in place.'],
   ['ftest()', 'Foot slide of the player on foot; ftest(\'peds\', n) for nearby pedestrians.'],
   ['atest()', 'Engine audio rendered offline and measured (peak, RMS, firing line).'],
   ['hbench()', 'Start the benchmark from the running game.'],
@@ -47,10 +46,10 @@ for (const t of TOOLS) {
 }
 
 const cards = ROSTER.map((d) => {
-  const a = el('a', 'car', `<b>${d.make} ${d.model}${d.shape.baked ? '<em>BAKED</em>' : ''}</b><span>${d.id} · ${d.class}</span>`);
+  const a = el('a', 'car', `<b>${d.make} ${d.model}</b><span>${d.id} · ${d.class}</span>`);
   a.href = `cars.html?car=${d.id}`;
   $('cars').append(a);
-  return { a, key: `${d.make} ${d.model} ${d.id} ${d.class} ${d.shape.baked ? 'baked' : ''}`.toLowerCase() };
+  return { a, key: `${d.make} ${d.model} ${d.id} ${d.class}`.toLowerCase() };
 });
 const filter = $('filter') as HTMLInputElement;
 const refresh = () => {

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { LIVERIES, CARBON } from '../vehicles/paintShader';
-import { AERO_MATS, TIP_FINISHES } from '../vehicles/aero';
-import { PAINTS, FINISHES, RIM_STYLES, RIM_COLORS, CALIPER_COLORS, UNDERGLOW, INTERIORS, type CarMods } from '../vehicles/CarMods';
+import { PAINTS, FINISHES, RIM_STYLES, RIM_COLORS, CALIPER_COLORS, UNDERGLOW, type CarMods } from '../vehicles/CarMods';
 import { PERF_LEVELS, perfStats, applyPerformance, type PerfMods, type CarConfig } from '../vehicles/Performance';
 import type { Garage } from './Garages';
 import { worldToPlot } from '../world/plots';
@@ -18,8 +17,6 @@ export interface GarageHost {
   apply(rebuild: boolean): void;
   /** leave the garage */
   exit(): void;
-  /** the car's body is a baked model: bolt-on body parts and cabin colours do not apply to it */
-  baked(): boolean;
   /** the car is electric: no exhaust to tune */
   electric(): boolean;
   /** how damaged the car is, 0..1 */
@@ -69,11 +66,6 @@ const VIEWS: { name: string; cam: Cam }[] = [
 /** the workshop's inside (plot-local metres) the camera stays in */
 const ROOM = { x: 6.0, z0: -8.0, z1: 8.0, y0: 0.18, y1: 5.3 };
 
-const SPOILERS = ['Stock', 'Removed', 'Lip', 'Ducktail', 'Wing', 'GT wing', 'Swan-neck wing'];
-const FRONTS = ['Stock', 'Sport lip', 'Race splitter'];
-const REARS = ['Stock', 'Sport valance', 'Race diffuser'];
-const SKIRTS = ['Stock', 'Side skirts', 'Removed'];
-const EXHAUSTS = ['Stock', 'Twin round', 'Quad', 'Large centre', 'Side exit'];
 const TINTS = [{ n: 'Light', v: 0 }, { n: 'Medium', v: 0.35 }, { n: 'Dark', v: 0.7 }, { n: 'Limo', v: 1 }];
 const HEADS = ['Warm white', 'Xenon blue', 'Golden yellow'];
 const DROPS = [{ n: 'Stock', v: 0 }, { n: 'Lowered 2 cm', v: 0.02 }, { n: 'Lowered 4 cm', v: 0.04 }, { n: 'Slammed 6 cm', v: 0.06 }];
@@ -124,9 +116,8 @@ export class GarageMenu {
       get: () => { const v = H.mods[key]; let b = 0; opts.forEach((o, i) => { if (Math.abs(o.v - v) < Math.abs(opts[b].v - v)) b = i; }); return b; },
       set: (i) => (H.mods[key] = opts[i].v), value: (i) => opts[i].n,
     });
-    // a baked body has its own bumpers, skirts, cabin and tailpipes, and its factory wheel its own rim, tyre and brakes:
-    // options that would change nothing are left out of the lists
-    const noKit = () => H.baked(), ownWheel = () => H.baked() && !(H.mods.rim > 0);
+    // a car's own wheel has its own rim, tyre and brakes: options that would change nothing are left out of the lists
+    const ownWheel = () => !(H.mods.rim > 0);
     const hide = (it: Item, hidden: () => boolean): Item => ({ ...it, hidden });
     const menus: Omit<Menu, 'items'>[] = [
       { title: 'Paint', cam: 'overview', all: [
@@ -147,18 +138,10 @@ export class GarageMenu {
         modItem('Camber', 'camber', ['None', 'Mild', 'Track', 'Stance'], 'stance'),
       ] },
       { title: 'Body', cam: 'overview', all: [
-        hide(modItem('Spoiler', 'spoiler', SPOILERS, 'rear'), noKit),
-        hide(modItem('Front bumper', 'frontBumper', FRONTS, 'front'), noKit),
-        hide(modItem('Rear bumper', 'rearBumper', REARS, 'rear'), noKit),
-        hide(modItem('Side skirts', 'skirts', SKIRTS, 'side'), noKit),
-        hide(modItem('Canards', 'canards', ['None', 'Dive planes'], 'front'), noKit),
-        hide(modItem('Arches', 'flares', ['Stock', 'Bolt-on flares', 'Widebody'], 'stance'), noKit),
-        hide(modItem('Aero material', 'aeroMat', AERO_MATS, 'rear'), noKit),
         valueItem('Window tint', 'tint', TINTS, 'side'),
         modItem('Headlights', 'headlights', HEADS, 'front'),
         modItem('Tail lights', 'smoked', ['Clear', 'Smoked'], 'rear', false),
         modItem('Underglow', 'underglow', UNDERGLOW.map((u) => u.name), 'stance', false, (i) => UNDERGLOW[i].c || 0x222222),
-        hide(modItem('Interior', 'interior', INTERIORS.map((c) => c.name), 'interior', true, (i) => (INTERIORS[i].seat >= 0 ? INTERIORS[i].seat : 0x444444)), noKit),
         valueItem('Ride height', 'drop', DROPS, 'side'),
       ] },
       { title: 'Performance', cam: 'engine', all: [
@@ -169,8 +152,6 @@ export class GarageMenu {
         exItem('System', 'exhaust', 'exhaust'),
         exItem('Pops & bangs', 'overrun', 'pipes'),
         exItem('Flames', 'flames', 'pipes'),
-        hide(modItem('Tip layout', 'exhaust', EXHAUSTS, 'exhaust'), noKit),
-        hide(modItem('Tip finish', 'tips', TIP_FINISHES, 'exhaust'), noKit),
       ] },
     ];
     this.menus = menus.map((m) => ({ ...m, get items() { return m.all.filter((it) => !it.hidden?.()); } }));

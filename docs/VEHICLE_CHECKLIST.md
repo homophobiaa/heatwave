@@ -49,7 +49,6 @@ How to check: the inspector at `/dev/cars?car=<id>` for stills and close-ups, th
 - [ ] Chase camera frames the car at rest and at speed.
 - [ ] The steering wheel is the car's own and turns about its own column.
 - [ ] The centre screen lies on the modelled display: right place, size, tilt, upright and not mirrored. Gauges sit on the car's instrument panel.
-- [ ] `itest()` passes (cabin inside the body).
 
 ## 8. Exhaust
 

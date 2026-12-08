@@ -8,7 +8,7 @@ import { Input } from '../input/Input';
 import { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import { CarVisual, configureHeadlight, setLeanCars, type CarShape } from '../vehicles/CarModel';
 import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE, VEHICLES } from '../vehicles/Vehicles';
-import { loadBakedCars, bakedOf } from '../vehicles/baked';
+import { loadBakedCars } from '../vehicles/baked';
 import { GarageMenu } from '../garage/GarageMenu';
 import { VehicleMenu } from '../ui/VehicleMenu';
 import { Cockpit, Viewmodel } from '../camera/FirstPerson';
@@ -49,8 +49,6 @@ import { weaponIcon, SLOT_LABEL, type WeaponSlot } from '../ui/weaponIcons';
 import { AUDIO_CONFIG, FOOT_CONFIG, TRACKS_CONFIG, DEFORM_CONFIG } from '../config';
 import { WEAPON_CONFIG, COMBAT_CONFIG, NIGHT_LIGHT, INDICATOR_CONFIG, GARAGE_CONFIG, CLEANUP_CONFIG, CRASH_CONFIG, ROCKET_CONFIG, MELEE_CONFIG } from '../config';
 import { newCarState, damageCar, hurryFuse, updateCarState, poseWreck, charVisual, carEffects, type CarState } from '../vehicles/CarDamage';
-import { loadCarCache, flushCarCache, carCacheStats } from '../vehicles/carCache';
-import { prebuildCars, carBuildStats } from '../vehicles/carBuilds';
 
 /** a full-detail car standing in the world: left by the player, or a parked car that was shot or blasted */
 interface LooseCar { visual: CarVisual; x: number; z: number; h: number; ang: number; col: Col; st: CarState; /** seconds burnt out */ wreck?: number }
@@ -165,14 +163,10 @@ export class Game {
     // the realistic people stream in while the world builds; without them the procedural bodies stay
     const pq = this.qualitySpec().people;
     const people = People.load({ ...pq, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
-    // car bodies built on an earlier visit (the slowest part of loading otherwise)
     progress(0.01, 'Opening the garage');
     setLeanCars(settings.get('gfx.vehicles') === 'low');
-    // baked car bodies bring their measured dimensions: before anything reads a car's shape
+    // the car models bring their measured dimensions: before anything reads a car's shape
     await loadBakedCars(VEHICLES.map((d) => d.shape));
-    await loadCarCache();
-    // authored car bodies build in workers while the main thread lays out the world
-    prebuildCars();
     await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);
     progress(0.72, 'Fuelling up');
@@ -254,10 +248,6 @@ export class Game {
     await paint();
     await this.warmShaders((f) => progress(0.9 + 0.09 * f, f < 1 ? 'Compiling shaders' : 'Uploading to the GPU'));
     progress(1, 'Welcome to Leonida');
-    (window as any).__carCache = carCacheStats;
-    (window as any).__carBuilds = carBuildStats;
-    // save freshly built car bodies for the next visit once the world is up
-    setTimeout(() => void flushCarCache(), 1500);
   }
 
   /**
@@ -611,7 +601,6 @@ export class Game {
         game.saveCar();
       },
       exit() { game.leaveGarage(); },
-      baked() { return !!bakedOf(game.visual.shape); },
       electric() { return !!vehicle(game.visual.shapeName).audio.electric; },
       damage() { const st = game.ownSt; return Math.max(dentAmount(st.dents), 1 - st.hp / st.maxHp); },
       repair() { game.repairOwn(); },
