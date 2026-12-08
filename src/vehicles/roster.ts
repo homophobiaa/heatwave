@@ -202,7 +202,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'sovereign', make: 'Ashcombe', model: 'Sovereign', class: 'luxury', price: 160000,
     blurb: 'A slab-sided, flat-roofed luxury off-roader. Floats over everything; arrives like royalty.',
-    shape: body('suv', 5.05, 2.05, 1.87, 3.0, 0.41, { cabinFront: 1.175, cabinRear: -2.32, windshield: 0.62, fastback: 0.15, hood: 1.2, nose: 1.06, belt: 1.22, deck: 1.2, tail: 1.18, roofWidth: 0.86, squareness: 0.14, frontTaper: 0.06, rearTaper: 0.03, style: { front: 'mesh', head: 'slim', rear: 'vertical', brightTrim: true, exhaust: 1, rails: false } }),
+    shape: body('suv', 4.972, 1.963, 1.909, 2.887, 0.412, { baked: 'rangerover', frontAxle: 1.607, rearAxle: -1.28, track: 1.633, cabinFront: 1.175, cabinRear: -2.32, windshield: 0.62, fastback: 0.15, hood: 1.2, nose: 1.06, belt: 1.22, deck: 1.2, tail: 1.18, roofWidth: 0.86, squareness: 0.14, frontTaper: 0.06, rearTaper: 0.03, style: { front: 'mesh', head: 'slim', rear: 'vertical', brightTrim: true, exhaust: 1, rails: false } }),
     spec: { mass: 2585, frontWeight: 0.51, cgHeight: 0.74, powerKw: 390, torqueNm: 750, curve: 'turbo', idleRpm: 650, redline: 6500, gears: AT8, finalDrive: 3.3, shiftTime: 0.2, drive: 'AWD', frontShare: 0.5, topSpeed: 250, mu: 1.0, brakeG: 0.95, steer: 0.56, downforce: 0.2, roll: 1.8, drift: 0.25, tc: 0.9 },
     audio: eng(8, 'V', 'twin-turbo', 650, 6500),
     traffic: { weight: 1.2, districts: { marina: 3, beach: 2.2, downtown: 1.5 }, paints: [...LUXURY, 0x3c4a3e, 0xc9c2b4], customChance: 0.03 },

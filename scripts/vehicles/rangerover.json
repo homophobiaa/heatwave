@@ -1,0 +1,420 @@
+{
+ "source": "rangerover/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.972,
+ "drop": "emblem|gauge_needle|[|]light_G|[|]INT_Transp|detail_gl.*Glass_light",
+ "rules": [
+  [
+   "cockpit_steering_",
+   "swheel"
+  ],
+  [
+   "[|]CarPaint",
+   "paint"
+  ],
+  [
+   "[|]indows|[|]D_glass",
+   "glass"
+  ],
+  [
+   "[|]Glass_Surr",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "headlight._head_li.*Glass_light",
+   "head"
+  ],
+  [
+   "[|]Glass_light",
+   "glass"
+  ],
+  [
+   "headlight._textu.*[|]Light",
+   "chrome"
+  ],
+  [
+   "taillight._tail_li.*[|]Light",
+   "tail"
+  ],
+  [
+   "reverse_light.*[|]Light",
+   "reverse"
+  ],
+  [
+   "body_textured_refl.*[|]Light",
+   "indicator"
+  ],
+  [
+   "[|]Light",
+   "lamp",
+   {
+    "glow": true
+   }
+  ],
+  [
+   "caliper.*[|]EXT_Metal",
+   "caliper"
+  ],
+  [
+   "rotor.*[|]EXT_Metal",
+   "disc"
+  ],
+  [
+   "(body|exhausta)_chrome.*[|]EXT_Metal",
+   "chrome"
+  ],
+  [
+   "[|]EXT_Metal|[|]EXT_Plastic|[|]rubber|[|]under",
+   "trim"
+  ],
+  [
+   "[|]material$",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "[|]material_21",
+   "rim",
+   {
+    "color": "#9a9ca0"
+   }
+  ],
+  [
+   "[|]tire",
+   "tyre"
+  ],
+  [
+   "[|]mirror",
+   "chrome"
+  ],
+  [
+   "[|]wood",
+   "interior",
+   {
+    "color": "#4a2d1a"
+   }
+  ],
+  [
+   "[|]INT_|digital_gauge",
+   "interior"
+  ]
+ ],
+ "seat": [
+  0.423,
+  0.72,
+  -0.05
+ ],
+ "credit": {
+  "name": "2008 Land Rover Range Rover Supercharged",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2008-land-rover-range-rover-supercharged-43fe3d9855ef409892d976bd8850d819",
+  "notes": "Badges and plates removed. Non-commercial licence and the mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "erase": [
+  {
+   "names": "body_chrome",
+   "x": [
+    0.24,
+    0.58
+   ],
+   "y": [
+    0.81,
+    0.89
+   ],
+   "z": [
+    2.3,
+    2.37
+   ]
+  },
+  {
+   "names": "body_chrome",
+   "x": [
+    0.48,
+    0.58
+   ],
+   "y": [
+    0.96,
+    1.03
+   ],
+   "z": [
+    -2.36,
+    -2.32
+   ]
+  },
+  {
+   "names": "body_matte",
+   "x": [
+    -0.44,
+    0.42
+   ],
+   "y": [
+    1.16,
+    1.2
+   ],
+   "z": [
+    -2.39,
+    -2.35
+   ]
+  },
+  {
+   "names": "hooda_matte",
+   "x": [
+    -0.43,
+    0.43
+   ],
+   "y": [
+    1.03,
+    1.07
+   ],
+   "z": [
+    2.27,
+    2.33
+   ]
+  },
+  {
+   "names": "cockpit_steering_",
+   "x": [
+    0.39,
+    0.455
+   ],
+   "y": [
+    1.28,
+    1.31
+   ],
+   "z": [
+    0.43,
+    0.45
+   ]
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "cockpit_hooda_"
+  },
+  "trunk": {
+   "names": "body_body|wingb_",
+   "smooth": true,
+   "within": {
+    "x": [
+     -0.72,
+     0.72
+    ],
+    "y": [
+     0.82,
+     1.96
+    ],
+    "z": [
+     -2.4,
+     -1.8
+    ]
+   },
+   "roles": [
+    "glass",
+    "trim",
+    "chrome",
+    "lamp",
+    "tail",
+    "reverse"
+   ],
+   "behind": [
+    [
+     0.83,
+     -2.2
+    ],
+    [
+     1.29,
+     -2.2
+    ],
+    [
+     1.8,
+     -1.82
+    ]
+   ]
+  },
+  "doorR": {
+   "names": "body_body",
+   "smooth": true,
+   "within": {
+    "x": [
+     0.82,
+     0.99
+    ],
+    "y": [
+     0.4,
+     1.3
+    ],
+    "z": [
+     -0.24,
+     0.95
+    ]
+   },
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 1.26,
+   "lean": 0.2,
+   "top": 1.78,
+   "floor": 0.42,
+   "clean": true,
+   "depth": 0.1,
+   "not": "cockpit_seat|cockpit_glassF"
+  },
+  "doorL": {
+   "names": "body_body",
+   "smooth": true,
+   "within": {
+    "x": [
+     -0.99,
+     -0.82
+    ],
+    "y": [
+     0.4,
+     1.3
+    ],
+    "z": [
+     -0.24,
+     0.95
+    ]
+   },
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 1.26,
+   "lean": 0.2,
+   "top": 1.78,
+   "floor": 0.42,
+   "clean": true,
+   "depth": 0.1,
+   "not": "cockpit_seat|cockpit_glassF"
+  },
+  "doorR2": {
+   "names": "body_body",
+   "smooth": true,
+   "within": {
+    "x": [
+     0.82,
+     0.99
+    ],
+    "y": [
+     0.4,
+     1.3
+    ],
+    "z": [
+     -1.18,
+     -0.18
+    ]
+   },
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 1.26,
+   "lean": 0.2,
+   "top": 1.78,
+   "floor": 0.42,
+   "clean": true,
+   "depth": 0.1,
+   "not": "cockpit_seat|cockpit_glassF"
+  },
+  "doorL2": {
+   "names": "body_body",
+   "smooth": true,
+   "within": {
+    "x": [
+     -0.99,
+     -0.82
+    ],
+    "y": [
+     0.4,
+     1.3
+    ],
+    "z": [
+     -1.18,
+     -0.18
+    ]
+   },
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 1.26,
+   "lean": 0.2,
+   "top": 1.78,
+   "floor": 0.42,
+   "clean": true,
+   "depth": 0.1,
+   "not": "cockpit_seat|cockpit_glassF"
+  }
+ },
+ "assign": [
+  {
+   "names": "headlight._textu",
+   "x": [
+    0.53,
+    0.77
+   ],
+   "y": [
+    0.82,
+    1.0
+   ],
+   "z": [
+    2.19,
+    2.28
+   ],
+   "role": "head",
+   "mirror": true
+  }
+ ],
+ "eye": [
+  0.423,
+  1.47,
+  -0.1
+ ],
+ "screen": {
+  "at": [
+   0,
+   1.25,
+   0.66
+  ],
+  "width": 0.16,
+  "height": 0.09,
+  "lean": 0.05
+ },
+ "outlets": [
+  {
+   "x": 0.655,
+   "y": 0.43,
+   "z": -2.1,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": -0.655,
+   "y": 0.43,
+   "z": -2.1,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  }
+ ]
+}
