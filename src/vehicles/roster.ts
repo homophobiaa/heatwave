@@ -117,7 +117,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'r3classic', make: 'AMW', model: 'R3 Sport ’95', class: 'classic', price: 38000,
     blurb: 'A boxy 90s sports coupé with a straight six that loves revs. Light, balanced, a drifter’s favourite.',
-    shape: body('coupe', 4.43, 1.71, 1.37, 2.7, 0.31, { cabinFront: 0.915, cabinRear: -1.415, windshield: 0.75, fastback: 0.6, hood: 0.86, nose: 0.68, deck: 0.94, tail: 0.92, belt: 0.92, squareness: 0.2, roofWidth: 0.7, frontTaper: 0.08, rearTaper: 0.03, style: { front: 'kidney', head: 'quad', rear: 'split', doors: 2, exhaust: 1, brightTrim: false, splitter: true, kidney: 0.8 } }),
+    shape: body('coupe', 4.433, 1.724, 1.354, 2.719, 0.318, { baked: 'm3e36', frontAxle: 1.46, rearAxle: -1.259, track: 1.433, cabinFront: 0.915, cabinRear: -1.415, windshield: 0.75, fastback: 0.6, hood: 0.86, nose: 0.68, deck: 0.94, tail: 0.92, belt: 0.92, squareness: 0.2, roofWidth: 0.7, frontTaper: 0.08, rearTaper: 0.03, style: { front: 'kidney', head: 'quad', rear: 'split', doors: 2, exhaust: 1, brightTrim: false, splitter: true, kidney: 0.8 } }),
     spec: { mass: 1460, frontWeight: 0.51, cgHeight: 0.5, powerKw: 236, torqueNm: 350, curve: 'na', idleRpm: 800, redline: 7600, gears: MAN6, finalDrive: 3.15, shiftTime: 0.25, drive: 'RWD', topSpeed: 250, mu: 1.02, brakeG: 0.98, steer: 0.62, downforce: 0.3, roll: 1.15, drift: 0.95, tc: 0.3 },
     audio: eng(6, 'I', 'na', 800, 7600),
     traffic: { weight: 1, districts: { residential: 1.3, industrial: 1.6, beach: 0.8 }, paints: [0x1f3e8a, RED, BLACK, SILVER, 0x2a5236, YELLOW, WHITE], customChance: 0.35 },
