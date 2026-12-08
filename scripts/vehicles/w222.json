@@ -1,0 +1,316 @@
+{
+ "source": "w222/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 5.25,
+ "drop": "badge|lettering|showcase_plate|mblogo|[|]sw222_brabus|amdb11_badging|headlight_us_2013|headlight_[LR]_2013|exhausttip_._amg_line_2013|^tail_lights0|^sw222_engine_2/|[|]primary[.]|^sw222_headlightglass|^sw222_taillightglass|^sw222_steer/sw222_steer_sw222_main_alt_2_0|headlightframe.*[|]sw222_glass",
+ "rules": [
+  [
+   "^Object_4",
+   "tyre"
+  ],
+  [
+   "amdb11_caliper",
+   "caliper"
+  ],
+  [
+   "amdb11_brakedisc",
+   "disc"
+  ],
+  [
+   "^sw222_wheel_amg",
+   "rim",
+   {
+    "color": "#9a9ca0"
+   }
+  ],
+  [
+   "^sw222_steer/",
+   "swheel"
+  ],
+  [
+   "[|]sw222_paint$",
+   "paint"
+  ],
+  [
+   "[|]sw222_paint_2",
+   "trim",
+   {
+    "color": "#050506"
+   }
+  ],
+  [
+   "headlightframe.*[|]sw222_glass",
+   "glass"
+  ],
+  [
+   "[|]sw222_glass",
+   "glass"
+  ],
+  [
+   "headlightframe.*[|]sw222_(runninglight|amg_texture9[.]001|headlight)$",
+   "head"
+  ],
+  [
+   "headlightframe.*[|]sw222_(signal_L|foglight)",
+   "indicator"
+  ],
+  [
+   "headlightframe.*[|]sw222_amg_texture12",
+   "chrome"
+  ],
+  [
+   "headlight_us.*[|]sw222_off$",
+   "indicator"
+  ],
+  [
+   "mirror.*[|]sw222_signal",
+   "indicator"
+  ],
+  [
+   "[|]sw222_reverselight",
+   "reverse"
+  ],
+  [
+   "[|]sw222_(vehiclelights|taillight|brakelight)",
+   "tail"
+  ],
+  [
+   "taillightframe.*[|]sw222_main_alt_2",
+   "chrome"
+  ],
+  [
+   "[|]mirror[.]003",
+   "chrome"
+  ],
+  [
+   "screen$",
+   "interior",
+   {
+    "color": "#040405"
+   }
+  ],
+  [
+   "^sw222_(dash|seat|doorpanel|body_trim|sunvisor|intmirror)",
+   "interior"
+  ],
+  [
+   "^sw222_body/.*[|]sw222_(interior|ammg_alcantara|amg_texture|red)",
+   "interior"
+  ],
+  [
+   "grille.*[|]sw222_main_alt_2",
+   "chrome"
+  ],
+  [
+   "trim_chrome|fender_._trim|sideskirt_trim|exhausttip|[|]sw222_amg_texture(27|11|4)$",
+   "chrome"
+  ],
+  [
+   "[|]gavril_v8|[|]etk_engine_i6",
+   "trim",
+   {
+    "color": "#5a5c60"
+   }
+  ],
+  [
+   "[|]sw222_main",
+   "trim",
+   {
+    "color": "#0a0a0b"
+   }
+  ],
+  [
+   "[|]sw222_grey",
+   "trim",
+   {
+    "color": "#0a0a0b"
+   }
+  ],
+  [
+   "[|]",
+   "trim"
+  ]
+ ],
+ "seat": [
+  0.39,
+  0.45,
+  0.0
+ ],
+ "eye": [
+  0.39,
+  1.2,
+  -0.05
+ ],
+ "credit": {
+  "title": "Mersedes-Benz s65 w222",
+  "author": "Black Snow (BlackSnow02)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/mersedes-benz-s65-w222-f42d9d13b0404b5b9a2302a4c590a94d"
+ },
+ "panels": {
+  "hood": {
+   "names": "^sw222_hood_2013"
+  },
+  "trunk": {
+   "names": "^sw222_trunk_chrome_2|^sw222_lip_brabus",
+   "roles": [
+    "tail",
+    "reverse",
+    "lamp"
+   ],
+   "also": "taillightframe"
+  },
+  "doorR": {
+   "names": "^sw222_door_FL_|^sw222_doorpanel_FL|^sw222_doorglass_FL|^sw222_mirror_L"
+  },
+  "doorL": {
+   "names": "^sw222_door_FR_|^sw222_doorpanel_FR|^sw222_doorglass_FR|^sw222_mirror_R"
+  },
+  "doorR2": {
+   "names": "^sw222_door_RL_|^sw222_doorpanel_RL",
+   "roles": [
+    "glass"
+   ],
+   "belt": 1.03,
+   "lean": 0.5,
+   "top": 1.5,
+   "depth": 0.2
+  },
+  "doorL2": {
+   "names": "^sw222_door_RR_|^sw222_doorpanel_RR",
+   "roles": [
+    "glass"
+   ],
+   "belt": 1.03,
+   "lean": 0.5,
+   "top": 1.5,
+   "depth": 0.2
+  }
+ },
+ "screen": {
+  "at": [
+   0.03,
+   0.955,
+   0.725
+  ],
+  "width": 0.26,
+  "height": 0.08,
+  "lean": 0.1
+ },
+ "outlets": [
+  {
+   "x": 0.5,
+   "y": 0.35,
+   "z": -2.58,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": 0.64,
+   "y": 0.35,
+   "z": -2.58,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": -0.5,
+   "y": 0.35,
+   "z": -2.58,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": -0.64,
+   "y": 0.35,
+   "z": -2.58,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  }
+ ],
+ "erase": [
+  {
+   "names": "grille",
+   "x": [
+    -0.04,
+    0.03
+   ],
+   "y": [
+    0.78,
+    0.83
+   ],
+   "z": [
+    2.48,
+    2.54
+   ]
+  },
+  {
+   "names": "wheel_amg",
+   "x": [
+    0.91,
+    0.946
+   ],
+   "y": [
+    0.14,
+    0.41
+   ],
+   "z": [
+    1.46,
+    1.75
+   ]
+  },
+  {
+   "names": "wheel_amg",
+   "x": [
+    0.91,
+    0.946
+   ],
+   "y": [
+    0.14,
+    0.41
+   ],
+   "z": [
+    -1.6640000000000001,
+    -1.374
+   ]
+  },
+  {
+   "names": "wheel_amg",
+   "x": [
+    -0.946,
+    -0.91
+   ],
+   "y": [
+    0.14,
+    0.41
+   ],
+   "z": [
+    1.46,
+    1.75
+   ]
+  },
+  {
+   "names": "wheel_amg",
+   "x": [
+    -0.946,
+    -0.91
+   ],
+   "y": [
+    0.14,
+    0.41
+   ],
+   "z": [
+    -1.6640000000000001,
+    -1.374
+   ]
+  }
+ ]
+}

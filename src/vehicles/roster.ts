@@ -178,7 +178,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'imperator', make: 'Sternhaus', model: 'Imperator S', class: 'luxury', price: 125000,
     blurb: 'The flagship limousine: a whisper-quiet twin-turbo V8, a cabin like a lounge, presence for days.',
-    shape: body('sedan', 5.18, 1.92, 1.5, 3.1, 0.36, { cabinFront: 1.19, cabinRear: -1.64, windshield: 1.0, fastback: 0.82, hood: 1.0, nose: 0.8, belt: 1.04, deck: 1.05, tail: 1.0, style: { front: 'chrome', head: 'slim', rear: 'split', brightTrim: true, exhaust: 2 } }),
+    shape: body('sedan', 5.25, 1.903, 1.514, 3.124, 0.365, { baked: 'w222', frontAxle: 1.71, rearAxle: -1.414, track: 1.57, cabinFront: 1.19, cabinRear: -1.64, windshield: 1.0, fastback: 0.82, hood: 1.0, nose: 0.8, belt: 1.04, deck: 1.05, tail: 1.0, style: { front: 'chrome', head: 'slim', rear: 'split', brightTrim: true, exhaust: 2 } }),
     spec: { mass: 2200, frontWeight: 0.52, cgHeight: 0.56, powerKw: 370, torqueNm: 700, curve: 'turbo', idleRpm: 600, redline: 6200, gears: [5.35, 3.24, 2.25, 1.64, 1.21, 1.0, 0.86, 0.72, 0.6], finalDrive: 2.65, shiftTime: 0.2, drive: 'AWD', frontShare: 0.45, topSpeed: 250, mu: 1.02, brakeG: 1.0, steer: 0.6, downforce: 0.3, roll: 1.4, drift: 0.3, tc: 0.9 },
     audio: eng(8, 'V', 'twin-turbo', 600, 6200),
     traffic: { weight: 1.2, districts: { beach: 2.5, marina: 3, downtown: 2, industrial: 0.3 }, paints: LUXURY, customChance: 0.03 },
