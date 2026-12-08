@@ -299,7 +299,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'bison', make: 'Halvorsen', model: 'Bison 150', class: 'utility', price: 55000,
     blurb: 'America’s best-selling pickup: crew cab, twin-turbo V6, a bed full of anything.',
-    shape: body('suv', 5.89, 2.03, 1.96, 3.68, 0.42, { cabinFront: 1.195, cabinRear: -1.2, windshield: 0.62, fastback: 0.08, hood: 1.34, nose: 1.24, belt: 1.32, deck: 1.32, tail: 1.3, roofWidth: 0.84, squareness: 0.12, frontTaper: 0.05, rearTaper: 0.02, sill: 0.5, bed: 1.68, style: { front: 'bar', head: 'slim', rear: 'vertical', brightTrim: true, exhaust: 1, rails: false } }),
+    shape: body('suv', 5.908, 2.141, 2.06, 3.743, 0.443, { baked: 'raptor', frontAxle: 2.042, rearAxle: -1.701, track: 1.901, cabinFront: 1.195, cabinRear: -1.2, windshield: 0.62, fastback: 0.08, hood: 1.34, nose: 1.24, belt: 1.32, deck: 1.32, tail: 1.3, roofWidth: 0.84, squareness: 0.12, frontTaper: 0.05, rearTaper: 0.02, sill: 0.5, bed: 1.68, style: { front: 'bar', head: 'slim', rear: 'vertical', brightTrim: true, exhaust: 1, rails: false } }),
     spec: { mass: 2250, frontWeight: 0.57, cgHeight: 0.78, powerKw: 298, torqueNm: 678, curve: 'turbo', idleRpm: 650, redline: 6000, gears: AT10, finalDrive: 3.55, shiftTime: 0.2, drive: 'RWD', topSpeed: 180, mu: 0.95, brakeG: 0.85, steer: 0.55, downforce: 0.2, roll: 2.0, drift: 0.55, tc: 0.6 },
     audio: eng(6, 'V', 'twin-turbo', 650, 6000),
     traffic: { weight: 5, districts: { industrial: 3, residential: 1.3, highway: 1.4, beach: 0.6 }, paints: [WHITE, BLACK, SILVER, RED, 0x1d3f8f, GREY, 0x6b2a1a, 0x2e4a33], customChance: 0.1 },

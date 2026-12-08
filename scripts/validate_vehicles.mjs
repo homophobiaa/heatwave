@@ -74,7 +74,8 @@ function check(id) {
     // the length may include an unpainted lip, so the paint can stop a little short of either end
     must(b.hi[2] <= d.length / 2 + 0.01 && b.lo[2] >= -d.length / 2 - 0.01 && b.hi[2] - b.lo[2] > d.length - 0.2, `body is not centred along z (${b.lo[2].toFixed(3)}..${b.hi[2].toFixed(3)})`);
     must(Math.abs(b.lo[0] + b.hi[0]) < 0.06, `body is off centre in x by ${((b.lo[0] + b.hi[0]) / 2).toFixed(3)}`);
-    must(b.lo[1] > 0.04 && b.lo[1] < 0.45, `ground clearance ${b.lo[1].toFixed(3)} m`);
+    // (the lowest paint: a lifted pickup on plastic bumpers and arches starts over half a metre up)
+    must(b.lo[1] > 0.04 && b.lo[1] < 0.6, `ground clearance ${b.lo[1].toFixed(3)} m`);
   }
   // wheel: centred, axle along x, its radius the manifest's (so it sits on the ground)
   for (let l = 0; l < 3; l++) {

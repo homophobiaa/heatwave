@@ -23,6 +23,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Aurion RS Avant, the fast estate. All four doors, the bonnet (over the V8) and the tailgate (onto a real load bay) open, the headlights and the full-width tail lights light up at night, and the cockpit has the gauges and map on its own displays. Private use only.
 - New real car: the Veloce Saetta RS, the mid-engined wedge. Both doors and the front lid (onto a luggage tub) open, the headlights and tail lights light up at night, and the cockpit has the gauges on its own cluster and the map on the console screen. The engine cover stays shut.
 - New real car: the Ramsey Vindicator 392, the four-door muscle sedan (also common in traffic). All four doors, the bonnet (over the supercharged V8) and the boot open, the headlights and the full-width tail lamp light up at night, and the cockpit has the gauges and map on the car's own dash.
+- New real car: the Halvorsen Bison 150, the lifted desert-runner pickup. All four doors and the bonnet (over the engine) open, the headlights, tail lamps and amber grille markers light up at night, and the cockpit has the gauges and map on the truck's own dash. The tailgate stays shut.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.
