@@ -1,0 +1,163 @@
+{
+ "id": "chiron",
+ "version": 1,
+ "dims": {
+  "length": 4.544,
+  "width": 2.035,
+  "height": 1.214,
+  "frontAxle": 1.333,
+  "rearAxle": -1.379,
+  "track": 1.719,
+  "trackFront": 1.745,
+  "trackRear": 1.693,
+  "wheelR": 0.347,
+  "wheelRFront": 0.339,
+  "wheelRRear": 0.355,
+  "tyreWidth": 0.28,
+  "tyreWidthRear": 0.346,
+  "roof": 1.214,
+  "belt": 0.813,
+  "sill": 0.116,
+  "hood": 0.728,
+  "deck": 1.062,
+  "nose": 0.683,
+  "tail": 0.839,
+  "cabinFront": 1.41,
+  "cabinRear": -2.184,
+  "windshield": 0.846,
+  "fastback": 1.701,
+  "roofWidth": 0.626
+ },
+ "scale": 100.14324,
+ "lamps": {
+  "head": [
+   0.703,
+   0.609,
+   1.846
+  ],
+  "tail": [
+   0.45,
+   0.674,
+   -2.089
+  ]
+ },
+ "steering": {
+  "pos": [
+   0.39,
+   0.782,
+   0.558
+  ],
+  "axis": [
+   0.0005,
+   0.2576,
+   -0.9663
+  ]
+ },
+ "parts": [
+  "doorL",
+  "doorR",
+  "hood",
+  "trunk"
+ ],
+ "tris": [
+  {
+   "body": 37272,
+   "glass": 2144,
+   "trim": 49519,
+   "chrome": 400,
+   "lights": 5766,
+   "interior": 39998,
+   "swheel": 6000,
+   "doorL.body": 3444,
+   "doorL.glass": 444,
+   "doorL.trim": 6532,
+   "doorL.interior": 4863,
+   "doorR.body": 3444,
+   "doorR.glass": 444,
+   "doorR.trim": 3451,
+   "doorR.interior": 5873,
+   "hood.body": 1528,
+   "hood.trim": 3358,
+   "trunk.body": 2980,
+   "trunk.trim": 6334,
+   "caliper": 2486,
+   "wheel": 11304
+  },
+  {
+   "body": 15999,
+   "glass": 1199,
+   "trim": 6254,
+   "chrome": 400,
+   "lights": 1053,
+   "wheel": 2596
+  },
+  {
+   "body": 2400,
+   "glass": 269,
+   "trim": 1786,
+   "lights": 360,
+   "wheel": 112
+  }
+ ],
+ "trisTotal": [
+  238954,
+  35289,
+  5263
+ ],
+ "hasInterior": true,
+ "credit": {
+  "name": "2016 Bugatti Chiron",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2016-bugatti-chiron-065129f73f2849029909d8beeea760ff",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "seat": [
+  0.39,
+  0.3,
+  -0.1
+ ],
+ "eye": [
+  0.39,
+  0.98,
+  -0.05
+ ],
+ "outlets": [
+  {
+   "x": 0.11,
+   "y": 0.31,
+   "z": -2.27,
+   "r": 0.05
+  },
+  {
+   "x": -0.11,
+   "y": 0.31,
+   "z": -2.27,
+   "r": 0.05
+  }
+ ],
+ "engine": "rear",
+ "pivots": {
+  "hood": [
+   0,
+   0.839,
+   1.115
+  ],
+  "trunk": [
+   0,
+   0.919,
+   -1.859
+  ],
+  "doorR": [
+   0.969,
+   0.545,
+   0.876
+  ],
+  "doorL": [
+   -0.969,
+   0.545,
+   0.876
+  ]
+ },
+ "bays": []
+}
