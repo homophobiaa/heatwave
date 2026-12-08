@@ -289,7 +289,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'cirrus', make: 'Bellacourt', model: 'Cirrus', class: 'hyper', price: 3200000,
     blurb: 'Sixteen cylinders, four turbos, 1,500 horsepower and a two-tone body with a sweeping side curve.',
-    shape: body('mid', 4.54, 2.04, 1.21, 2.71, 0.37, { cabinFront: 0.92, cabinRear: -1.4, windshield: 0.98, fastback: 1.0, nose: 0.56, hood: 0.84, deck: 1.0, tail: 0.98, roofWidth: 0.56, frontTaper: 0.3, rearTaper: 0.12, squareness: 0.38, style: { front: 'chrome', head: 'quad', rear: 'bar', exhaust: 3, spoiler: 3, louvres: false, brightTrim: true } }),
+    shape: body('mid', 4.544, 2.035, 1.214, 2.712, 0.347, { baked: 'chiron', frontAxle: 1.333, rearAxle: -1.379, track: 1.719, cabinFront: 0.92, cabinRear: -1.4, windshield: 0.98, fastback: 1.0, nose: 0.56, hood: 0.84, deck: 1.0, tail: 0.98, roofWidth: 0.56, frontTaper: 0.3, rearTaper: 0.12, squareness: 0.38, style: { front: 'chrome', head: 'quad', rear: 'bar', exhaust: 3, spoiler: 3, louvres: false, brightTrim: true } }),
     spec: { mass: 1995, frontWeight: 0.43, cgHeight: 0.45, powerKw: 1103, torqueNm: 1600, curve: 'turbo', idleRpm: 900, redline: 6700, gears: [3.13, 2.14, 1.6, 1.26, 1.0, 0.8, 0.65], finalDrive: 2.5, shiftTime: 0.07, drive: 'AWD', frontShare: 0.4, topSpeed: 420, mu: 1.22, brakeG: 1.25, steer: 0.58, downforce: 1.5, roll: 0.8, drift: 0.35, tc: 0.7 },
     audio: eng(16, 'W', 'quad-turbo', 900, 6700),
     traffic: { weight: 0.04, districts: { beach: 3, marina: 3, downtown: 1.5 }, paints: [0x1c3f94, BLACK, 0x8a1020, WHITE, 0x5d6d7e] },

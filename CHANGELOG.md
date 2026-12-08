@@ -32,6 +32,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Corsini 480 Furia (mid-engined V8 supercar) is built from a real model: separate doors, front lid and glass engine cover that open, the engine visible under the cover, modelled cabin with working gauges and screen, LED headlamps and ring tail lamps that light.
 - New real car: the Marlowe 720 Spectre (carbon-tub supercar) is built from a real model: glass canopy, opening doors and front lid, a rear wing that lifts like an airbrake on the boot control, modelled cabin with working gauges and a portrait screen, eye-socket headlamps and thin tail strips that light.
 - New real car: the Kvist Ager R (hypercar) is built from a real model: front and rear clamshells that open over the luggage bay and the whole engine, opening doors, modelled cabin with working gauges and screen, headlamps and ring tail lamps that light.
+- New real car: the Bellacourt Cirrus (hypercar) is built from a real model: two-tone side curve, opening doors and front lid, rear wing that lifts as an airbrake, modelled leather cabin with working gauges, eight-lens headlamps and a full-width tail lamp that light.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.

@@ -1,0 +1,265 @@
+{
+ "source": "chiron/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.544,
+ "drop": "\\|ChironMI_Logo",
+ "rules": [
+  [
+   "SK_Body_Bones.*Exhaust",
+   "drop"
+  ],
+  [
+   "SK_Body_Bones",
+   "swheel"
+  ],
+  [
+   "MI_Glass_006_Chiron:MI_Engine",
+   "trim",
+   {
+    "color": "#77777c"
+   }
+  ],
+  [
+   "MI_Glass_006_Chiron:MI_Cabin_Car",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "\\|ChironMI_1245063001",
+   "paint"
+  ],
+  [
+   "\\|Chironred_glass",
+   "tail"
+  ],
+  [
+   "\\|ChironMI_Glass_Light",
+   "glass"
+  ],
+  [
+   "\\|ChironMI_Glass1",
+   "glass"
+  ],
+  [
+   "\\|ChironMI_Light1",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "\\|ChironMI_Mirror",
+   "chrome"
+  ],
+  [
+   "(Diffuser|Hood|Bumper|Fender|Spoiler|Trunk|SideSkirts|FrontLip).*\\|ChironMI_Cabin_Carbon",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "\\|ChironMI_Cabin_Leather",
+   "interior",
+   {
+    "color": "#3a2a22"
+   }
+  ],
+  [
+   "\\|ChironMI_Cabin_Suede",
+   "interior",
+   {
+    "color": "#1c1c1f"
+   }
+  ],
+  [
+   "\\|ChironMI_Cabin_Carbon",
+   "interior",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "\\|ChironMI_Dashboard",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "\\|ChironMI_Cabin",
+   "interior",
+   {
+    "color": "#a4a6ac"
+   }
+  ],
+  [
+   "\\|Chironcaliper_B",
+   "caliper"
+  ],
+  [
+   "Caliper.*\\|ChironMI_ChangeA_Brake",
+   "caliper"
+  ],
+  [
+   "\\|ChironMI_ChangeA_Brake",
+   "disc"
+  ],
+  [
+   "\\|ChironMI_ChangeA_Tyre",
+   "tyre"
+  ],
+  [
+   "\\|ChironMI_Rim",
+   "rim",
+   {
+    "color": "#9a9aa0"
+   }
+  ],
+  [
+   "\\|ChironMI_Grid",
+   "trim",
+   {
+    "color": "#101012"
+   }
+  ],
+  [
+   "\\|ChironMI_Exhaust",
+   "trim",
+   {
+    "color": "#141416"
+   }
+  ],
+  [
+   "\\|ChironMI_Engine",
+   "trim"
+  ]
+ ],
+ "seat": [
+  0.39,
+  0.3,
+  -0.1
+ ],
+ "eye": [
+  0.39,
+  0.98,
+  -0.05
+ ],
+ "credit": {
+  "name": "2016 Bugatti Chiron",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2016-bugatti-chiron-065129f73f2849029909d8beeea760ff",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "panels": {
+  "hood": {
+   "names": "SK_Hood_"
+  },
+  "trunk": {
+   "names": "SK_Spoiler_"
+  },
+  "doorR": {
+   "names": "SK_Door_FL_|Carwindow_FL"
+  },
+  "doorL": {
+   "names": "SK_Door_FR_"
+  }
+ },
+ "erase": [
+  {
+   "names": "Bumper_F_101_MI_Logo.*Exhaust",
+   "x": [
+    -0.045,
+    0.045
+   ],
+   "y": [
+    0.47,
+    0.495
+   ],
+   "z": [
+    2.185,
+    2.21
+   ]
+  },
+  {
+   "names": "Bumper_B_101.*Exhaust",
+   "x": [
+    -0.045,
+    0.045
+   ],
+   "y": [
+    0.705,
+    0.745
+   ],
+   "z": [
+    -2.24,
+    -2.185
+   ]
+  },
+  {
+   "names": "SK_Body_Bones.*MI_Cabin1",
+   "x": [
+    0.36,
+    0.42
+   ],
+   "y": [
+    0.735,
+    0.775
+   ],
+   "z": [
+    0.5,
+    0.53
+   ]
+  },
+  {
+   "names": "Light_F.*Glass_Light",
+   "x": [
+    0.45,
+    0.9
+   ],
+   "y": [
+    0.53,
+    0.66
+   ],
+   "z": [
+    1.73,
+    2.0
+   ]
+  },
+  {
+   "names": "Light_F.*Glass_Light",
+   "x": [
+    -0.9,
+    -0.45
+   ],
+   "y": [
+    0.53,
+    0.66
+   ],
+   "z": [
+    1.73,
+    2.0
+   ]
+  }
+ ],
+ "outlets": [
+  {
+   "x": 0.11,
+   "y": 0.31,
+   "z": -2.27,
+   "r": 0.05
+  },
+  {
+   "x": -0.11,
+   "y": 0.31,
+   "z": -2.27,
+   "r": 0.05
+  }
+ ],
+ "engine": "rear"
+}
