@@ -1,0 +1,430 @@
+{
+ "source": "camaro/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.831,
+ "drop": "Badge|NumberPlate",
+ "rules": [
+  [
+   "Paint_Material",
+   "paint"
+  ],
+  [
+   "RED_GLASS",
+   "tail"
+  ],
+  [
+   "ORANGE_GLASS",
+   "indicator"
+  ],
+  [
+   "Glass_Geo.*Caliper",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Window",
+   "glass"
+  ],
+  [
+   "Light_Material",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "InteriorTi",
+   "interior",
+   {
+    "color": "#151517"
+   }
+  ],
+  [
+   "Interior",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "SeatBelt",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Caliper",
+   "caliper"
+  ],
+  [
+   "Wheel",
+   "rim"
+  ],
+  [
+   "Engine",
+   "trim"
+  ],
+  [
+   "Carbon",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "Base_Material",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Coloured",
+   "trim"
+  ]
+ ],
+ "credit": {
+  "name": "2017 Chevrolet Camaro ZL1",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2017-chevrolet-camaro-zl1-c57c5b0ff3e347c5aa40795a23e22187",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "seat": [
+  0.375,
+  0.35,
+  -0.25
+ ],
+ "eye": [
+  0.375,
+  1.07,
+  -0.2
+ ],
+ "erase": [
+  {
+   "names": "Window",
+   "x": [
+    0.4,
+    0.84
+   ],
+   "y": [
+    0.58,
+    0.74
+   ],
+   "z": [
+    1.93,
+    2.23
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    0.32,
+    0.76
+   ],
+   "y": [
+    0.85,
+    0.93
+   ],
+   "z": [
+    -2.29,
+    -2.09
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    0.8,
+    0.86
+   ],
+   "y": [
+    0.28,
+    0.47
+   ],
+   "z": [
+    2.0,
+    2.09
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    -0.84,
+    -0.4
+   ],
+   "y": [
+    0.58,
+    0.74
+   ],
+   "z": [
+    1.93,
+    2.23
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    -0.76,
+    -0.32
+   ],
+   "y": [
+    0.85,
+    0.93
+   ],
+   "z": [
+    -2.29,
+    -2.09
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    -0.86,
+    -0.8
+   ],
+   "y": [
+    0.28,
+    0.47
+   ],
+   "z": [
+    2.0,
+    2.09
+   ]
+  },
+  {
+   "names": "RED_GLASS",
+   "x": [
+    0.28,
+    0.83
+   ],
+   "y": [
+    0.8,
+    0.97
+   ],
+   "z": [
+    -2.31,
+    -2.0
+   ]
+  },
+  {
+   "names": "RED_GLASS",
+   "x": [
+    -0.83,
+    -0.28
+   ],
+   "y": [
+    0.8,
+    0.97
+   ],
+   "z": [
+    -2.31,
+    -2.0
+   ]
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    -0.08,
+    0.08
+   ],
+   "y": [
+    0.6,
+    0.68
+   ],
+   "z": [
+    2.3,
+    2.36
+   ]
+  },
+  {
+   "names": "Light_Material",
+   "x": [
+    -0.17,
+    0.17
+   ],
+   "y": [
+    0.94,
+    0.99
+   ],
+   "z": [
+    -2.34,
+    -2.32
+   ]
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "Paint_Material",
+   "within": {
+    "x": [
+     -0.82,
+     0.82
+    ],
+    "y": [
+     0.7,
+     0.98
+    ],
+    "z": [
+     0.88,
+     2.26
+    ]
+   },
+   "fill": 0.8,
+   "also": "Carbon1"
+  },
+  "trunk": {
+   "names": "Paint_Material",
+   "within": {
+    "x": [
+     -0.83,
+     0.83
+    ],
+    "y": [
+     0.8,
+     1.1
+    ],
+    "z": [
+     -2.36,
+     -1.75
+    ]
+   },
+   "also": "RED_GLASS"
+  },
+  "doorR": {
+   "names": "Paint_Material",
+   "smooth": true,
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.3,
+   "depth": 0.09,
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     0.7,
+     1.06
+    ],
+    "y": [
+     0.2,
+     1.12
+    ],
+    "z": [
+     -0.75,
+     0.95
+    ]
+   }
+  },
+  "doorL": {
+   "names": "Paint_Material",
+   "smooth": true,
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.3,
+   "depth": 0.09,
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     -1.06,
+     -0.7
+    ],
+    "y": [
+     0.2,
+     1.12
+    ],
+    "z": [
+     -0.75,
+     0.95
+    ]
+   }
+  }
+ },
+ "bays": {
+  "bay": "Engine_Geo"
+ },
+ "tubs": [
+  "boot"
+ ],
+ "assign": [
+  {
+   "names": "Interior",
+   "x": [
+    0.17,
+    0.58
+   ],
+   "y": [
+    0.65,
+    1.03
+   ],
+   "z": [
+    0.18,
+    0.41
+   ],
+   "role": "swheel"
+  }
+ ],
+ "outlets": [
+  {
+   "x": -0.455,
+   "y": 0.31,
+   "z": -2.29,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": -0.56,
+   "y": 0.31,
+   "z": -2.29,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": 0.455,
+   "y": 0.31,
+   "z": -2.29,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": 0.56,
+   "y": 0.31,
+   "z": -2.29,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  }
+ ],
+ "screen": {
+  "at": [
+   0.01,
+   0.85,
+   0.41
+  ],
+  "width": 0.2,
+  "height": 0.1,
+  "turn": 0,
+  "lean": 0
+ }
+}

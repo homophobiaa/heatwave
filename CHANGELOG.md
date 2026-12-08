@@ -26,6 +26,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Halvorsen Bison 150, the lifted desert-runner pickup. All four doors and the bonnet (over the engine) open, the headlights, tail lamps and amber grille markers light up at night, and the cockpit has the gauges and map on the truck's own dash. The tailgate stays shut.
 - New real car: the Corvane Vela Z, the mid-engined V8 sports car. The front lid opens onto a real luggage well, the glass engine hatch lifts over the V8 and the rear boot, both doors open, the lamps light up at night, and the cockpit has the gauges and map on the car's own driver-angled dash.
 - New real car: the Montclair Regent, the full-size luxury SUV. All four doors, the bonnet and the tailgate (onto the modelled load bay) open, the vertical lamps front and rear light up at night, and the cockpit has the gauges and map on the truck's own wide curved display.
+- New real car: the Corvane Prowler SS, the supercharged muscle coupe. Both doors, the bonnet (onto a modelled engine) and the boot open, the lamps light up at night with their inner detail visible, and the cockpit has the gauges on the cluster and the map on the centre screen.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.

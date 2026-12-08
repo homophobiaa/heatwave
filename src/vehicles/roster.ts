@@ -107,7 +107,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'prowler', make: 'Corvane', model: 'Prowler SS', class: 'muscle', price: 46000,
     blurb: 'Low roof, slit windows and a small-block V8. Sharper than it looks.',
-    shape: body('coupe', 4.78, 1.9, 1.35, 2.81, 0.36, { cabinFront: 0.69, cabinRear: -1.44, windshield: 0.95, fastback: 0.9, belt: 0.96, hood: 0.9, nose: 0.62, deck: 0.96, tail: 0.94, roofWidth: 0.58, frontTaper: 0.14, style: { front: 'intake', rear: 'split', exhaust: 1, doors: 2, louvres: false, spoiler: 2, skirts: false, diffuser: false } }),
+    shape: body('coupe', 4.831, 1.921, 1.334, 2.84, 0.348, { baked: 'camaro', frontAxle: 1.479, rearAxle: -1.361, track: 1.598, cabinFront: 0.69, cabinRear: -1.44, windshield: 0.95, fastback: 0.9, belt: 0.96, hood: 0.9, nose: 0.62, deck: 0.96, tail: 0.94, roofWidth: 0.58, frontTaper: 0.14, style: { front: 'intake', rear: 'split', exhaust: 1, doors: 2, louvres: false, spoiler: 2, skirts: false, diffuser: false } }),
     spec: { mass: 1690, frontWeight: 0.54, cgHeight: 0.5, powerKw: 339, torqueNm: 617, curve: 'v8', idleRpm: 650, redline: 6600, gears: [4.03, 2.36, 1.53, 1.15, 0.85, 0.67], finalDrive: 3.73, shiftTime: 0.2, drive: 'RWD', topSpeed: 290, mu: 1.1, brakeG: 1.08, steer: 0.6, downforce: 0.6, roll: 1.0, drift: 0.8, tc: 0.45 },
     audio: eng(8, 'V', 'na', 650, 6600),
     traffic: { weight: 2, districts: { residential: 1.2, industrial: 1.3, highway: 1.3 }, paints: [YELLOW, RED, BLACK, WHITE, 0x1b6fd6, GREY, ORANGE], customChance: 0.2 },
