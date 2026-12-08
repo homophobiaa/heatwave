@@ -143,10 +143,11 @@
   -0.05
  ],
  "credit": {
-  "title": "Mersedes-Benz s65 w222",
+  "name": "Mersedes-Benz s65 w222",
   "author": "Black Snow (BlackSnow02)",
   "licence": "CC-BY-4.0",
-  "url": "https://sketchfab.com/3d-models/mersedes-benz-s65-w222-f42d9d13b0404b5b9a2302a4c590a94d"
+  "url": "https://sketchfab.com/3d-models/mersedes-benz-s65-w222-f42d9d13b0404b5b9a2302a4c590a94d",
+  "notes": "Badges, emblems and plates removed. Reads as a conversion of a game mod: private use only, local file, not committed."
  },
  "panels": {
   "hood": {
