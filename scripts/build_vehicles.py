@@ -371,6 +371,12 @@ def to_game_space(chunks, recipe):
     off = np.array([(tyres[:, 0].max() + tyres[:, 0].min()) / 2, tyres[:, 1].min(), (paint[:, 2].max() + paint[:, 2].min()) / 2])
     for c in chunks:
         c.P = (c.P - off) * s
+        if recipe.get('mirror'):
+            # a right-hand-drive source: flipped left to right (and each triangle turned back to face out)
+            c.P[:, 0] *= -1
+            c.N[:, 0] *= -1
+            for a in (c.P, c.N, c.C):
+                a.reshape(-1, 3, a.shape[1])[:] = a.reshape(-1, 3, a.shape[1])[:, ::-1].copy()
     return s
 
 

@@ -236,7 +236,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'raiden', make: 'Nakara', model: 'Raiden GT', class: 'sports', price: 115000,
     blurb: 'Twin turbos, all-wheel drive and quad round tail lights. A supercar slayer from Japan.',
-    shape: body('coupe', 4.71, 1.9, 1.37, 2.78, 0.36, { cabinFront: 0.905, cabinRear: -1.455, windshield: 0.95, fastback: 1.0, hood: 0.9, nose: 0.7, deck: 0.98, tail: 0.96, belt: 0.95, roofWidth: 0.62, flare: 0.04, squareness: 0.26, style: { front: 'mesh', head: 'slim', rear: 'round', doors: 2, exhaust: 2, spoiler: 3, splitter: true, diffuser: true } }),
+    shape: body('coupe', 4.69, 1.896, 1.37, 2.767, 0.357, { baked: 'gtr', frontAxle: 1.414, rearAxle: -1.353, track: 1.592, cabinFront: 0.905, cabinRear: -1.455, windshield: 0.95, fastback: 1.0, hood: 0.9, nose: 0.7, deck: 0.98, tail: 0.96, belt: 0.95, roofWidth: 0.62, flare: 0.04, squareness: 0.26, style: { front: 'mesh', head: 'slim', rear: 'round', doors: 2, exhaust: 2, spoiler: 3, splitter: true, diffuser: true } }),
     spec: { mass: 1750, frontWeight: 0.54, cgHeight: 0.5, powerKw: 419, torqueNm: 632, curve: 'turbo', idleRpm: 800, redline: 7000, gears: [4.06, 2.3, 1.59, 1.25, 1.0, 0.8], finalDrive: 3.7, shiftTime: 0.08, drive: 'AWD', frontShare: 0.3, topSpeed: 315, mu: 1.18, brakeG: 1.15, steer: 0.6, downforce: 1.0, roll: 0.95, drift: 0.5, tc: 0.55 },
     audio: eng(6, 'V', 'twin-turbo', 800, 7000),
     traffic: { weight: 0.35, districts: { downtown: 1.6, industrial: 1.3, highway: 1.4 }, paints: [0xc7c9cc, WHITE, BLACK, 0x1e3f8a, 0x9a1418, 0x3d4a52, ORANGE], customChance: 0.3 },
