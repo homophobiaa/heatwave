@@ -317,7 +317,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'sigma', make: 'Volta', model: 'Sigma Tri', class: 'electric', price: 92000,
     blurb: 'A smooth, silent tri-motor sedan that gets to 60 faster than almost anything with a fuel tank.',
-    shape: body('sedan', 4.97, 1.96, 1.44, 2.96, 0.36, { belt: 0.98, cabinFront: 1.335, cabinRear: -1.685, windshield: 1.1, fastback: 1.0, hood: 0.86, nose: 0.7, deck: 1.0, tail: 0.98, roofWidth: 0.66, frontTaper: 0.28, squareness: 0.34, style: { front: 'blank', head: 'slim', rear: 'bar', brightTrim: false, exhaust: 0, spoiler: 2 } }),
+    shape: body('sedan', 5.021, 1.984, 1.459, 2.986, 0.355, { baked: 'plaid', frontAxle: 1.554, rearAxle: -1.432, track: 1.698, belt: 0.98, cabinFront: 1.335, cabinRear: -1.685, windshield: 1.1, fastback: 1.0, hood: 0.86, nose: 0.7, deck: 1.0, tail: 0.98, roofWidth: 0.66, frontTaper: 0.28, squareness: 0.34, style: { front: 'blank', head: 'slim', rear: 'bar', brightTrim: false, exhaust: 0, spoiler: 2 } }),
     spec: { mass: 2160, frontWeight: 0.49, cgHeight: 0.45, powerKw: 760, torqueNm: 1420, curve: 'electric', idleRpm: 0, redline: 20000, gears: [1], finalDrive: 8.0, shiftTime: 0, drive: 'AWD', frontShare: 0.45, topSpeed: 322, mu: 1.12, brakeG: 1.08, steer: 0.58, downforce: 0.4, roll: 1.0, drift: 0.35, tc: 0.8 },
     audio: ev(20000),
     traffic: { weight: 2.5, districts: { downtown: 1.6, marina: 1.3, residential: 1.1 }, paints: [WHITE, BLACK, 0x8a8f96, 0x1d3f8f, 0xb31b1b, SILVER], customChance: 0.05 },

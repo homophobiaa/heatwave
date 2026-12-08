@@ -1,0 +1,128 @@
+{
+ "source": "plaid/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 5.021,
+ "drop": "CarShadow|Wheel_.._Logo|Body_Plate|Trunk_Body_Plate|Lamp_Glass|RearBumper_Glass|Object_(29|31|246|249|251)[|]",
+ "rules": [
+  [
+   "Wheel_.._Disc",
+   "disc"
+  ],
+  [
+   "Wheel_.._Tire",
+   "tyre"
+  ],
+  [
+   "[|]Car_kq",
+   "caliper"
+  ],
+  [
+   "Wheel_.._ChromePlastic",
+   "rim",
+   {
+    "color": "#8a8c90"
+   }
+  ],
+  [
+   "[|]Car_Paint",
+   "paint"
+  ],
+  [
+   "[|]Car_Glass",
+   "glass"
+  ],
+  [
+   "Lamp_Int|Bumper_Int",
+   "lamp",
+   {
+    "glow": true
+   }
+  ],
+  [
+   "[|]M_Leather|[|]M_Cloth|[|]M_Int|[|]M_ChromePlastic_Internal|[|]M_Chrome04",
+   "interior"
+  ],
+  [
+   "[|]M_Chrome$",
+   "chrome"
+  ],
+  [
+   "[|]M_ChromePlastic_External2",
+   "trim",
+   {
+    "color": "#0a0a0b"
+   }
+  ],
+  [
+   "[|]",
+   "trim"
+  ]
+ ],
+ "seat": [
+  0.37,
+  0.4,
+  0
+ ],
+ "eye": [
+  0.37,
+  1.15,
+  -0.1
+ ],
+ "credit": {
+  "name": "2023 Tesla Model S Plaid",
+  "author": "twr422",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2023-tesla-model-s-plaid-2f23bc6da9d84630997ae3927469b5ca",
+  "notes": "Badges and plates removed. Private use only, local file, not committed."
+ },
+ "panels": {
+  "hood": {
+   "names": "Frunk_|Object_220[|]"
+  },
+  "trunk": {
+   "names": "Trunk_|Object_(255|260|267)[|]"
+  },
+  "doorR": {
+   "names": "Door_LF_|Object_(123|142|144|147)[|]"
+  },
+  "doorL": {
+   "names": "Door_RF_|Object_(182|201|203|206)[|]"
+  },
+  "doorR2": {
+   "names": "Door_LB_|Object_(98|108|110|113)[|]"
+  },
+  "doorL2": {
+   "names": "Door_RB_|Object_(157|167|169|172)[|]"
+  }
+ },
+ "assign": [
+  {
+   "names": "Object_(65|67|75|77)[|]",
+   "x": [
+    0.18,
+    0.6
+   ],
+   "y": [
+    0.75,
+    0.97
+   ],
+   "z": [
+    0.29,
+    0.51
+   ],
+   "role": "swheel",
+   "mirror": false
+  }
+ ],
+ "screen": {
+  "at": [
+   0,
+   0.915,
+   0.55
+  ],
+  "width": 0.38,
+  "height": 0.23,
+  "lean": 0.24
+ }
+}

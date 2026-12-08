@@ -37,6 +37,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Nakara Meridian (family saloon) is built from a real model: four opening doors, bonnet and boot lid, modelled red-and-black cabin with working gauges and screen, layered headlamps and tail lamps that light.
 - New real car: the Sternhaus Imperator S (flagship limousine) is built from a real model: four opening doors, bonnet and boot lid (the inner halves of the tail lamps lift with it), modelled cream leather lounge cabin with working gauges and screen, multi-strip headlamps and tail lamps that light.
 - New real car: the AMW R5 ’01 (V8 sports saloon) is built from a real model: four opening doors, bonnet with its kidney grilles and a boot lid with the inner tail lamps, modelled tan leather cabin with working gauges and screen, ringed quad headlamps and clear-and-red tail lamps that light.
+- New real car: the Volta Sigma Tri (electric liftback) is built from a real model: four opening doors, front boot and a rear hatch that lifts with its glass and inner tail lamps, modelled cabin with a turning yoke, drawn centre screen and gauges in the cluster, no badges or plates.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.
