@@ -1,0 +1,257 @@
+{
+ "source": "camry/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.895,
+ "drop": "[|]DELETE|[|]PLATE|logo_|[|]GLASS_LIGHT|[|]BLUE|^metal_a(120)?/|^car_a1054/|^metalA_a26/|^carTypeA_a2|^carTypeC_a3|^double_a[23]_|^bcar_a843/|lungu_metal_a10",
+ "rules": [
+  [
+   "lun_.*[|]TIRE|[|]TIRE",
+   "tyre"
+  ],
+  [
+   "lun_.*METAL",
+   "disc"
+  ],
+  [
+   "lun_|zilun",
+   "rim"
+  ],
+  [
+   "^bcar_a846/",
+   "swheel"
+  ],
+  [
+   "[|]CARPAINT",
+   "paint"
+  ],
+  [
+   "[|]WINDOWS|[|]D_GLASS",
+   "glass"
+  ],
+  [
+   "[|]material$",
+   "tail"
+  ],
+  [
+   "[|]LIGHT_A|[|]LIGHT_B|[|]FRONT_LIGHT|[|]R_Light",
+   "lamp",
+   {
+    "glow": true
+   }
+  ],
+  [
+   "[|]CHORME|[|]MIRRORS",
+   "chrome"
+  ],
+  [
+   "[|]INT1_BLACK|[|]LEATHER_COLOR|[|]SEAT_Dots|[|]INT_1_Red|[|]suliaonew3|[|]DISPLAY",
+   "interior"
+  ],
+  [
+   "[|]CHASSIS|[|]FLOOR|[|]CARCOLOR_2|[|]COLOR_2l",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "[|]",
+   "trim"
+  ]
+ ],
+ "seat": [
+  0.352,
+  0.45,
+  -0.05
+ ],
+ "credit": {
+  "name": "2019 Toyota Camry Hybrid XSE",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2019-toyota-camry-hybrid-xse-2970152b253d4dd29bb7e7b702d2ce60",
+  "notes": "Badges and plates removed. Non-commercial licence and the mesh reads as a rip from a game: private use only, local file, not committed."
+ },
+ "assign": [
+  {
+   "names": "_polySurface1",
+   "x": [
+    0.16,
+    0.56
+   ],
+   "y": [
+    0.68,
+    1.05
+   ],
+   "z": [
+    0.42,
+    0.69
+   ],
+   "role": "swheel"
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "(^|/)paint_A_a2_CARPAINT",
+   "inner": true
+  },
+  "trunk": {
+   "names": "(^|/)paint_A_a(226|227|27)_CARPAINT|(^|/)metal_a(126|47)_",
+   "roles": [
+    "trim",
+    "chrome",
+    "lamp",
+    "tail",
+    "reverse",
+    "indicator"
+   ]
+  },
+  "doorR": {
+   "names": "(^|/)paint_A_a(1|6)_CARPAINT",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.96,
+   "lean": 0.3,
+   "depth": 0.03,
+   "top": 1.38,
+   "floor": 0.24,
+   "clean": true,
+   "inner": false,
+   "not": "[|]FLOOR"
+  },
+  "doorL": {
+   "names": "(^|/)paint_A_a(16|18)_CARPAINT",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.96,
+   "lean": 0.3,
+   "depth": 0.03,
+   "top": 1.38,
+   "floor": 0.24,
+   "clean": true,
+   "inner": false,
+   "not": "[|]FLOOR"
+  },
+  "doorR2": {
+   "names": "(^|/)paint_A_a(5|7)_CARPAINT",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.96,
+   "lean": 0.3,
+   "depth": 0.03,
+   "top": 1.38,
+   "floor": 0.24,
+   "clean": true,
+   "inner": false,
+   "not": "[|]FLOOR"
+  },
+  "doorL2": {
+   "names": "(^|/)paint_A_a(14|15)_CARPAINT",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.96,
+   "lean": 0.3,
+   "depth": 0.03,
+   "top": 1.38,
+   "floor": 0.24,
+   "clean": true,
+   "inner": false,
+   "not": "[|]FLOOR"
+  }
+ },
+ "eye": [
+  0.352,
+  1.17,
+  -0.1
+ ],
+ "screen": {
+  "at": [
+   -0.015,
+   0.92,
+   0.72
+  ],
+  "width": 0.22,
+  "height": 0.13,
+  "lean": 0.35
+ },
+ "outlets": [
+  {
+   "x": 0.6,
+   "y": 0.3,
+   "z": -2.34,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": 0.7,
+   "y": 0.3,
+   "z": -2.34,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": -0.6,
+   "y": 0.3,
+   "z": -2.34,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  },
+  {
+   "x": -0.7,
+   "y": 0.3,
+   "z": -2.34,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.04
+  }
+ ],
+ "partBudget": {
+  "doorR": {
+   "trim": 2800,
+   "interior": 3200,
+   "body": 8000,
+   "chrome": 1200
+  },
+  "doorL": {
+   "trim": 2800,
+   "interior": 3200,
+   "body": 8000,
+   "chrome": 1200
+  },
+  "doorR2": {
+   "trim": 2800,
+   "interior": 3200,
+   "body": 8000,
+   "chrome": 1200
+  },
+  "doorL2": {
+   "trim": 2800,
+   "interior": 3200,
+   "body": 8000,
+   "chrome": 1200
+  }
+ }
+}

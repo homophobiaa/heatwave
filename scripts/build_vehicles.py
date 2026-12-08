@@ -14,6 +14,7 @@ A car is described by a recipe, scripts/vehicles/<id>.json:
     recolour [{names, x, y, z, above, color}] boxes in game space: bright corners inside one take the colour (lettering in a texture)
     bounds   optional [[x0,x1],[y0,y1],[z0,z1]] in source space: instances whose origin is outside are ignored
     credit   {name, author, licence, url, notes} copied into the manifest
+    panels.hood/trunk: inner  optional true: a dark skin under a lid that is a bare outer shell
     panels.door*: clean/floor/top   optional: split triangles along the door's inner plane and keep only what lies
                            between floor and top (for a coarse welded cabin that would leave shards)
     tyreRing               optional: wheel pieces wholly outside this fraction of the wheel radius are the tyre
@@ -807,13 +808,14 @@ def assign_panels(rest, recipe):
                 keep = np.repeat(~ok, 3)
                 c.P, c.N, c.C = c.P[keep], c.N[keep], c.C[keep]
                 rest.append(k)
-        if door and spec.get('inner', True):
+        if spec.get('inner', door):
             # a dark inner skin just inside the outer one, so the open door has a back ("inner": false for
-            # a model whose doors are whole, with their own inner panels)
+            # a model whose doors are whole, with their own inner panels; "inner": true on a bonnet or boot
+            # lid that is a bare outer skin, which would vanish seen from below)
             side = 1 if lo[0] + hi[0] > 0 else -1
             for c in skin:
                 k = c.take(np.arange(len(c.P)).reshape(-1, 3)[:, ::-1].ravel())
-                k.P = k.P - np.array([side * 0.006, 0, 0])
+                k.P = k.P - (np.array([side * 0.006, 0, 0]) if door else k.N * 0.006)
                 k.N, k.C, k.role, k.part = -k.N, np.tile(np.array([0.004, 0.004, 0.005]), (len(k.P), 1)), 'trim', part
                 k.name = c.name + '/inner'
                 rest.append(k)

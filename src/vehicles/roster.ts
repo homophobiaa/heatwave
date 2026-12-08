@@ -73,7 +73,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'meridian', make: 'Nakara', model: 'Meridian', class: 'economy', price: 26000,
     blurb: 'The midsize sedan everyone in Leonida has driven at least once. Front drive, smooth, unbreakable.',
-    shape: body('sedan', 4.9, 1.85, 1.44, 2.82, 0.33, { tail: 0.98, deck: 1.02, nose: 0.8, hood: 0.95, belt: 1.0, cabinFront: 1.2, cabinRear: -1.57, windshield: 0.9, fastback: 0.7, style: { front: 'chrome', rear: 'split' } }),
+    shape: body('sedan', 4.895, 1.87, 1.439, 2.839, 0.339, { baked: 'camry', frontAxle: 1.473, rearAxle: -1.366, track: 1.586, tail: 0.98, deck: 1.02, nose: 0.8, hood: 0.95, belt: 1.0, cabinFront: 1.2, cabinRear: -1.57, windshield: 0.9, fastback: 0.7, style: { front: 'chrome', rear: 'split' } }),
     spec: { mass: 1450, frontWeight: 0.61, cgHeight: 0.56, powerKw: 140, torqueNm: 245, curve: 'na', idleRpm: 750, redline: 6500, gears: [3.5, 2.05, 1.4, 1.03, 0.81, 0.66], finalDrive: 3.9, shiftTime: 0.28, drive: 'FWD', topSpeed: 210, mu: 0.98, brakeG: 0.95, steer: 0.6, downforce: 0.3, roll: 1.4, drift: 0.25, tc: 0.85 },
     audio: eng(4, 'I', 'na', 750, 6500),
     traffic: { weight: 11, districts: { residential: 1.3, downtown: 1.1, beach: 0.8 }, paints: EVERYDAY, customChance: 0.03 },

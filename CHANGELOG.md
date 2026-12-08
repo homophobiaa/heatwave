@@ -34,6 +34,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Kvist Ager R (hypercar) is built from a real model: front and rear clamshells that open over the luggage bay and the whole engine, opening doors, modelled cabin with working gauges and screen, headlamps and ring tail lamps that light.
 - New real car: the Bellacourt Cirrus (hypercar) is built from a real model: two-tone side curve, opening doors and front lid, rear wing that lifts as an airbrake, modelled leather cabin with working gauges, eight-lens headlamps and a full-width tail lamp that light.
 - New real car: the Ashcombe Sovereign (luxury SUV) is built from a real model: four opening doors, bonnet and a top-hinged tailgate with its glass and spoiler, modelled wood-and-leather cabin with working gauges and screen, round headlamps, fog lamps and block tail lamps that light.
+- New real car: the Nakara Meridian (family saloon) is built from a real model: four opening doors, bonnet and boot lid, modelled red-and-black cabin with working gauges and screen, layered headlamps and tail lamps that light.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.
