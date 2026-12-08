@@ -133,7 +133,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'r5', make: 'AMW', model: 'R5 ’01', class: 'classic', price: 45000,
     blurb: 'A V8 sports saloon in a business suit. Understated, fast, and happy to go sideways.',
-    shape: body('sedan', 4.78, 1.8, 1.43, 2.83, 0.33, { cabinFront: 1.04, cabinRear: -1.49, windshield: 0.78, fastback: 0.6, belt: 0.95, squareness: 0.22, frontTaper: 0.1, rearTaper: 0.05, roofWidth: 0.72, style: { front: 'kidney', head: 'quad', rear: 'split', brightTrim: true, exhaust: 2, kidney: 0.9 } }),
+    shape: body('sedan', 4.784, 1.814, 1.435, 2.841, 0.334, { baked: 'e39', frontAxle: 1.537, rearAxle: -1.304, track: 1.512, cabinFront: 1.04, cabinRear: -1.49, windshield: 0.78, fastback: 0.6, belt: 0.95, squareness: 0.22, frontTaper: 0.1, rearTaper: 0.05, roofWidth: 0.72, style: { front: 'kidney', head: 'quad', rear: 'split', brightTrim: true, exhaust: 2, kidney: 0.9 } }),
     spec: { mass: 1795, frontWeight: 0.53, cgHeight: 0.52, powerKw: 294, torqueNm: 500, curve: 'v8', idleRpm: 700, redline: 7000, gears: MAN6, finalDrive: 3.15, shiftTime: 0.24, drive: 'RWD', topSpeed: 270, mu: 1.03, brakeG: 0.98, steer: 0.58, downforce: 0.3, roll: 1.2, drift: 0.85, tc: 0.35 },
     audio: eng(8, 'V', 'na', 700, 7000),
     traffic: { weight: 0.8, districts: { residential: 1.2, downtown: 1.1 }, paints: [BLACK, SILVER, 0x2b3a5c, 0x3a3d40, 0x4e1e24, WHITE], customChance: 0.25 },
