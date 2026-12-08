@@ -81,7 +81,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'civetta', make: 'Brandt', model: 'Civetta GTI', class: 'economy', price: 34000,
     blurb: 'A turbocharged hot hatch: front drive, a short throw and a tail that tucks in when you lift.',
-    shape: body('hatch', 4.28, 1.79, 1.45, 2.63, 0.33, { deck: 1.04, nose: 0.78, hood: 0.95, belt: 1.0, windshield: 0.8, cabinFront: 1.09, cabinRear: -1.9, fastback: 0.25, tail: 1.02, flare: 0.02, style: { front: 'mesh', rear: 'split', head: 'strip', exhaust: 1, splitter: true, spoiler: 2 } }),
+    shape: body('hatch', 4.268, 1.779, 1.466, 2.644, 0.319, { baked: 'golf', frontAxle: 1.269, rearAxle: -1.375, track: 1.508, deck: 1.04, nose: 0.78, hood: 0.95, belt: 1.0, windshield: 0.8, cabinFront: 1.09, cabinRear: -1.9, fastback: 0.25, tail: 1.02, flare: 0.02, style: { front: 'mesh', rear: 'split', head: 'strip', exhaust: 1, splitter: true, spoiler: 2 } }),
     spec: { mass: 1390, frontWeight: 0.62, cgHeight: 0.53, powerKw: 180, torqueNm: 370, curve: 'turbo', idleRpm: 800, redline: 6800, gears: [3.56, 2.53, 1.68, 1.14, 0.86, 0.69, 0.56], finalDrive: 4.1, shiftTime: 0.15, drive: 'FWD', topSpeed: 250, mu: 1.06, brakeG: 1.02, steer: 0.62, downforce: 0.4, roll: 1.15, drift: 0.35, tc: 0.7 },
     audio: eng(4, 'I', 'turbo', 800, 6800),
     traffic: { weight: 7, districts: { downtown: 1.3, residential: 1.1 }, paints: [...EVERYDAY, YELLOW, SKY, 0x9a0f1d], customChance: 0.12 },

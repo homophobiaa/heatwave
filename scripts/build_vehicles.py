@@ -418,26 +418,37 @@ def adopt_wheel_parts(chunks):
 
 
 def ring_tyres(chunks, frac):
-    """for sources whose tyre shares the rim's material and name: wheel pieces lying wholly outside
-    `frac` of the wheel's radius (sidewalls, tread segments) become the tyre"""
+    """for sources whose tyre shares the rim's material and name: connected wheel pieces lying wholly
+    outside `frac` of the wheel's radius (sidewalls, tread segments) become the tyre"""
     wheels = [c for c in chunks if ROLE_LAYER[c.role] == 'wheel']
     W = np.concatenate([c.P for c in wheels])
     zmid = (W[:, 2].max() + W[:, 2].min()) / 2
+    quads = {}
     for fx in (1, -1):
         for fz in (1, -1):
             w = W[((W[:, 0] > 0) == (fx > 0)) & ((W[:, 2] > zmid) == (fz > 0))]
             lo, hi = w.min(axis=0), w.max(axis=0)
-            ctr, r = (lo + hi) / 2, ((hi[1] - lo[1]) + (hi[2] - lo[2])) / 4
-            for c in wheels:
-                if c.role != 'rim':
-                    continue
-                tc = c.P.reshape(-1, 3, 3).mean(axis=1)
-                if not (((tc[:, 0] > 0) == (fx > 0)) & ((tc[:, 2] > zmid) == (fz > 0))).all():
-                    continue
-                if np.hypot(tc[:, 1] - ctr[1], tc[:, 2] - ctr[2]).min() > frac * r:
-                    c.role = 'tyre'
-                    c.opts = {}
-                    c.C = np.tile(np.array(FLAT['tyre'], c.C.dtype), (len(c.C), 1))
+            quads[(fx, fz)] = ((lo + hi) / 2, ((hi[1] - lo[1]) + (hi[2] - lo[2])) / 4)
+    for c in wheels:
+        if c.role != 'rim':
+            continue
+        tc = c.P.reshape(-1, 3, 3).mean(axis=1)
+        ids = islands(c.P)
+        tyre = np.zeros(len(tc), bool)
+        for i in np.unique(ids):
+            m = tc[ids == i]
+            ctr, r = quads[(1 if m[0, 0] > 0 else -1, 1 if m[0, 2] > zmid else -1)]
+            if np.hypot(m[:, 1] - ctr[1], m[:, 2] - ctr[2]).min() > frac * r:
+                tyre |= ids == i
+        if not tyre.any():
+            continue
+        k = c if tyre.all() else c.take(np.repeat(tyre, 3))
+        if k is not c:
+            keep = np.repeat(~tyre, 3)
+            c.P, c.N, c.C = c.P[keep], c.N[keep], c.C[keep]
+            chunks.append(k)
+        k.role, k.opts = 'tyre', {}
+        k.C = np.tile(np.array(FLAT['tyre'], k.C.dtype), (len(k.P), 1))
 
 
 def split_wheels(chunks):
