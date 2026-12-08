@@ -57,7 +57,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'solace', make: 'Kaida', model: 'Solace', class: 'economy', price: 23000,
     blurb: 'The compact sedan that is simply everywhere. Sensible, frugal and very hard to kill.',
-    shape: body('sedan', 4.63, 1.78, 1.44, 2.7, 0.32, { tail: 0.96, belt: 0.99, cabinFront: 1.165, cabinRear: -1.495, windshield: 0.85, fastback: 0.62, nose: 0.78, hood: 0.93, deck: 1.0, style: { front: 'mesh', rear: 'split', brightTrim: false, exhaust: 3 } }),
+    shape: body('sedan', 4.702, 1.787, 1.422, 2.693, 0.317, { baked: 'jetta', frontAxle: 1.459, rearAxle: -1.234, track: 1.573, tail: 1.06, belt: 0.93, cabinFront: 1.142, cabinRear: -1.86, windshield: 0.85, fastback: 1.3, nose: 0.79, hood: 0.96, deck: 0.85, style: { front: 'mesh', rear: 'split', brightTrim: false, exhaust: 3 } }),
     spec: { mass: 1350, frontWeight: 0.61, cgHeight: 0.53, powerKw: 126, torqueNm: 205, curve: 'na', idleRpm: 700, redline: 6600, gears: [3.2, 2.1, 1.5, 1.15, 0.92, 0.75], finalDrive: 3.9, shiftTime: 0.3, drive: 'FWD', topSpeed: 190, mu: 0.96, brakeG: 0.95, steer: 0.6, downforce: 0.3, roll: 1.4, drift: 0.2, tc: 0.9 },
     audio: eng(4, 'I', 'na', 700, 6600),
     traffic: { weight: 14, districts: { residential: 1.4, downtown: 1.1 }, paints: EVERYDAY, customChance: 0.03 },

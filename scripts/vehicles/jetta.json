@@ -1,0 +1,207 @@
+{
+ "source": "jetta/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.702,
+ "drop": "LOG_HROM|LOG_PLAST|JETTA_SEL|NOMER_|FARA_GLASS[^|]*[|]glass|GLASS_BAGAZH[^|]*[|]glass|DISK_HI_LOG",
+ "rules": [
+  [
+   "POKRISHKA",
+   "tyre"
+  ],
+  [
+   "BOLT_WHEEL",
+   "rim",
+   {
+    "color": "#8a8c90"
+   }
+  ],
+  [
+   "[|]WHEEL",
+   "rim"
+  ],
+  [
+   "[|]carpaint",
+   "paint"
+  ],
+  [
+   "[|]red_glass",
+   "tail"
+  ],
+  [
+   "[|]orange_gl",
+   "indicator"
+  ],
+  [
+   "[|]back_emiss",
+   "lamp",
+   {
+    "glow": true
+   }
+  ],
+  [
+   "[|]light_F_EMIS",
+   "head"
+  ],
+  [
+   "[|](glass|black_glass)$",
+   "glass"
+  ],
+  [
+   "[|]chrome",
+   "chrome"
+  ],
+  [
+   "[|](L1_int_1|L2__Int_2|material|L4_INt_4|white_controls|BACKLIGHT)",
+   "interior"
+  ],
+  [
+   "[|]rubber",
+   "trim",
+   {
+    "color": "#0c0c0d"
+   }
+  ],
+  [
+   "[|]chassis|[|]black$",
+   "trim",
+   {
+    "color": "#0a0a0b"
+   }
+  ],
+  [
+   "[|]",
+   "trim"
+  ]
+ ],
+ "credit": {
+  "name": "2019 Volkswagen Jetta",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2019-volkswagen-jetta-c9031d4501f74639a2552539fd2dba36",
+  "notes": "Badges, lettering and plates removed. Private, non-commercial use only."
+ },
+ "panels": {
+  "hood": {
+   "names": "^HOOD_LOW/",
+   "inner": true
+  },
+  "trunk": {
+   "names": "^(BAG_KRISH_MET|BAG_KRISH_PLAST|FARA_BACK_BAG|FARA_BAGAZH|FARA_BAGAZH_EM|GLASS_BAGAZH)/"
+  },
+  "doorR": {
+   "names": "^(DOOR_1_L_2|DOOR_MET_1_L|GLASS_D1_L|L2_DOOR_1_L|L3_DOOR_1_L|PLASTIC_DOOR_1_L|POLOSKA_HR_DOOR_1_L|REZ_DOO?R_1_L|0_DV_1_?L)/",
+   "also": "^ZERKALO_(L|HR|MET)/"
+  },
+  "doorL": {
+   "names": "^(DOOR_1_R_2|DOOR_MET_1_R|GLASS_D1_R|L2_DOOR_1_R|L3_DOOR_1_R|PLASTIC_DOOR_1_R|POLOSKA_HR_DOOR_1_R|REZ_DOO?R_1_R|0_DV_1_?R)/",
+   "also": "^ZERKALO_(R|HR_2|MET_2)/"
+  },
+  "doorR2": {
+   "names": "^(DOOR_2_L_2|DOOR_MET_2_L|GLASS_D2_L|L2_DOOR_2_L|L3_DOOR_2_L|PLASTIC_DOOR_2_L|POLOSKA_HR_DOOR_2_L|REZ_DOO?R_2_L|0_DV_2_?L)/"
+  },
+  "doorL2": {
+   "names": "^(DOOR_2_R_2|DOOR_MET_2_R|GLASS_D2_R|L2_DOOR_2_R|L3_DOOR_2_R|PLASTIC_DOOR_2_R|POLOSKA_HR_DOOR_2_R|REZ_DOO?R_2_R|0_DV_2_?R)/"
+  }
+ },
+ "tubs": [
+  "bay"
+ ],
+ "hubCap": 0.03,
+ "assign": [
+  {
+   "names": "^L1/",
+   "x": [
+    0.15,
+    0.53
+   ],
+   "y": [
+    0.72,
+    1.06
+   ],
+   "z": [
+    0.4,
+    0.6
+   ],
+   "role": "swheel"
+  }
+ ],
+ "seat": [
+  0.34,
+  0.45,
+  -0.1
+ ],
+ "eye": [
+  0.34,
+  1.12,
+  -0.15
+ ],
+ "budget": {
+  "body": 45000,
+  "trim": 26000,
+  "interior": 30000
+ },
+ "erase": [
+  {
+   "names": "RESH_HROM",
+   "x": [
+    -0.075,
+    0.075
+   ],
+   "y": [
+    0.54,
+    0.69
+   ],
+   "z": [
+    2.27,
+    2.33
+   ]
+  },
+  {
+   "names": "^L1/",
+   "x": [
+    0.318,
+    0.367
+   ],
+   "y": [
+    0.866,
+    0.911
+   ],
+   "z": [
+    0.468,
+    0.499
+   ]
+  }
+ ],
+ "screen": {
+  "at": [
+   -0.02,
+   0.9,
+   0.63
+  ],
+  "width": 0.2,
+  "height": 0.095,
+  "turn": 0.24,
+  "lean": 0.39
+ },
+ "outlets": [
+  {
+   "x": 0.47,
+   "y": 0.3,
+   "z": -2.3,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  },
+  {
+   "x": -0.47,
+   "y": 0.3,
+   "z": -2.3,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.035
+  }
+ ]
+}
