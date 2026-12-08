@@ -39,6 +39,13 @@ for an opening part named by a rule's {"part": ...}). The manifest carries the m
 import bpy, json, math, os, re, struct, sys
 import numpy as np
 
+# source names are not always ASCII: never let the console's code page stop a build
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'scripts', '.cache', 'vehicles', 'src')
 RECIPES = os.path.join(ROOT, 'scripts', 'vehicles')
@@ -946,6 +953,21 @@ def weld(P, C):
 def decimate(P, C, target, angle=38):
     """reduce a corner soup to about `target` triangles in Blender; returns soup with fresh normals"""
     V, F, FC = weld(P, C)
+    # faces stored twice (a game's two-sided panels) cannot be collapsed: thin one copy, and if the copies
+    # faced opposite ways give the result its back faces again
+    two = False
+    key = np.sort(F, axis=1)
+    _, first, inv, cnt = np.unique(key, axis=0, return_index=True, return_inverse=True, return_counts=True)
+    if len(first) < 0.9 * len(F):
+        def parity(f):
+            a = np.argmin(f, axis=1)
+            return np.take_along_axis(f, ((a + 1) % 3)[:, None], axis=1)[:, 0] < np.take_along_axis(f, ((a + 2) % 3)[:, None], axis=1)[:, 0]
+        par = parity(F)
+        two = np.mean(par != par[first][inv.ravel()]) > 0.15
+        keep = np.sort(first)
+        F, FC = F[keep], FC[keep]
+        if two:
+            target = max(12, target // 2)
     me = bpy.data.meshes.new('tmp')
     me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel())
     me.loops.add(len(F) * 3); me.loops.foreach_set('vertex_index', F.astype(np.int32).ravel())
@@ -963,6 +985,14 @@ def decimate(P, C, target, angle=38):
     ob.select_set(True)
     ratio = target / max(1, len(F))
     if ratio < 1:
+        # edges shared by three or more faces (stacked or intersecting sheets) stall the collapse: part them first
+        import bmesh
+        bm = bmesh.new(); bm.from_mesh(me)
+        bad = [e for e in bm.edges if len(e.link_faces) > 2]
+        if bad:
+            bmesh.ops.split_edges(bm, edges=bad)
+            bm.to_mesh(me); me.update()
+        bm.free()
         md = ob.modifiers.new('d', 'DECIMATE')
         md.ratio = max(ratio, 0.002)
         md.use_collapse_triangulate = True
@@ -978,6 +1008,9 @@ def decimate(P, C, target, angle=38):
     cn = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
     cc = np.empty(len(me.loops) * 4, np.float32); me.color_attributes['col'].data.foreach_get('color', cc); cc = cc.reshape(-1, 4)
     out = co[tv], cn[tl].astype(np.float64), cc[tl][:, :3].astype(np.float64)
+    if two:
+        flip = np.arange(nt * 3).reshape(-1, 3)[:, ::-1].ravel()
+        out = tuple(np.concatenate([a, (-a if i == 1 else a)[flip]]) for i, a in enumerate(out))
     bpy.data.objects.remove(ob)
     bpy.data.meshes.remove(me)
     return out
