@@ -589,7 +589,8 @@ def erase(chunks, recipe):
 
 def assign(chunks, recipe):
     """recipe "assign": [{"names": regex, "x": .., "y": .., "z": .., "role": "head", "mirror": true, "facing": 0.6}, ...] (game
-    space). Whole connected pieces inside a box take a role: the lit modules of a lamp unit that has no glow map."""
+    space). Whole connected pieces inside a box take a role: the lit modules of a lamp unit that has no glow map.
+    With "part" instead of (or as well as) "role" they join an opening panel: a vent that sits in a bonnet."""
     boxes = []
     for b in recipe.get('assign', []):
         boxes.append(b)
@@ -599,9 +600,9 @@ def assign(chunks, recipe):
         rx = re.compile(box['names'], re.I) if box.get('names') else None
         lo = np.array([box.get(a, [-1e9, 1e9])[0] for a in 'xyz'])
         hi = np.array([box.get(a, [-1e9, 1e9])[1] for a in 'xyz'])
-        role, n = box['role'], 0
+        role, n = box.get('role'), 0
         for c in list(chunks):
-            if (rx and not rx.search(c.name)) or not len(c.P) or c.role == role:
+            if (rx and not rx.search(c.name)) or not len(c.P) or c.role == role or c.part:
                 continue
             if (c.P.max(axis=0) < lo).any() or (c.P.min(axis=0) > hi).any():
                 continue
@@ -618,14 +619,15 @@ def assign(chunks, recipe):
                 pick &= (nz * np.sign(lo[2] + hi[2]) >= box['facing'])
             if pick.any():
                 k = c.take(np.repeat(pick, 3))
-                k.role = role
+                k.role = role or c.role
+                k.part = box.get('part', k.part)
                 if role in LAMP:
                     k.C = np.tile(np.array(LAMP[role], float), (len(k.P), 1))
                 k3 = np.repeat(~pick, 3)
                 c.P, c.N, c.C = c.P[k3], c.N[k3], c.C[k3]
                 chunks.append(k)
                 n += int(pick.sum())
-        log(f'  assigned {n} tris to {role} in {box}')
+        log(f'  assigned {n} tris to {role or box.get("part")} in {box}')
 
 
 def flatten(chunks, recipe):
@@ -693,6 +695,8 @@ def assign_panels(rest, recipe):
                 for i in np.unique(isl):
                     q = T[isl == i].reshape(-1, 3)
                     lo, hi = q.min(axis=0), q.max(axis=0)
+                    if 'x' in box and hi[0] - lo[0] < spec.get('fill', 0) * (box['x'][1] - box['x'][0]):
+                        continue    # "fill": the panel spans this much of the box's width; smaller pieces inside it stay
                     if all(lo[k] >= box[ax][0] and hi[k] <= box[ax][1] for k, ax in enumerate('xyz') if ax in box):
                         ok |= isl == i
                 if not ok.any():

@@ -91,7 +91,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'stallion', make: 'Halvorsen', model: 'Stallion GT', class: 'muscle', price: 48000,
     blurb: 'Five litres of naturally aspirated V8, a long hood and a short temper. Built for burnouts.',
-    shape: body('coupe', 4.81, 1.92, 1.38, 2.72, 0.35, { cabinFront: 0.755, cabinRear: -1.455, windshield: 0.9, fastback: 1.0, hood: 0.92, nose: 0.66, deck: 0.94, tail: 0.92, frontTaper: 0.12, rearTaper: 0.05, scoop: true, style: { front: 'mesh', rear: 'vertical', exhaust: 1, doors: 2 } }),
+    shape: body('coupe', 4.811, 1.927, 1.4, 2.738, 0.351, { baked: 'mustang', frontAxle: 1.444, rearAxle: -1.294, track: 1.621, cabinFront: 0.755, cabinRear: -1.455, windshield: 0.9, fastback: 1.0, hood: 0.92, nose: 0.66, deck: 0.94, tail: 0.92, frontTaper: 0.12, rearTaper: 0.05, scoop: true, style: { front: 'mesh', rear: 'vertical', exhaust: 1, doors: 2 } }),
     spec: { mass: 1750, frontWeight: 0.53, cgHeight: 0.52, powerKw: 359, torqueNm: 567, curve: 'v8', idleRpm: 700, redline: 7500, gears: [4.17, 2.34, 1.52, 1.14, 0.87, 0.69], finalDrive: 3.55, shiftTime: 0.2, drive: 'RWD', topSpeed: 250, mu: 1.08, brakeG: 1.02, steer: 0.6, downforce: 0.5, roll: 1.2, drift: 0.85, tc: 0.45 },
     audio: eng(8, 'V', 'na', 700, 7500),
     traffic: { weight: 3, districts: { residential: 1.2, industrial: 1.4, highway: 1.3 }, paints: [RED, BLACK, WHITE, YELLOW, BLUE, GREY, ORANGE, 0x2d6a3e], customChance: 0.2 },
