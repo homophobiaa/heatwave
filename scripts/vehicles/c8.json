@@ -1,0 +1,366 @@
+{
+ "source": "c8/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.63,
+ "drop": "Badge|ManufacturerPlate|[|]light_glass$",
+ "rules": [
+  [
+   "Paint.*[|]color_2",
+   "trim",
+   {
+    "color": "#0c0c0d"
+   }
+  ],
+  [
+   "PaintTNR_Material",
+   "paint"
+  ],
+  [
+   "red_glass",
+   "tail"
+  ],
+  [
+   "orange_glass",
+   "indicator"
+  ],
+  [
+   "glss_surr",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "T_glass",
+   "glass"
+  ],
+  [
+   "Window",
+   "glass"
+  ],
+  [
+   "LightA",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "int_col_2",
+   "interior",
+   {
+    "color": "#33211a"
+   }
+  ],
+  [
+   "int_Color_1",
+   "interior",
+   {
+    "color": "#3c3c40"
+   }
+  ],
+  [
+   "InteriorTi",
+   "interior",
+   {
+    "color": "#151517"
+   }
+  ],
+  [
+   "Interior",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "SeatBelt",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Calliper|caliper_color",
+   "caliper"
+  ],
+  [
+   "TireBlur",
+   "tyre"
+  ],
+  [
+   "BrakeDisc",
+   "disc"
+  ],
+  [
+   "wheel",
+   "rim"
+  ],
+  [
+   "Engine",
+   "trim"
+  ],
+  [
+   "Carbon1_Material",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "Grille[12]A",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "Textured",
+   "trim"
+  ],
+  [
+   "Base_Material",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Coloured",
+   "trim",
+   {
+    "color": "#0c0c0d"
+   }
+  ]
+ ],
+ "credit": {
+  "name": "2020 Chevrolet Corvette C8 Stingray",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2020-chevrolet-corvette-c8-stingray-f59b9f961c9b48c9b0f8cb59c6a345aa",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "seat": [
+  0.355,
+  0.3,
+  -0.15
+ ],
+ "eye": [
+  0.355,
+  0.97,
+  -0.1
+ ],
+ "recolour": [
+  {
+   "names": "Rim100A",
+   "y": [
+    0.31,
+    0.39
+   ],
+   "z": [
+    1.24,
+    1.32
+   ],
+   "above": -1,
+   "color": "#0a0a0b"
+  },
+  {
+   "names": "Rim100A",
+   "y": [
+    0.32,
+    0.4
+   ],
+   "z": [
+    -1.48,
+    -1.4
+   ],
+   "above": -1,
+   "color": "#0a0a0b"
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "Hood0a"
+  },
+  "trunk": {
+   "names": "Kit0_Paint.*PaintTNR_Material1$",
+   "within": {
+    "x": [
+     -0.84,
+     0.84
+    ],
+    "y": [
+     0.86,
+     1.19
+    ],
+    "z": [
+     -2.19,
+     -0.56
+    ]
+   },
+   "fill": 0.8,
+   "also": "Kit0_Window_Geo.*(Window_Material1|glss_surr)|Grille1A"
+  },
+  "doorR": {
+   "names": "PaintTNR_Material1$",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.145,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     0.66,
+     1.08
+    ],
+    "y": [
+     0.19,
+     1.0
+    ],
+    "z": [
+     -0.55,
+     0.87
+    ]
+   }
+  },
+  "doorL": {
+   "names": "PaintTNR_Material1$",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.145,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     -1.08,
+     -0.66
+    ],
+    "y": [
+     0.19,
+     1.0
+    ],
+    "z": [
+     -0.55,
+     0.87
+    ]
+   }
+  }
+ },
+ "bays": {
+  "boot": "Engine_Geo"
+ },
+ "assign": [
+  {
+   "names": "LightA",
+   "x": [
+    0.46,
+    0.86
+   ],
+   "y": [
+    0.58,
+    0.8
+   ],
+   "z": [
+    1.52,
+    2.05
+   ],
+   "role": "head",
+   "mirror": true,
+   "facing": 0.6
+  },
+  {
+   "names": "Interior|int_Col",
+   "x": [
+    0.15,
+    0.56
+   ],
+   "y": [
+    0.58,
+    0.97
+   ],
+   "z": [
+    0.22,
+    0.45
+   ],
+   "role": "swheel"
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    0.5,
+    0.86
+   ],
+   "y": [
+    0.23,
+    0.37
+   ],
+   "z": [
+    -2.17,
+    -1.83
+   ],
+   "role": "chrome",
+   "mirror": true
+  }
+ ],
+ "outlets": [
+  {
+   "x": -0.575,
+   "y": 0.305,
+   "z": -2.15,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": -0.69,
+   "y": 0.305,
+   "z": -2.12,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": 0.575,
+   "y": 0.305,
+   "z": -2.15,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": 0.69,
+   "y": 0.305,
+   "z": -2.12,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  }
+ ],
+ "screen": {
+  "at": [
+   0.06,
+   0.775,
+   0.47
+  ],
+  "width": 0.22,
+  "height": 0.13,
+  "turn": 0.38,
+  "lean": 0.1
+ }
+}

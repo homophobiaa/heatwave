@@ -228,7 +228,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'vela', make: 'Corvane', model: 'Vela Z', class: 'sports', price: 85000,
     blurb: 'An American mid-engined V8 supercar for sports-car money. Sharp nose, big intakes, loud.',
-    shape: body('mid', 4.63, 1.93, 1.23, 2.72, 0.35, { cabinFront: 1.165, cabinRear: -1.55, windshield: 1.0, fastback: 1.05, nose: 0.52, hood: 0.8, deck: 0.98, tail: 0.92, style: { front: 'intake', head: 'slim', rear: 'split', exhaust: 2, spoiler: 2, louvres: true } }),
+    shape: body('mid', 4.63, 1.924, 1.229, 2.72, 0.348, { baked: 'c8', frontAxle: 1.279, rearAxle: -1.441, track: 1.604, cabinFront: 1.165, cabinRear: -1.55, windshield: 1.0, fastback: 1.05, nose: 0.52, hood: 0.8, deck: 0.98, tail: 0.92, style: { front: 'intake', head: 'slim', rear: 'split', exhaust: 2, spoiler: 2, louvres: true } }),
     spec: { mass: 1655, frontWeight: 0.4, cgHeight: 0.45, powerKw: 369, torqueNm: 637, curve: 'v8', idleRpm: 700, redline: 6500, gears: [2.91, 1.76, 1.22, 0.97, 0.81, 0.67, 0.56, 0.45], finalDrive: 5.17, shiftTime: 0.1, drive: 'RWD', topSpeed: 312, mu: 1.2, brakeG: 1.2, steer: 0.6, downforce: 1.2, roll: 0.85, drift: 0.7, tc: 0.5 },
     audio: eng(8, 'V', 'na', 700, 6500),
     traffic: { weight: 0.35, districts: { beach: 2, marina: 1.8, highway: 1.3 }, paints: [RED, YELLOW, WHITE, BLACK, 0x1b6fd6, ORANGE, 0x8a8f96], customChance: 0.12 },

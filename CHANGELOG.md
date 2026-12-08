@@ -24,6 +24,7 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - New real car: the Veloce Saetta RS, the mid-engined wedge. Both doors and the front lid (onto a luggage tub) open, the headlights and tail lights light up at night, and the cockpit has the gauges on its own cluster and the map on the console screen. The engine cover stays shut.
 - New real car: the Ramsey Vindicator 392, the four-door muscle sedan (also common in traffic). All four doors, the bonnet (over the supercharged V8) and the boot open, the headlights and the full-width tail lamp light up at night, and the cockpit has the gauges and map on the car's own dash.
 - New real car: the Halvorsen Bison 150, the lifted desert-runner pickup. All four doors and the bonnet (over the engine) open, the headlights, tail lamps and amber grille markers light up at night, and the cockpit has the gauges and map on the truck's own dash. The tailgate stays shut.
+- New real car: the Corvane Vela Z, the mid-engined V8 sports car. The front lid opens onto a real luggage well, the glass engine hatch lifts over the V8 and the rear boot, both doors open, the lamps light up at night, and the cockpit has the gauges and map on the car's own driver-angled dash.
 - Rear doors can be opened from the vehicle menu on cars that have them.
 - A written acceptance checklist (`docs/VEHICLE_CHECKLIST.md`) that every new real car has to pass before it counts as done.
 - Fixed: steering while standing still no longer turns the car on the spot.
