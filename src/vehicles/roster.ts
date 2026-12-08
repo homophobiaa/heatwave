@@ -263,7 +263,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'spectre', make: 'Marlowe', model: '720 Spectre', class: 'super', price: 310000,
     blurb: 'A carbon-tubbed British missile with hollowed-out headlights and 720 horsepower.',
-    shape: body('mid', 4.54, 1.93, 1.2, 2.67, 0.35, { cabinFront: 1.17, cabinRear: -1.45, windshield: 1.05, fastback: 1.25, nose: 0.5, hood: 0.76, deck: 0.94, tail: 0.92, roofWidth: 0.55, frontTaper: 0.26, style: { front: 'intake', head: 'slim', rear: 'bar', exhaust: 3, spoiler: 3, louvres: false } }),
+    shape: body('mid', 4.543, 1.929, 1.196, 2.671, 0.353, { baked: 'm720', frontAxle: 1.21, rearAxle: -1.461, track: 1.593, cabinFront: 1.17, cabinRear: -1.45, windshield: 1.05, fastback: 1.25, nose: 0.5, hood: 0.76, deck: 0.94, tail: 0.92, roofWidth: 0.55, frontTaper: 0.26, style: { front: 'intake', head: 'slim', rear: 'bar', exhaust: 3, spoiler: 3, louvres: false } }),
     spec: { mass: 1420, frontWeight: 0.42, cgHeight: 0.44, powerKw: 530, torqueNm: 770, curve: 'turbo', idleRpm: 950, redline: 8100, gears: [3.98, 2.61, 1.91, 1.48, 1.16, 0.91, 0.69], finalDrive: 3.31, shiftTime: 0.07, drive: 'RWD', topSpeed: 341, mu: 1.24, brakeG: 1.25, steer: 0.6, downforce: 1.6, roll: 0.75, drift: 0.7, tc: 0.55 },
     audio: eng(8, 'V', 'twin-turbo', 950, 8100),
     traffic: { weight: 0.2, districts: { beach: 3, marina: 2.5, downtown: 1.4 }, paints: [ORANGE, 0x2f6fd6, WHITE, BLACK, 0x9aa0a6, LIME, 0x6b1d2a] },

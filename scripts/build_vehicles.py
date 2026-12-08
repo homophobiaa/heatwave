@@ -14,6 +14,8 @@ A car is described by a recipe, scripts/vehicles/<id>.json:
     recolour [{names, x, y, z, above, color}] boxes in game space: bright corners inside one take the colour (lettering in a texture)
     bounds   optional [[x0,x1],[y0,y1],[z0,z1]] in source space: instances whose origin is outside are ignored
     credit   {name, author, licence, url, notes} copied into the manifest
+    panels.door*: clean/floor/top   optional: split triangles along the door's inner plane and keep only what lies
+                           between floor and top (for a coarse welded cabin that would leave shards)
     tyreRing               optional: wheel pieces wholly outside this fraction of the wheel radius are the tyre
                            (for sources whose tyre shares the rim's material and name)
     seat, outlets, engine  optional, copied into the manifest (game space)
@@ -769,11 +771,22 @@ def assign_panels(rest, recipe):
                     continue
                 clip_soup(c, 2, lo[2] + 0.015)
                 clip_soup(c, 2, hi[2] - 0.015)
+                if door and spec.get('clean'):
+                    # "clean": split triangles along the door's inner plane and its floor and top, so a coarse
+                    # welded cabin does not leave shards on the open door
+                    for yy in (spec.get('floor'), spec.get('top'), spec.get('belt')):
+                        if yy is not None:
+                            clip_soup(c, 1, yy)
+                    # the inner plane leans in above the belt: shear it upright, cut, shear back
+                    shear = lambda: np.maximum(0, c.P[:, 1] - spec.get('belt', hi[1])) * spec.get('lean', 0.55) * side
+                    c.P[:, 0] += shear()
+                    clip_soup(c, 0, side * inner)
+                    c.P[:, 0] -= shear()
                 if not door:
                     clip_soup(c, 0, lo[0] + spec.get('inset', 0))
                     clip_soup(c, 0, hi[0] - spec.get('inset', 0))
                 m = c.P.reshape(-1, 3, 3).mean(axis=1)
-                ok = (m[:, 2] > lo[2] + 0.015) & (m[:, 2] < hi[2] - 0.015) & (m[:, 1] > lo[1] + 0.03) & (m[:, 1] < top)
+                ok = (m[:, 2] > lo[2] + 0.015) & (m[:, 2] < hi[2] - 0.015) & (m[:, 1] > max(lo[1] + 0.03, spec.get('floor', -1e9))) & (m[:, 1] < top)
                 if door:
                     # the glass leans in above the belt line: so does the box ("belt": where that starts, when the skin includes the window frame)
                     ok &= m[:, 0] * side > inner - np.maximum(0, m[:, 1] - spec.get('belt', hi[1])) * spec.get('lean', 0.55)

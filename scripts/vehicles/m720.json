@@ -1,0 +1,341 @@
+{
+ "source": "m720/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.543,
+ "drop": "Badge|ManufacturerPlate|NumberPlate|WindowInside",
+ "rules": [
+  [
+   "Paint_Material",
+   "paint"
+  ],
+  [
+   "Window_Material|Glass_Material",
+   "glass"
+  ],
+  [
+   "Light_Material",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "InteriorTilling",
+   "interior",
+   {
+    "color": "#151517"
+   }
+  ],
+  [
+   "Interior_Material|SeatBelt",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Calliper",
+   "caliper"
+  ],
+  [
+   "3DWheel",
+   "rim"
+  ],
+  [
+   "Grille2",
+   "trim",
+   {
+    "color": "#1a1a1c"
+   }
+  ],
+  [
+   "Engine|Grille|Coloured",
+   "trim"
+  ],
+  [
+   "Carbon",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "Base_Material",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ]
+ ],
+ "tyreRing": 0.78,
+ "seat": [
+  0.32,
+  0.3,
+  -0.1
+ ],
+ "eye": [
+  0.32,
+  0.98,
+  -0.05
+ ],
+ "credit": {
+  "name": "2017 McLaren 720S",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-4.0",
+  "url": "https://sketchfab.com/3d-models/2017-mclaren-720s-738727995dd7489086975659fe852637",
+  "notes": "Badges and plates removed. The mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "erase": [
+  {
+   "names": "Glass_Mat",
+   "x": [
+    0.55,
+    0.875
+   ],
+   "y": [
+    0.48,
+    0.69
+   ],
+   "z": [
+    1.62,
+    2.07
+   ]
+  },
+  {
+   "names": "Glass_Mat",
+   "x": [
+    -0.875,
+    -0.55
+   ],
+   "y": [
+    0.48,
+    0.69
+   ],
+   "z": [
+    1.62,
+    2.07
+   ]
+  }
+ ],
+ "assign": [
+  {
+   "names": "Light_Mat",
+   "x": [
+    0.615,
+    0.846
+   ],
+   "y": [
+    0.572,
+    0.652
+   ],
+   "z": [
+    1.665,
+    1.846
+   ],
+   "role": "head",
+   "mirror": true
+  },
+  {
+   "names": "Light_Mat",
+   "x": [
+    0.545,
+    0.857
+   ],
+   "y": [
+    0.5,
+    0.561
+   ],
+   "z": [
+    1.715,
+    2.041
+   ],
+   "role": "head",
+   "mirror": true
+  },
+  {
+   "names": "Glass_Mat",
+   "x": [
+    0.33,
+    0.85
+   ],
+   "y": [
+    0.73,
+    0.852
+   ],
+   "z": [
+    -2.17,
+    -1.72
+   ],
+   "role": "tail",
+   "mirror": true
+  },
+  {
+   "names": "Interior_Mat|Carbon1M",
+   "x": [
+    0.13,
+    0.51
+   ],
+   "y": [
+    0.56,
+    0.92
+   ],
+   "z": [
+    0.37,
+    0.57
+   ],
+   "role": "swheel"
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "Paint_Material",
+   "within": {
+    "x": [
+     -0.71,
+     0.71
+    ],
+    "y": [
+     0.5,
+     0.82
+    ],
+    "z": [
+     1.15,
+     2.23
+    ]
+   },
+   "fill": 0.8
+  },
+  "trunk": {
+   "names": "Paint_Material",
+   "within": {
+    "x": [
+     -0.85,
+     0.85
+    ],
+    "y": [
+     0.75,
+     0.94
+    ],
+    "z": [
+     -2.22,
+     -1.69
+    ]
+   },
+   "fill": 0.8
+  },
+  "doorR": {
+   "names": "Paint_Material",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     0.6,
+     0.98
+    ],
+    "y": [
+     0.13,
+     0.93
+    ],
+    "z": [
+     -0.42,
+     1.06
+    ]
+   },
+   "depth": 0.02,
+   "belt": 0.82,
+   "lean": 0.6,
+   "top": 1.13,
+   "floor": 0.36,
+   "clean": true,
+   "inner": false
+  },
+  "doorL": {
+   "names": "Paint_Material",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "not": "SeatBelt|Base_Geo",
+   "within": {
+    "x": [
+     -0.98,
+     -0.6
+    ],
+    "y": [
+     0.13,
+     0.93
+    ],
+    "z": [
+     -0.42,
+     1.06
+    ]
+   },
+   "depth": 0.02,
+   "belt": 0.82,
+   "lean": 0.6,
+   "top": 1.13,
+   "floor": 0.36,
+   "clean": true,
+   "inner": false
+  }
+ },
+ "recolour": [
+  {
+   "names": "Interior_Mat|SeatBelt",
+   "x": [
+    -1.1,
+    1.1
+   ],
+   "y": [
+    0,
+    1.3
+   ],
+   "z": [
+    -1.3,
+    1.3
+   ],
+   "above": 0.2,
+   "color": "#5d5f63"
+  }
+ ],
+ "screen": {
+  "at": [
+   -0.02,
+   0.64,
+   0.595
+  ],
+  "width": 0.13,
+  "height": 0.16,
+  "turn": 0.19,
+  "lean": 0.42
+ },
+ "outlets": [
+  {
+   "x": -0.29,
+   "y": 0.725,
+   "z": -2.2,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  },
+  {
+   "x": 0.29,
+   "y": 0.725,
+   "z": -2.2,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.05
+  }
+ ]
+}
