@@ -1,0 +1,401 @@
+{
+ "source": "m3e46/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.492,
+ "drop": "[|]emblem|[|]badge|[|]wheel_emblem|caliper.*[|]front|headlight[LR]_glass|glass[LR]HL_glass|lod0_trunk_glass|glass[LR]TL_detail_glass_red|glassR_tail_light|glass[LR]HL_detail_glass_clear|bumperFa_detail_glass_clear|glass[LR]TL_detail_glass_clear|gauge_emissive|gauge_needle|cockpit_(fuel|speed|tach)_min|cockpit_interior_glass",
+ "rules": [
+  [
+   "steering_wheel",
+   "swheel"
+  ],
+  [
+   "cockpit_.*[|](chrome|reflector_cp)",
+   "interior",
+   {
+    "color": "#55575a"
+   }
+  ],
+  [
+   "[|]detail_glass_red",
+   "tail"
+  ],
+  [
+   "wheel_rim.*[|]tire",
+   "tyre"
+  ],
+  [
+   "wheel_rim.*[|]wheel_black",
+   "rim",
+   {
+    "color": "#101012"
+   }
+  ],
+  [
+   "wheel_rim",
+   "rim",
+   {
+    "color": "#9a9ca0"
+   }
+  ],
+  [
+   "rotor",
+   "disc"
+  ],
+  [
+   "caliper",
+   "caliper"
+  ],
+  [
+   "[|]body(_2)?$",
+   "paint"
+  ],
+  [
+   "[|]window",
+   "glass"
+  ],
+  [
+   "[|]head_light",
+   "head"
+  ],
+  [
+   "[|]tail_light",
+   "tail"
+  ],
+  [
+   "[|]reverse_light",
+   "reverse"
+  ],
+  [
+   "[|]detail_glass_clear",
+   "lamp",
+   {
+    "glow": true
+   }
+  ],
+  [
+   "cockpit_(interior|seat|fuel|speed|tach)",
+   "interior"
+  ],
+  [
+   "[|]reflector$|[|]textured_reflector|[|]chrome|[|]mirror",
+   "chrome"
+  ],
+  [
+   "[|]",
+   "trim",
+   {
+    "color": "#0a0a0b"
+   }
+  ]
+ ],
+ "seat": [
+  0.33,
+  0.36,
+  -0.1
+ ],
+ "eye": [
+  0.33,
+  1.08,
+  -0.2
+ ],
+ "credit": {
+  "name": "2005 BMW M3 E46 Coupe",
+  "author": "OUTPISTON (outpiston)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2005-bmw-m3-e46-coupe-fd48a292643840cd9e4593712c3f146d",
+  "notes": "Badges and plates removed. Reads as a conversion from a game: private, non-commercial use only, local file, not committed."
+ },
+ "panels": {
+  "hood": {
+   "names": "cockpit_hooda_"
+  },
+  "trunk": {
+   "names": "lod0_trunk_|lod0_winga_",
+   "roles": [
+    "tail",
+    "reverse",
+    "lamp"
+   ]
+  },
+  "doorR": {
+   "names": "lod0_body_(body|rubber_trim)_|cockpit_glassLF_|cockpit_mirrorL_",
+   "cut": [
+    [
+     0.817,
+     0.315
+    ],
+    [
+     0.829,
+     0.35
+    ],
+    [
+     0.84,
+     0.44
+    ],
+    [
+     0.848,
+     0.53
+    ],
+    [
+     0.848,
+     0.66
+    ],
+    [
+     0.838,
+     0.74
+    ],
+    [
+     0.825,
+     0.805
+    ],
+    [
+     0.809,
+     0.835
+    ],
+    [
+     0.788,
+     0.865
+    ],
+    [
+     0.765,
+     0.935
+    ],
+    [
+     -0.46,
+     0.935
+    ],
+    [
+     -0.475,
+     0.895
+    ],
+    [
+     -0.493,
+     0.82
+    ],
+    [
+     -0.497,
+     0.775
+    ],
+    [
+     -0.488,
+     0.685
+    ],
+    [
+     -0.461,
+     0.565
+    ],
+    [
+     -0.428,
+     0.445
+    ],
+    [
+     -0.412,
+     0.385
+    ],
+    [
+     -0.394,
+     0.35
+    ],
+    [
+     -0.38,
+     0.315
+    ]
+   ],
+   "side": 1,
+   "xmin": 0.7,
+   "within": {
+    "names": "lod0_body_body_|cockpit_glass|cockpit_mirror",
+    "x": [
+     0.55,
+     0.96
+    ],
+    "y": [
+     0.9,
+     1.32
+    ],
+    "z": [
+     -0.54,
+     0.76
+    ]
+   },
+   "roles": [
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.93,
+   "lean": 0.5,
+   "depth": 0.12,
+   "top": 0.98,
+   "floor": 0.3,
+   "clean": true,
+   "not": "undercarriage|bumper_frame|[|]frame|skirt|[|]bottom|black_glass|glassF_|cockpit_seat|headliner|rubber_trim|weatherstrip|matte_colors|lod0_body_black_",
+   "cutNames": "lod0_body_"
+  },
+  "doorL": {
+   "names": "lod0_body_(body|rubber_trim)_|cockpit_glassRF_|cockpit_mirrorR_",
+   "cut": [
+    [
+     0.817,
+     0.315
+    ],
+    [
+     0.829,
+     0.35
+    ],
+    [
+     0.84,
+     0.44
+    ],
+    [
+     0.848,
+     0.53
+    ],
+    [
+     0.848,
+     0.66
+    ],
+    [
+     0.838,
+     0.74
+    ],
+    [
+     0.825,
+     0.805
+    ],
+    [
+     0.809,
+     0.835
+    ],
+    [
+     0.788,
+     0.865
+    ],
+    [
+     0.765,
+     0.935
+    ],
+    [
+     -0.46,
+     0.935
+    ],
+    [
+     -0.475,
+     0.895
+    ],
+    [
+     -0.493,
+     0.82
+    ],
+    [
+     -0.497,
+     0.775
+    ],
+    [
+     -0.488,
+     0.685
+    ],
+    [
+     -0.461,
+     0.565
+    ],
+    [
+     -0.428,
+     0.445
+    ],
+    [
+     -0.412,
+     0.385
+    ],
+    [
+     -0.394,
+     0.35
+    ],
+    [
+     -0.38,
+     0.315
+    ]
+   ],
+   "side": -1,
+   "xmin": 0.7,
+   "within": {
+    "names": "lod0_body_body_|cockpit_glass|cockpit_mirror",
+    "x": [
+     -0.96,
+     -0.55
+    ],
+    "y": [
+     0.9,
+     1.32
+    ],
+    "z": [
+     -0.54,
+     0.76
+    ]
+   },
+   "roles": [
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "belt": 0.93,
+   "lean": 0.5,
+   "depth": 0.12,
+   "top": 0.98,
+   "floor": 0.3,
+   "clean": true,
+   "not": "undercarriage|bumper_frame|[|]frame|skirt|[|]bottom|black_glass|glassF_|cockpit_seat|headliner|rubber_trim|weatherstrip|matte_colors|lod0_body_black_",
+   "cutNames": "lod0_body_"
+  }
+ },
+ "screen": {
+  "at": [
+   0.0,
+   0.752,
+   0.453
+  ],
+  "width": 0.17,
+  "height": 0.085,
+  "turn": 0.15,
+  "lean": 0.28
+ },
+ "outlets": [
+  {
+   "x": 0.254,
+   "y": 0.272,
+   "z": -2.19,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.033
+  },
+  {
+   "x": 0.33,
+   "y": 0.272,
+   "z": -2.19,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.033
+  },
+  {
+   "x": -0.254,
+   "y": 0.272,
+   "z": -2.19,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.033
+  },
+  {
+   "x": -0.33,
+   "y": 0.272,
+   "z": -2.19,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.033
+  }
+ ]
+}
