@@ -1,0 +1,395 @@
+{
+ "source": "huracan/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.567,
+ "drop": "Badge|ManufacturerPlate",
+ "rules": [
+  [
+   "Paint_Material",
+   "paint"
+  ],
+  [
+   "WindowInside",
+   "glass"
+  ],
+  [
+   "Window",
+   "glass"
+  ],
+  [
+   "LightA",
+   "lamp",
+   {
+    "glow": "base",
+    "above": 0.45
+   }
+  ],
+  [
+   "Interior",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "SeatBelt",
+   "interior",
+   {
+    "grey": true
+   }
+  ],
+  [
+   "Calliper",
+   "caliper"
+  ],
+  [
+   "Wheel",
+   "rim"
+  ],
+  [
+   "Engine",
+   "trim"
+  ],
+  [
+   "Carbon1_Material",
+   "trim",
+   {
+    "color": "#0d0d0f"
+   }
+  ],
+  [
+   "Carbon",
+   "trim"
+  ],
+  [
+   "Grille",
+   "trim"
+  ],
+  [
+   "Base_Material",
+   "trim",
+   {
+    "color": "#0b0b0c"
+   }
+  ],
+  [
+   "Coloured",
+   "trim",
+   {
+    "color": "#0c0c0d"
+   }
+  ]
+ ],
+ "credit": {
+  "name": "2023 Lamborghini Hurac\u00e1n Tecnica",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/2023-lamborghini-huracan-tecnica-62828d633c2545a98af6c8b498d787df",
+  "notes": "Badges and plates removed. Non-commercial licence and the mesh reads as a rip from a racing game: private use only, local file, not committed."
+ },
+ "seat": [
+  0.366,
+  0.33,
+  -0.2
+ ],
+ "eye": [
+  0.366,
+  0.935,
+  -0.12
+ ],
+ "erase": [
+  {
+   "names": "Window",
+   "x": [
+    0.47,
+    0.84
+   ],
+   "y": [
+    0.46,
+    0.66
+   ],
+   "z": [
+    1.65,
+    2.04
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    -0.84,
+    -0.47
+   ],
+   "y": [
+    0.46,
+    0.66
+   ],
+   "z": [
+    1.65,
+    2.04
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    0.39,
+    0.89
+   ],
+   "y": [
+    0.67,
+    0.86
+   ],
+   "z": [
+    -2.19,
+    -1.87
+   ]
+  },
+  {
+   "names": "Window",
+   "x": [
+    -0.89,
+    -0.39
+   ],
+   "y": [
+    0.67,
+    0.86
+   ],
+   "z": [
+    -2.19,
+    -1.87
+   ]
+  },
+  {
+   "names": "Interior",
+   "x": [
+    0.16,
+    0.54
+   ],
+   "y": [
+    1.04,
+    1.09
+   ],
+   "z": [
+    0.25,
+    0.37
+   ]
+  },
+  {
+   "names": "Interior",
+   "x": [
+    -0.54,
+    -0.16
+   ],
+   "y": [
+    1.04,
+    1.09
+   ],
+   "z": [
+    0.25,
+    0.37
+   ]
+  }
+ ],
+ "assign": [
+  {
+   "names": "LightA",
+   "x": [
+    0.5,
+    0.83
+   ],
+   "y": [
+    0.47,
+    0.65
+   ],
+   "z": [
+    1.66,
+    2.03
+   ],
+   "role": "head",
+   "mirror": true,
+   "facing": 0.6
+  },
+  {
+   "names": "LightA",
+   "x": [
+    0.91,
+    0.98
+   ],
+   "y": [
+    0.45,
+    0.52
+   ],
+   "z": [
+    1.5,
+    1.69
+   ],
+   "role": "indicator",
+   "mirror": true
+  },
+  {
+   "names": "Interior",
+   "x": [
+    0.17,
+    0.56
+   ],
+   "y": [
+    0.55,
+    0.91
+   ],
+   "z": [
+    0.25,
+    0.435
+   ],
+   "role": "swheel"
+  },
+  {
+   "names": "Coloured",
+   "x": [
+    0.26,
+    0.46
+   ],
+   "y": [
+    0.46,
+    0.68
+   ],
+   "z": [
+    -2.31,
+    -2.09
+   ],
+   "role": "chrome",
+   "mirror": true
+  }
+ ],
+ "recolour": [
+  {
+   "names": "Wheel",
+   "y": [
+    0.3,
+    0.376
+   ],
+   "z": [
+    1.155,
+    1.231
+   ],
+   "above": -1,
+   "color": "#0a0a0b"
+  },
+  {
+   "names": "Wheel",
+   "y": [
+    0.3,
+    0.381
+   ],
+   "z": [
+    -1.511,
+    -1.435
+   ],
+   "above": -1,
+   "color": "#0a0a0b"
+  }
+ ],
+ "panels": {
+  "hood": {
+   "names": "Paint_Material$",
+   "within": {
+    "x": [
+     -0.8,
+     0.8
+    ],
+    "y": [
+     0.48,
+     0.83
+    ],
+    "z": [
+     1.15,
+     2.12
+    ]
+   },
+   "fill": 0.8
+  },
+  "doorR": {
+   "names": "Paint_Material$",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.1,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     0.72,
+     1.15
+    ],
+    "y": [
+     0.18,
+     1.09
+    ],
+    "z": [
+     -0.63,
+     0.79
+    ]
+   }
+  },
+  "doorL": {
+   "names": "Paint_Material$",
+   "roles": [
+    "glass",
+    "interior",
+    "trim",
+    "chrome"
+   ],
+   "top": 1.1,
+   "depth": 0.02,
+   "within": {
+    "x": [
+     -1.15,
+     -0.72
+    ],
+    "y": [
+     0.18,
+     1.09
+    ],
+    "z": [
+     -0.63,
+     0.79
+    ]
+   }
+  }
+ },
+ "tubs": [
+  "bay"
+ ],
+ "outlets": [
+  {
+   "x": -0.3605,
+   "y": 0.55,
+   "z": -2.306,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.055
+  },
+  {
+   "x": 0.3605,
+   "y": 0.55,
+   "z": -2.306,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.055
+  }
+ ],
+ "screen": {
+  "at": [
+   0,
+   0.55,
+   0.402
+  ],
+  "width": 0.15,
+  "height": 0.15,
+  "turn": 0,
+  "lean": 1.0
+ }
+}

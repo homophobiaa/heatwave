@@ -247,7 +247,7 @@ export const ROSTER: VehicleDef[] = [
   car({
     id: 'saetta', make: 'Veloce', model: 'Saetta RS', class: 'super', price: 340000,
     blurb: 'A rear-drive, track-bred V10 wedge. Loud, light and happy to go sideways.',
-    shape: body('mid', 4.55, 1.95, 1.2, 2.62, 0.35, { fastback: 1.2, windshield: 0.95, cabinFront: 1.125, cabinRear: -1.7, frontTaper: 0.2 }),
+    shape: body('mid', 4.567, 1.965, 1.168, 2.666, 0.343, { baked: 'huracan', frontAxle: 1.193, rearAxle: -1.473, track: 1.65, fastback: 1.2, windshield: 0.95, cabinFront: 1.125, cabinRear: -1.7, frontTaper: 0.2 }),
     spec: { mass: 1380, frontWeight: 0.54, cgHeight: 0.48, powerKw: 470, torqueNm: 565, curve: 'naHigh', idleRpm: 1000, redline: 8500, gears: [3.35, 2.35, 1.78, 1.40, 1.13, 0.94, 0.79], finalDrive: 3.45, shiftTime: 0.12, drive: 'RWD', topSpeed: 310, mu: 1.18, brakeG: 1.15, steer: 0.62, downforce: 1.3, roll: 0.8, drift: 0.75, tc: 0.55 },
     audio: eng(10, 'V', 'na', 1000, 8500),
     traffic: { weight: 0.4, districts: { beach: 3, marina: 2.5, downtown: 1.5, industrial: 0.2 }, paints: [PINK, ...EXOTIC] },
