@@ -1096,6 +1096,7 @@ def measure(rest, info):
     top = paint[:, 1].max()
     cab = glass[glass[:, 1] > top * 0.6]  # lamp covers are glass too, and sit lower
     glass = cab if len(cab) > 30 else glass
+    roof = max(top, float(cab[:, 1].max())) if len(cab) > 30 else top  # a glass canopy is the roof
     ext = np.concatenate([c.P[:, 2] for c in rest if c.role == 'paint' or c.opts.get('extent')])
     L = ext.max() - ext.min()
     low = paint[paint[:, 1] < top * 0.62]  # under the mirrors
@@ -1114,11 +1115,11 @@ def measure(rest, info):
     side = glass[np.abs(glass[:, 0]) > np.percentile(np.abs(glass[:, 0]), 70)]
     mid = np.abs(paint[:, 2]) < 0.3
     return {
-        'length': r3(L), 'width': r3(width), 'height': r3(top),
+        'length': r3(L), 'width': r3(width), 'height': r3(roof),
         'frontAxle': r3(fa), 'rearAxle': r3(ra), 'track': r3((tf + tr) / 2), 'trackFront': r3(tf), 'trackRear': r3(tr),
         'wheelR': r3(np.mean([i['r'] for i in info.values()])), 'wheelRFront': r3(info[(1, 1)]['r']), 'wheelRRear': r3(info[(1, -1)]['r']),
         'tyreWidth': r3(info[(1, 1)]['w']), 'tyreWidthRear': r3(info[(1, -1)]['w']),
-        'roof': r3(top), 'belt': r3(np.percentile(side[:, 1], 4)), 'sill': r3(paint[mid, 1].min()),
+        'roof': r3(roof), 'belt': r3(np.percentile(side[:, 1], 4)), 'sill': r3(paint[mid, 1].min()),
         'hood': r3(top_at(fa)), 'deck': r3(top_at(ra)),
         'nose': r3(top_at(paint[:, 2].max() - 0.12, 0.12)), 'tail': r3(top_at(paint[:, 2].min() + 0.12, 0.12)),
         'cabinFront': r3(gz1), 'cabinRear': r3(gz0),
