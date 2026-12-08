@@ -1,0 +1,173 @@
+{
+ "source": "countach/scene.gltf",
+ "front": "-Y",
+ "up": "+Z",
+ "length": 4.14,
+ "drop": "SMI_Logo|SMI_Glass_Light",
+ "rules": [
+  [
+   "MI_Exhaust1/",
+   "swheel"
+  ],
+  [
+   "SM_Engine.*SMI_Rim",
+   "trim"
+  ],
+  [
+   "SMI_1329060001",
+   "paint"
+  ],
+  [
+   "red_glass",
+   "tail"
+  ],
+  [
+   "orange_glass",
+   "indicator"
+  ],
+  [
+   "SMI_Glass_Light",
+   "glass"
+  ],
+  [
+   "SMI_Glass",
+   "glass"
+  ],
+  [
+   "SMI_Light",
+   "lamp"
+  ],
+  [
+   "Caliper.*SMI_Brake",
+   "caliper"
+  ],
+  [
+   "SMI_Brake",
+   "disc"
+  ],
+  [
+   "SMI_Classic_Tyre",
+   "tyre"
+  ],
+  [
+   "SMI_Rim",
+   "rim"
+  ],
+  [
+   "SMI_Mirror",
+   "chrome"
+  ],
+  [
+   "SMI_Cabin|SMI_Dashboard",
+   "interior"
+  ],
+  [
+   "[|]",
+   "trim"
+  ]
+ ],
+ "credit": {
+  "name": "1978 Lamborghini Countach LP400S",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/1978-lamborghini-countach-lp400s-7bb3704a15a84ce4a9d704ee393d3e20",
+  "notes": "Badges and plates removed. Reads as a conversion from a racing game: private, non-commercial use only."
+ },
+ "panels": {
+  "hood": {
+   "names": "SK_Hood_101"
+  },
+  "trunk": {
+   "names": "SK_Trunk_101|Ani_Trunk_Lifting"
+  },
+  "doorR": {
+   "names": "SK_Door_FL_101|SM_SideMirror_L"
+  },
+  "doorL": {
+   "names": "SK_Door_FR_101|SM_SideMirror_R"
+  }
+ },
+ "dihedral": true,
+ "engine": "rear",
+ "seat": [
+  0.345,
+  0.3,
+  -0.1
+ ],
+ "eye": [
+  0.345,
+  0.9,
+  -0.05
+ ],
+ "hoodHinge": "front",
+ "erase": [
+  {
+   "names": "Bumper_B.*009",
+   "x": [
+    -0.34,
+    0.34
+   ],
+   "y": [
+    0.63,
+    0.76
+   ],
+   "z": [
+    -2.01,
+    -1.998
+   ]
+  },
+  {
+   "names": "MI_Exhaust1/.*SMI_Cabin_A1",
+   "x": [
+    0.31,
+    0.38
+   ],
+   "y": [
+    0.66,
+    0.74
+   ],
+   "z": [
+    0.42,
+    0.46
+   ]
+  }
+ ],
+ "outlets": [
+  {
+   "x": -0.318,
+   "y": 0.42,
+   "z": -1.985,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.023
+  },
+  {
+   "x": -0.242,
+   "y": 0.42,
+   "z": -1.985,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.023
+  },
+  {
+   "x": 0.242,
+   "y": 0.42,
+   "z": -1.985,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.023
+  },
+  {
+   "x": 0.318,
+   "y": 0.42,
+   "z": -1.985,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.023
+  }
+ ]
+}

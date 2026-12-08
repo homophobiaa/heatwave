@@ -1,0 +1,191 @@
+{
+ "id": "countach",
+ "version": 1,
+ "dims": {
+  "length": 4.14,
+  "width": 1.929,
+  "height": 1.097,
+  "frontAxle": 1.152,
+  "rearAxle": -1.29,
+  "track": 1.525,
+  "trackFront": 1.554,
+  "trackRear": 1.495,
+  "wheelR": 0.303,
+  "wheelRFront": 0.297,
+  "wheelRRear": 0.31,
+  "tyreWidth": 0.207,
+  "tyreWidthRear": 0.347,
+  "roof": 1.097,
+  "belt": 0.78,
+  "sill": 0.202,
+  "hood": 0.762,
+  "deck": 0.868,
+  "nose": 0.508,
+  "tail": 1.096,
+  "cabinFront": 1.161,
+  "cabinRear": -0.54,
+  "windshield": 0.691,
+  "fastback": 0.112,
+  "roofWidth": 0.612
+ },
+ "scale": 98.87614,
+ "lamps": {
+  "head": [
+   0.548,
+   0.441,
+   1.79
+  ],
+  "tail": [
+   0.458,
+   0.745,
+   -1.678
+  ]
+ },
+ "steering": {
+  "pos": [
+   0.347,
+   0.703,
+   0.433
+  ],
+  "axis": [
+   0.0,
+   0.2784,
+   -0.9605
+  ]
+ },
+ "parts": [
+  "doorL",
+  "doorR",
+  "hood",
+  "trunk"
+ ],
+ "tris": [
+  {
+   "body": 32029,
+   "glass": 872,
+   "trim": 49997,
+   "chrome": 34,
+   "lights": 6474,
+   "interior": 33373,
+   "swheel": 6000,
+   "doorL.body": 2684,
+   "doorL.glass": 590,
+   "doorL.trim": 5023,
+   "doorL.chrome": 61,
+   "doorL.interior": 3216,
+   "doorR.body": 2684,
+   "doorR.glass": 590,
+   "doorR.trim": 5023,
+   "doorR.chrome": 61,
+   "doorR.interior": 3776,
+   "hood.body": 854,
+   "hood.trim": 1314,
+   "trunk.body": 3036,
+   "trunk.trim": 2774,
+   "caliper": 1508,
+   "wheel": 8698
+  },
+  {
+   "body": 16000,
+   "glass": 1199,
+   "trim": 6087,
+   "chrome": 156,
+   "lights": 1010,
+   "wheel": 2598
+  },
+  {
+   "body": 2400,
+   "glass": 260,
+   "trim": 2616,
+   "lights": 255,
+   "wheel": 112
+  }
+ ],
+ "trisTotal": [
+  201289,
+  34844,
+  5979
+ ],
+ "hasInterior": true,
+ "credit": {
+  "name": "1978 Lamborghini Countach LP400S",
+  "author": "Ddiaz Design (ddiaz-design)",
+  "licence": "CC-BY-NC-SA-4.0",
+  "url": "https://sketchfab.com/3d-models/1978-lamborghini-countach-lp400s-7bb3704a15a84ce4a9d704ee393d3e20",
+  "notes": "Badges and plates removed. Reads as a conversion from a racing game: private, non-commercial use only."
+ },
+ "seat": [
+  0.345,
+  0.3,
+  -0.1
+ ],
+ "eye": [
+  0.345,
+  0.9,
+  -0.05
+ ],
+ "dihedral": true,
+ "outlets": [
+  {
+   "x": -0.318,
+   "y": 0.42,
+   "z": -1.985,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.023
+  },
+  {
+   "x": -0.242,
+   "y": 0.42,
+   "z": -1.985,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.023
+  },
+  {
+   "x": 0.242,
+   "y": 0.42,
+   "z": -1.985,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.023
+  },
+  {
+   "x": 0.318,
+   "y": 0.42,
+   "z": -1.985,
+   "dx": 0,
+   "dy": 0,
+   "dz": -1,
+   "r": 0.023
+  }
+ ],
+ "engine": "rear",
+ "hoodHinge": "front",
+ "pivots": {
+  "hood": [
+   0,
+   0.454,
+   2.021
+  ],
+  "trunk": [
+   0,
+   1.056,
+   -0.45
+  ],
+  "doorR": [
+   0.773,
+   0.725,
+   0.999
+  ],
+  "doorL": [
+   -0.773,
+   0.725,
+   0.999
+  ]
+ },
+ "bays": []
+}

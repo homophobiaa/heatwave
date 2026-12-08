@@ -266,6 +266,14 @@ export const ROSTER: VehicleDef[] = [
     traffic: { weight: 0.25, districts: { beach: 3.5, marina: 2, downtown: 1 }, paints: [WHITE, WHITE, 0xc8102e, BLACK, YELLOW, SILVER] },
   }),
   car({
+    id: 'cuneo', make: 'Veloce', model: 'Cuneo S ’78', class: 'classic', price: 320000,
+    blurb: 'The wedge that started it all: scissor doors, a V12 behind your head, a wing nobody needed and no rear view whatsoever.',
+    shape: body('mid', 4.14, 1.929, 1.097, 2.442, 0.303, { baked: 'countach', frontAxle: 1.152, rearAxle: -1.29, track: 1.525, cabinFront: 1.16, cabinRear: -0.54, windshield: 0.7, fastback: 0.3, nose: 0.5, hood: 0.76, deck: 0.87, tail: 0.85, belt: 0.78 }),
+    spec: { mass: 1350, frontWeight: 0.42, cgHeight: 0.44, powerKw: 260, torqueNm: 361, curve: 'naHigh', idleRpm: 1000, redline: 8000, gears: [2.26, 1.77, 1.31, 0.99, 0.78], finalDrive: 4.09, shiftTime: 0.3, drive: 'RWD', topSpeed: 270, mu: 1.08, brakeG: 1.0, steer: 0.58, downforce: 0.7, roll: 0.9, drift: 0.9, tc: 0.15 },
+    audio: eng(12, 'V', 'na', 1000, 8000),
+    traffic: { weight: 0.15, districts: { beach: 3.5, marina: 2, downtown: 1 }, paints: [0xc8102e, WHITE, YELLOW, BLACK, 0x1b3f8b, 0xe8731a] },
+  }),
+  car({
     id: 'spectre', make: 'Marlowe', model: '720 Spectre', class: 'super', price: 310000,
     blurb: 'A carbon-tubbed British missile with hollowed-out headlights and 720 horsepower.',
     shape: body('mid', 4.543, 1.929, 1.221, 2.671, 0.353, { baked: 'm720', frontAxle: 1.21, rearAxle: -1.461, track: 1.593, cabinFront: 1.17, cabinRear: -1.45, windshield: 1.05, fastback: 1.25, nose: 0.5, hood: 0.76, deck: 0.94, tail: 0.92 }),
