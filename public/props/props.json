@@ -202,5 +202,77 @@
   "bytes": 271948,
   "source": "polyhaven:ocean_buoy",
   "license": "CC0 1.0"
+ },
+ "meter": {
+  "file": "meter.glb",
+  "tris": 996,
+  "size": [
+   0.223,
+   1.41,
+   0.171
+  ],
+  "bounds": {
+   "min": [
+    -0.11150000602598753,
+    0,
+    -0.0855000046542352
+   ],
+   "max": [
+    0.11150000602598753,
+    1.41,
+    0.0855000046542352
+   ]
+  },
+  "bytes": 48292,
+  "source": "scripts/local_examples.mjs",
+  "license": "GPL-3.0-only"
+ },
+ "lounger": {
+  "file": "lounger.glb",
+  "tris": 468,
+  "size": [
+   0.68406,
+   0.85,
+   1.90066
+  ],
+  "bounds": {
+   "min": [
+    -0.3420276945439312,
+    0,
+    -0.9503295352329474
+   ],
+   "max": [
+    0.3420276945439312,
+    0.85,
+    0.9503295352329474
+   ]
+  },
+  "bytes": 32884,
+  "source": "scripts/local_examples.mjs",
+  "license": "GPL-3.0-only"
+ },
+ "ac": {
+  "file": "ac.glb",
+  "tris": 1398,
+  "size": [
+   0.86265,
+   1,
+   0.40546
+  ],
+  "bounds": {
+   "min": [
+    -0.4313254064167829,
+    0,
+    -0.2027275902173902
+   ],
+   "max": [
+    0.43132540641678296,
+    0.9999999999999999,
+    0.2027275902173902
+   ]
+  },
+  "bytes": 271788,
+  "source": "polyhaven:exterior_aircon_unit",
+  "license": "CC0 1.0"
  }
 }

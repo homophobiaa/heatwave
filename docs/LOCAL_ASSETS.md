@@ -29,7 +29,9 @@ node scripts/local_examples.mjs
 node scripts/local_fixture.mjs
 ```
 
-The first command creates original stylized examples for the three normally procedural weapon slots, a parking meter and a lounger. Add `--polyhaven` to create a recipe for the CC0 [Exterior Aircon Unit](https://polyhaven.com/a/exterior_aircon_unit) when there is no local prop recipe or AC file. That recipe downloads the 1K source at build time. The pistol already ships. The second command reassembles Mike Pan's CC0 BMW27 coupe from the repo with four wheel instances, a steering test ring, skinned lights and a rotated parent. It requires the `m1` slot to be free. Neither command replaces an existing GLB.
+The first command regenerates source scenes for the shipped SMG, shotgun, launcher, parking meter and lounger. Add `--polyhaven` to create a recipe for the CC0 [Exterior Aircon Unit](https://polyhaven.com/a/exterior_aircon_unit) when there is no local prop recipe or AC file. That recipe downloads the 1K source at build time. The second command reassembles Mike Pan's CC0 BMW27 coupe from the repo with four wheel instances, a steering test ring, skinned lights and a rotated parent. It requires the `m1` slot to be free. Neither command replaces an existing GLB.
+
+To inspect the already baked test coupe without Blender, copy `scripts/fixtures/cars/m1.glb` and `m1.json` into an empty `public/local/cars/` directory and create `index.json` there containing `["m1"]`. Keep any existing local models and index entries when adding the test to a populated directory.
 
 ## Recipes and overrides
 

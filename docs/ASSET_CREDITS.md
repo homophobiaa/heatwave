@@ -2,9 +2,7 @@
 
 ## Summary
 
-Heatwave contains **no externally sourced HDRIs or music**. The external assets are the CC0 people and animations, the CMU and 100STYLE motion capture (below), CC0 ground scans and CC0 sound recordings listed below. Every 3D model (cars, buildings, palms, props, character), every texture (road and facade shading, sign and billboard atlases drawn on canvas, palm-frond texture), the sky and ocean shaders, the map, and the engines, music and most other audio (synthesized with the Web Audio API at runtime) are original and generated procedurally in this repository's code.
-
-No assets from Grand Theft Auto or any other commercial game are used. "Vice City" and "Leonida" are used only as fictional setting names.
+Heatwave combines original game art and procedural scenery with third-party models, textures, motion capture and audio. The tables below record the sources. The local import examples include no Leonidapedia assets.
 
 ## People and animation
 
@@ -37,6 +35,7 @@ The files are reprocessed (colour multiplied by ambient occlusion; normal and he
 | File | Source | Licence |
 | --- | --- | --- |
 | `public/weapons/pistol.glb` | [Poly Haven: Service Pistol](https://polyhaven.com/a/service_pistol) | CC0 1.0 |
+| `public/weapons/smg.glb`, `shotgun.glb`, `rpg.glb` | Original Heatwave arcade models from `scripts/local_examples.mjs` | GPL-3.0-only |
 
 ## Props
 
@@ -44,6 +43,8 @@ Built by `scripts/build_props.mjs` into `public/props/` (the downloads are cache
 
 | Files | Source | License |
 | --- | --- | --- |
+| `meter.glb`, `lounger.glb` | Original Heatwave street and beach models from `scripts/local_examples.mjs` | GPL-3.0-only |
+| `ac.glb` | [Poly Haven Exterior Aircon Unit](https://polyhaven.com/a/exterior_aircon_unit) | CC0 1.0 |
 | `hydrant.glb` | [Poly Haven: Fire Hydrant](https://polyhaven.com/a/fire_hydrant) | CC0 1.0 |
 | `bin.glb` | [Poly Haven: Metal Trash Can](https://polyhaven.com/a/metal_trash_can) | CC0 1.0 |
 | `bench.glb` | [Poly Haven: Painted Wooden Bench](https://polyhaven.com/a/painted_wooden_bench) | CC0 1.0 |
@@ -59,6 +60,10 @@ Built by `scripts/build_props.mjs` into `public/props/` (the downloads are cache
 | `lifebuoy.glb` | [Poly Haven: Lifebuoy](https://polyhaven.com/a/lifebuoy) | CC0 1.0 |
 | `rocks.glb` | [Poly Haven: Rock 09](https://polyhaven.com/a/rock_09) | CC0 1.0 |
 | `buoy.glb` | [Poly Haven: Ocean Buoy](https://polyhaven.com/a/ocean_buoy) | CC0 1.0 |
+
+## Vehicle import test
+
+`scripts/fixtures/cars/m1.glb` is a separate bake of Mike Pan’s CC0 [BMW27 benchmark coupe](https://www.blender.org/download/demo-files/) with a steering test ring. The game still uses its existing `public/cars/m1.glb` by default.
 
 ## Sounds
 

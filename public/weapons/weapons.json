@@ -22,5 +22,116 @@
   "bytes": 724092,
   "source": "polyhaven:service_pistol",
   "license": "CC0 1.0"
+ },
+ "smg": {
+  "file": "smg.glb",
+  "tris": 1836,
+  "size": [
+   0.068,
+   0.26602,
+   0.525
+  ],
+  "bounds": {
+   "min": [
+    -0.03400000146173294,
+    -0.1440166218619503,
+    -0.18500000028383165
+   ],
+   "max": [
+    0.03400000146173294,
+    0.12199999998580842,
+    0.33999999971616834
+   ]
+  },
+  "bytes": 81952,
+  "source": "scripts/local_examples.mjs",
+  "license": "GPL-3.0-only",
+  "muzzle": [
+   0,
+   0.07,
+   0.34
+  ],
+  "mag": true,
+  "parts": [
+   "Handle",
+   "Enamel",
+   "Crown",
+   "Halo",
+   "Reload"
+  ]
+ },
+ "shotgun": {
+  "file": "shotgun.glb",
+  "tris": 1620,
+  "size": [
+   0.06469,
+   0.18616,
+   0.96
+  ],
+  "bounds": {
+   "min": [
+    -0.03234535917003442,
+    -0.0786785077224559,
+    -0.36385015036338153
+   ],
+   "max": [
+    0.03234535917003442,
+    0.1074861233572321,
+    0.5961498496366184
+   ]
+  },
+  "bytes": 70940,
+  "source": "scripts/local_examples.mjs",
+  "license": "GPL-3.0-only",
+  "muzzle": [
+   0,
+   0.07763,
+   0.59615
+  ],
+  "mag": false,
+  "parts": [
+   "Handle",
+   "Walnut",
+   "Casing",
+   "Spine",
+   "Fluting"
+  ]
+ },
+ "rpg": {
+  "file": "rpg.glb",
+  "tris": 3216,
+  "size": [
+   0.17,
+   0.29105,
+   1.41
+  ],
+  "bounds": {
+   "min": [
+    -0.08799999788636015,
+    -0.07905465962472324,
+    -0.6700000042272797
+   ],
+   "max": [
+    0.08200000073977394,
+    0.21199999355339844,
+    0.7399999957727202
+   ]
+  },
+  "bytes": 138828,
+  "source": "scripts/local_examples.mjs",
+  "license": "GPL-3.0-only",
+  "muzzle": [
+   0,
+   0.13,
+   0.74
+  ],
+  "mag": false,
+  "parts": [
+   "Handle",
+   "Ceramic",
+   "Bands",
+   "Optics",
+   "Beacon"
+  ]
  }
 }
