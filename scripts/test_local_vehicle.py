@@ -24,12 +24,13 @@ class LocalVehicleTests(unittest.TestCase):
         def piece(name, x=1):
             return SimpleNamespace(name=name, role='trim', part='', P=np.array([[x, .8, 0.]]))
 
-        recipe = {}
+        recipe = {'customization': {'frontLip': 'kit_1'}}
         chunks = [piece('door_dside_f/glass'), piece('door_pside_r/handle', -1),
-                  piece('engineblock'), piece('bonnet'), piece('boot'), piece('mod_spoiler')]
+                  piece('engineblock'), piece('bonnet'), piece('boot'), piece('kit_1'), piece('mod_spoiler')]
         report = components(chunks, recipe)
         self.assertEqual(set(recipe['panels']), {'doorR', 'doorL2', 'hood', 'trunk'})
         self.assertIn('bay', recipe['bays'])
+        self.assertEqual(report[-2]['customization'], 'frontLip')
         self.assertEqual(report[-1]['customization'], 'mod_spoiler')
         explicit = {'panels': {'doorR': {'names': 'custom'}}}
         door = piece('door_dside_f')
@@ -40,4 +41,3 @@ class LocalVehicleTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-

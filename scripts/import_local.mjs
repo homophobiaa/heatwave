@@ -24,7 +24,7 @@ const run = (exe, args) => {
 const axis = { '+y': '+Z', '-y': '-Z', '+z': '-Y', '-z': '+Y', '+x': '+X', '-x': '-X' };
 
 function recipe(kind, id, file, report) {
-  const { forward, up, evidence } = orientation(report, kind);
+  const { forward, up, evidence } = report.orientation;
   console.log(kind, id, report.size, kind === 'props' ? 'Y up' : forward + ' ' + evidence);
   if (kind === 'cars') {
     const { dims } = readCar(id);

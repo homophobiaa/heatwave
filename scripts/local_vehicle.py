@@ -78,6 +78,7 @@ def role_for(name):
 def components(chunks, recipe):
     """Use game coordinates to resolve door sides. Hand-written panels/bays take priority."""
     panels, bays = {}, {}
+    custom = [(label, re.compile(pattern, re.I)) for label, pattern in recipe.get('customization', {}).items()]
     sources = []
     for c in chunks:
         name = c.name.split('|')[0].lower()
@@ -94,7 +95,9 @@ def components(chunks, recipe):
         elif re.search(r'engine(?:block|_bay|_mesh)?(?:$|/)', name):
             part = 'bay'
         mod = re.search(r'(?:^|/)(?:mod_|extra_|spoiler|bumper|skirt|roofrack)[^/]*', name)
-        sources.append(dict(name=c.name, role=c.role, part=part, customization=mod.group().strip('/') if mod else None,
+        option = next((label for label, pattern in custom if pattern.search(c.name)),
+                      mod.group().strip('/') if mod else None)
+        sources.append(dict(name=c.name, role=c.role, part=part, customization=option,
                             min=lo.round(4).tolist(), max=hi.round(4).tolist()))
         if part and not c.part:
             tag = '^auto_' + part + '/'
