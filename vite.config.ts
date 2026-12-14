@@ -1,5 +1,20 @@
 import { defineConfig, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
+import { cpSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Vite normally publishes everything under public/, including ignored files.
+const publishAssets: Plugin = {
+  name: 'heatwave-public-assets',
+  apply: 'build',
+  writeBundle({ dir }) {
+    if (!dir) throw new Error('Missing output directory');
+    cpSync('public', dir, {
+      recursive: true,
+      filter: (file) => resolve(file).toLowerCase() !== resolve('public/local').toLowerCase(),
+    });
+  },
+};
 
 let commit = 'unknown';
 try { commit = execSync('git rev-parse --short HEAD').toString().trim(); } catch { /* not a git checkout */ }
@@ -23,10 +38,11 @@ const devPages: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [devPages],
+  plugins: [devPages, publishAssets],
   server: { port: 5173, open: false },
   define: { __COMMIT__: JSON.stringify(commit) },
   build: {
+    copyPublicDir: false,
     target: 'es2022', chunkSizeWarningLimit: 2000,
     rollupOptions: { input: { main: 'index.html', dev: 'dev/index.html', devCars: 'dev/cars.html', devCharacters: 'dev/characters.html' } },
   },
