@@ -61,6 +61,13 @@ SRC = os.path.join(ROOT, 'scripts', '.cache', 'vehicles', 'src')
 RECIPES = os.path.join(ROOT, 'scripts', 'vehicles')
 OUT = os.path.join(ROOT, 'public', 'cars')
 
+LOCAL = '--local' in sys.argv
+if LOCAL:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import local_vehicle
+    RECIPES = os.path.join(ROOT, 'scripts', '.cache', 'local', 'staging')
+    OUT = os.path.join(RECIPES, 'built')
+
 BODY_LAYERS = ['body', 'glass', 'trim', 'chrome', 'lights', 'interior', 'swheel']
 ROLE_LAYER = {'paint': 'body', 'glass': 'glass', 'trim': 'trim', 'chrome': 'chrome', 'interior': 'interior', 'swheel': 'swheel',
               'head': 'lights', 'lamp': 'lights', 'tail': 'lights', 'indicator': 'lights', 'reverse': 'lights',
@@ -281,6 +288,12 @@ def gather(recipe):
         tl = np.empty(nt * 3, np.int32); me.loop_triangles.foreach_get('loops', tl)
         tm = np.empty(nt, np.int32); me.loop_triangles.foreach_get('material_index', tm)
         cn = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+        vertex_rgb = None
+        if LOCAL and me.color_attributes.active_color:
+            attr = me.color_attributes.active_color
+            rgba = np.empty(len(attr.data) * 4, np.float32)
+            attr.data.foreach_get('color', rgba)
+            vertex_rgb = rgba.reshape(-1, 4)[tv if attr.domain == 'POINT' else tl, :3]
         UV = None
         if me.uv_layers.active:
             uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', uv)
@@ -291,11 +304,15 @@ def gather(recipe):
         N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
         flip = np.linalg.det(R) < 0
         mats = [s.material for s in ob.material_slots] or [None]
-        for mi in np.unique(tm):
+        batches = (local_vehicle.material_groups(ob, me, tv, tm) if LOCAL else
+                   ((mi, '', tm == mi) for mi in np.unique(tm)))
+        for mi, joint, faces in batches:
             m = mats[mi] if mi < len(mats) else None
             # glTF exports often keep the telling name on the parent node, so rules see that too
             name = f'{ob.parent.name + "/" if ob.parent else ""}{ob.name}|{m.name if m else ""}'
-            sel = np.repeat(tm == mi, 3)
+            if LOCAL:
+                name = local_vehicle.source_name(ob, m, joint)
+            sel = np.repeat(faces, 3)
             p, n = P[sel].reshape(-1, 3, 3), N[sel].reshape(-1, 3, 3)
             if flip:
                 p, n = p[:, ::-1], n[:, ::-1]
@@ -309,7 +326,9 @@ def gather(recipe):
                         break
             alpha, emit = mat_props(m)
             flat = mat_colour(m)
-            if role is None:
+            if role is None and LOCAL:
+                role = local_vehicle.role_for(name)
+            if role is None and not LOCAL:
                 for rx, r in GUESS:
                     if re.search(rx, name, re.I):
                         role = r
@@ -344,6 +363,9 @@ def gather(recipe):
                     ch.C = np.clip(ch.C * opts['gain'], 0, 1)
             else:
                 ch.C = np.tile(np.array(fixed or flat, float), (len(ch.P), 1))
+            if vertex_rgb is not None and not fixed:
+                rgb = vertex_rgb[sel].reshape(-1, 3, 3)
+                ch.C *= (rgb[:, ::-1] if flip else rgb).reshape(-1, 3)
             base = opts.get('glow') == 'base'  # no glow map: the bright parts of the base texture are the lamps
             glow = (base_texture(m) if base else glow_texture(m)) if opts.get('glow') and UV is not None else None
             if glow is not None:
@@ -1468,6 +1490,8 @@ def build(cid):
     for c in rest:
         if c.role in LAMP:
             log(f'  lamp {c.role:9} z {c.P[:, 2].min():6.2f}..{c.P[:, 2].max():5.2f}  {c.name}')
+    if LOCAL:
+        sources = local_vehicle.components(rest, recipe)
     pivots = assign_panels(rest, recipe)
     bays = set(recipe.get('bays', {})) | set(recipe.get('tubs', []))
     for name in recipe.get('tubs', []):
@@ -1539,6 +1563,14 @@ def build(cid):
         manifest['pivots'] = {**pivots, **recipe.get('pivots', {})}
         manifest['bays'] = sorted(bays)
     os.makedirs(OUT, exist_ok=True)
+    if LOCAL:
+        manifest['local'] = True
+        manifest['wheelCentres'] = {('front' if z > 0 else 'rear') + ('R' if x > 0 else 'L'):
+                                    v['c'].round(4).tolist() for (x, z), v in info.items()}
+        report = os.path.join(ROOT, 'scripts', 'local', 'reports', 'cars')
+        os.makedirs(report, exist_ok=True)
+        with open(os.path.join(report, cid + '.components.json'), 'w', encoding='utf-8') as fp:
+            json.dump(sources, fp, indent=1)
     write_glb(os.path.join(OUT, cid + '.glb'), meshes, {'id': cid})
     json.dump(manifest, open(os.path.join(OUT, cid + '.json'), 'w', encoding='utf-8'), indent=1)
     log(f'{cid}: {dims["length"]} x {dims["width"]} x {dims["height"]} m, wheelbase {round(dims["frontAxle"] - dims["rearAxle"], 3)}, '
@@ -1547,10 +1579,13 @@ def build(cid):
 
 
 if __name__ == '__main__':
-    ids = [a for a in sys.argv[1:] if not a.startswith('-') and not a.endswith('.py')]
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+    ids = [a for a in args if not a.startswith('-') and not a.endswith('.py')]
+    if LOCAL and (not ids or not all(re.fullmatch('[a-z][a-z0-9_-]*', i) for i in ids)):
+        raise SystemExit('Specify local car ids or run npm run assets:local')
     if not ids:
         ids = sorted(f[:-5] for f in os.listdir(RECIPES) if f.endswith('.json'))
     done = [i for i in ids if build(i)]
     log('built', done)
     sys.stdout.flush()
-    os._exit(0)  # bpy can crash on interpreter teardown after everything is written
+    os._exit(1 if LOCAL and len(done) != len(ids) else 0)  # bpy can crash on interpreter teardown after everything is written

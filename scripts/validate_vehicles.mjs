@@ -4,7 +4,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'cars');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const DIR = args[0] === '--staged' ? join(root, 'scripts/.cache/local/staging/built')
+  : join(root, args[0] === '--local' ? 'public/local/cars' : 'public/cars');
+if (['--staged','--local'].includes(args[0])) args.shift();
 const LAYERS = ['body', 'glass', 'trim', 'chrome', 'lights'];
 const MAX_TRIS = [300000, 45000, 9000];
 const MAX_BYTES = 9e6;
@@ -67,6 +71,18 @@ function check(id) {
   must(man.trisTotal[0] > man.trisTotal[1] && man.trisTotal[1] > man.trisTotal[2], 'levels of detail do not get lighter');
   should(bytes <= MAX_BYTES, `file is ${(bytes / 1e6).toFixed(1)} MB`);
 
+  if (man.local) {
+    for (const axle of ['front','rear']) {
+      const centres = ['L','R'].map(side => man.wheelCentres?.[axle + side]);
+      must(centres.every(c => c?.length === 3 && c.every(Number.isFinite)), 'missing wheel centres');
+      if (centres.every(Boolean)) {
+        const [left,right] = centres;
+        must(near(left[2], right[2], 0.06) && near(left[1], right[1], 0.03), axle + ' wheel pair misaligned');
+      }
+    }
+    must(man.id === id && !!man.lamps?.head && !!man.lamps?.tail, 'invalid local id or missing lamp positions');
+  }
+
   // origin: on the ground, under the body centre
   // (the mid level is the whole closed car: up close, opening panels are meshes of their own)
   if (M.body_lod1) {
@@ -115,7 +131,7 @@ function check(id) {
   return { id, errs, warns, tris: man.trisTotal, mb: +(bytes / 1e6).toFixed(2), licence: man.credit?.licence };
 }
 
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+const ids = args.length ? args : readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'index.json').map((f) => f.slice(0, -5));
 let failed = 0;
 for (const id of ids) {
   let r;

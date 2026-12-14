@@ -14,6 +14,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "assets:local": "node scripts/import_local.mjs",
     "validate:cars": "node scripts/validate_vehicles.mjs"
   },
   "dependencies": {

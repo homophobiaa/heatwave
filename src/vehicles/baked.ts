@@ -20,6 +20,8 @@ export const BAKED_LODS = 3;
 
 export interface BakedManifest {
   id: string;
+  local?: boolean;
+  wheelCentres?: Record<string, number[]>;
   version: number;
   dims: Record<string, number>;
   lamps: { head?: number[]; tail?: number[] };
@@ -121,6 +123,9 @@ async function loadOne(id: string, base: string): Promise<BakedCar | null> {
   // the dev server answers a missing file with the page itself: only JSON counts
   if (!mr.ok || !(mr.headers.get('content-type') ?? '').includes('json')) return null;
   const manifest = (await mr.json()) as BakedManifest;
+  if (manifest.id !== id || !manifest.dims || !manifest.trisTotal) return null;
+  if (manifest.local && (!DIM_KEYS.every(k => Number.isFinite(manifest.dims[k])) ||
+      !manifest.lamps?.head || !manifest.lamps?.tail || manifest.version !== 1)) return null;
   const gr = await fetch(`${base}cars/${id}.glb`);
   if (!gr.ok) return null;
   const buf = await gr.arrayBuffer();
@@ -164,8 +169,24 @@ async function loadOne(id: string, base: string): Promise<BakedCar | null> {
  */
 export async function loadBakedCars(shapes: CarShape[], base = import.meta.env.BASE_URL) {
   const ids = [...new Set(shapes.map((s) => s.baked).filter((x) => !CARS.has(x)))];
+  const local = new Set<string>();
+  if (import.meta.env.DEV && ids.length) {
+    try {
+      const r = await fetch(base + 'local/cars/index.json');
+      if (r.ok && r.headers.get('content-type')?.includes('json')) {
+        const index: unknown = await r.json();
+        if (Array.isArray(index)) for (const id of index) if (ids.includes(id)) local.add(id);
+      }
+    } catch { /* optional */ }
+  }
   const missing: string[] = [];
   await Promise.all(ids.map(async (id) => {
+    if (local.has(id)) {
+      try {
+        const override = await loadOne(id, base + 'local/');
+        if (override?.manifest.local) { CARS.set(id, override); return; }
+      } catch (e) { console.warn('Skipping unreadable local car', id, e); }
+    }
     try {
       const car = await loadOne(id, base);
       if (car) CARS.set(id, car);
