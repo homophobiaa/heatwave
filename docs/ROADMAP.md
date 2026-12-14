@@ -61,6 +61,10 @@ Goals, in the owner's order:
 
 Migration order (by measured load cost): car bodies first (already about 70% of loading), then people atlases (memory), then buildings and props, then the road and terrain meshes, then streaming. Each step must leave a playable game, with the procedural path kept as a fallback until its baked replacement is verified.
 
+## Planned: real models for the rest of the world
+
+Staged plan in [ASSET_LIBRARY_PLAN.md](ASSET_LIBRARY_PLAN.md): street props, beach and cafe sets, weapons, venue interiors, more traffic, garage parts, landmarks. Stage 1 (the prop pipeline, with a real hydrant, bin and bench) is done; stage 2 (more street furniture and new clutter) is next.
+
 ## Near-term priorities
 
 1. **Work through the owner's queue above**, one verified, playable checkpoint at a time.
