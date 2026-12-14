@@ -38,7 +38,7 @@ function lampFalloffTexture(size = 128) {
 type Ref = { mesh: THREE.InstancedMesh; index: number };
 type Inst = { x: number; y: number; z: number; ang: number; s?: number; color?: number; ref?: Ref; extra?: Ref[]; col?: Col };
 
-function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadow = true): THREE.InstancedMesh {
+function instanced(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], list: Inst[], shadow = true): THREE.InstancedMesh {
   const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
   im.count = list.length;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -55,7 +55,7 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[],
   return im;
 }
 
-function chunked(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadow = true, far?: number) {
+function chunked(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], list: Inst[], shadow = true, far?: number) {
   const up = new THREE.Vector3(0, 1, 0);
   const specs = list.map((p) => ({
     matrix: new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(up, p.ang), new THREE.Vector3(p.s ?? 1, p.s ?? 1, p.s ?? 1)),
@@ -68,7 +68,7 @@ function chunked(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], s
 }
 
 /** a batch of props that can be knocked over: drawn instanced, and registered with Breakables */
-function breakable(br: Breakables, kind: BreakKind, geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], far?: number) {
+function breakable(br: Breakables, kind: BreakKind, geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], list: Inst[], far?: number) {
   const g = chunked(geo, mat, list, true, far);
   br.add(kind, geo, mat, list);
   return g;
@@ -293,7 +293,7 @@ export class Props {
       this.baked[name] = b ? list.length : 0;
       if (b && list.length) this.group.add(breakable(br, name, b.geometry, b.material, list, CLUTTER_CONFIG.far));
     }
-    this.group.add(breakable(br, 'meter', this.meterGeo(), vc(), meters));
+    this.group.add(real('meter', meters, () => this.meterGeo()));
 
     this.buildSignals();
     this.buildBeach();
@@ -304,7 +304,9 @@ export class Props {
     const acG = new GeoBuilder();
     acG.setColor(0xc8cacc); acG.box(0, 0.5, 0, 1.6, 1.0, 1.2);
     acG.setColor(0x555a60); acG.cylinder(0, 1.0, 0, 0.5, 0.02, 10, true);
-    this.group.add(chunked(acG.build(), vc(), this.spots.ac.map((a) => ({ ...a }))));
+    const ac = bakedProp('ac');
+    this.baked.ac = ac ? this.spots.ac.length : 0;
+    this.group.add(chunked(ac?.geometry ?? acG.build(), ac?.material ?? vc(), this.spots.ac.map((a) => ({ ...a })), true, ac ? CLUTTER_CONFIG.far : undefined));
     return this;
   }
 
@@ -450,11 +452,15 @@ export class Props {
     u.setColor(0xffffff);
     u.cylinder(0, 0, 0, 0.04, 2.4, 6, false);
     u.cylinder(0, 2.0, 0, 1.5, 0.55, 12, false, 0.05);
-    this.group.add(chunked(u.build(), new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide, vertexColors: true }), umbrellas));
+    const canopy = bakedProp('umbrella');
+    this.baked.umbrella = canopy ? umbrellas.length : 0;
+    this.group.add(chunked(canopy?.geometry ?? u.build(), canopy?.material ?? new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide, vertexColors: true }), umbrellas));
     const ch = new GeoBuilder();
     ch.setColor(0xffffff);
     ch.box(0, 0.3, 0, 0.7, 0.08, 1.4); ch.box(0, 0.55, -0.75, 0.7, 0.08, 0.6);
-    this.group.add(chunked(ch.build(), vc(), chairs));
+    const lounger = bakedProp('lounger');
+    this.baked.lounger = lounger ? chairs.length : 0;
+    this.group.add(chunked(lounger?.geometry ?? ch.build(), lounger?.material ?? vc(), chairs));
     // Miami-style lifeguard tower
     const t = new GeoBuilder();
     t.setColor(0xdddddd);

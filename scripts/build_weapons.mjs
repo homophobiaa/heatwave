@@ -33,8 +33,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+
+import { io, localRecipes, buildLocal } from './local_models.mjs';
 import { flatten, weld, simplify, prune, textureCompress, transformMesh, getBounds, unpartition } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -43,7 +43,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const CACHE = path.join(HERE, '.cache', 'props');
 const UA = { 'User-Agent': 'heatwave-weapon-builder' };
-const LOCAL_RECIPES = path.join(HERE, 'local', 'weapons.json');
 
 const RECIPES = [
   {
@@ -95,6 +94,7 @@ function boundsOf(nodes) {
 
 async function build(io, r) {
   const src = r.file ? path.resolve(ROOT, r.file) : await fetchPolyHaven(r.source);
+  if (r.local) return buildLocal({ ...r, file: src }, 'weapons');
   if (!fs.existsSync(src)) throw new Error(`source file not found: ${src}`);
   const doc = await io.read(src);
   const root = doc.getRoot();
@@ -179,18 +179,20 @@ async function inspect(io, file) {
 }
 
 async function main() {
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   await MeshoptSimplifier.ready;
-  const args = process.argv.slice(2);
+  const args = process.argv.slice(2).filter(a => a !== '--local');
   if (args[0] === '--inspect') return inspect(io, args[1]);
-  const local = fs.existsSync(LOCAL_RECIPES) ? JSON.parse(fs.readFileSync(LOCAL_RECIPES, 'utf8')).map((r) => ({ ...r, local: true })) : [];
+  const local = localRecipes('weapons');
   for (const [set, dir] of [[RECIPES, 'weapons'], [local, path.join('local', 'weapons')]]) {
-    if (!set.length) continue;
+    if (!set.length || (set === RECIPES && process.argv.includes('--local'))) continue;
     const manifestPath = path.join(ROOT, 'public', dir, 'weapons.json');
     const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
+    if (set === local && !args.length) {
+      for (const key of Object.keys(manifest)) if (!local.some(r => (r.id ?? r.name) === key)) delete manifest[key];
+    }
     for (const r of set) {
       if (args.length && !args.includes(r.id)) continue;
-      try { manifest[r.id] = await build(io, r); } catch (e) { console.error(`  x ${r.id}: ${e.message}`); }
+      try { manifest[r.id] = await build(io, r); } catch (e) { process.exitCode = 1; console.error(`  x ${r.id}: ${e.message}`); }
     }
     fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 1) + '\n');

@@ -33,6 +33,7 @@ async function loadFrom(base: string, local: boolean, anisotropy: number) {
   await Promise.all(Object.entries(manifest).map(async ([id, info]) => {
     try {
       const gltf = await loader.loadAsync(base + info.file);
+      if (!Array.isArray(info.muzzle) || info.muzzle.length !== 3 || !info.muzzle.every(Number.isFinite)) return;
       const gun = new THREE.Group();
       let mag: THREE.Object3D | null = null;
       gltf.scene.updateMatrixWorld(true);
@@ -49,6 +50,19 @@ async function loadFrom(base: string, local: boolean, anisotropy: number) {
         }
       });
       if (mag) (mag as THREE.Object3D).removeFromParent();
+      // Hierarchical imports keep the mounted piece. The hand copy needs its own centred pivot.
+      gun.updateMatrixWorld(true);
+      let hasGeometry = false;
+      gun.traverse(o => {
+        if (o instanceof THREE.Mesh) hasGeometry = true;
+        if (!o.userData.reload) return;
+        o.name = 'Heatwave_reload';
+        const copy = o.clone();
+        o.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
+        copy.position.sub(new THREE.Box3().setFromObject(copy).getCenter(new THREE.Vector3()));
+        mag = new THREE.Group().add(copy);
+      });
+      if (!hasGeometry) return;
       weapons.set(id, { gun, mag, muzzle: new THREE.Vector3(...info.muzzle), info, local });
     } catch { /* the drawn gun stays */ }
   }));
@@ -58,7 +72,7 @@ async function loadFrom(base: string, local: boolean, anisotropy: number) {
 export async function loadWeapons(anisotropy = 4) {
   const base = import.meta.env.BASE_URL;
   await loadFrom(`${base}weapons/`, false, anisotropy);
-  await loadFrom(`${base}local/weapons/`, true, anisotropy);
+  if (import.meta.env.DEV) await loadFrom(`${base}local/weapons/`, true, anisotropy);
 }
 
 /** a fresh copy of a weapon's model (geometry and materials shared), or null */

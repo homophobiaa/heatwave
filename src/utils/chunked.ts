@@ -19,7 +19,7 @@ export interface InstSpec { matrix: THREE.Matrix4; color?: THREE.Color; ref?: { 
 /**
  * Split instances into spatial chunks so frustum culling (camera AND shadow) works per chunk.
  */
-export function chunkedInstances(geo: THREE.BufferGeometry, mat: THREE.Material, list: InstSpec[], opts: { chunk?: number; cast?: boolean; receive?: boolean; depthMat?: THREE.Material; maxDist?: number; minDist?: number; fixed?: boolean; entries?: CullEntry[] } = {}) {
+export function chunkedInstances(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], list: InstSpec[], opts: { chunk?: number; cast?: boolean; receive?: boolean; depthMat?: THREE.Material; maxDist?: number; minDist?: number; fixed?: boolean; entries?: CullEntry[] } = {}) {
   const chunk = opts.chunk ?? 260;
   const group = new THREE.Group();
   const buckets = new Map<string, InstSpec[]>();

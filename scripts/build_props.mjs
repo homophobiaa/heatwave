@@ -17,8 +17,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NodeIO, Document } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+
+import { io, localRecipes, buildLocal } from './local_models.mjs';
 import { dedup, flatten, join, weld, simplify, prune, textureCompress, transformMesh, getBounds, unpartition } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -29,7 +29,6 @@ const OUT = path.join(HERE, '..', 'public', 'props');
 const UA = { 'User-Agent': 'heatwave-prop-builder' };
 // recipes for models that must not be published: scripts/local/props.json (gitignored), built
 // into public/local/props/ (gitignored), which the game reads after public/props/
-const LOCAL_RECIPES = path.join(HERE, 'local', 'props.json');
 const LOCAL_OUT = path.join(HERE, '..', 'public', 'local', 'props');
 
 /**
@@ -88,6 +87,7 @@ function tris(doc) {
 
 async function build(io, r) {
   const src = r.file ? path.resolve(HERE, '..', r.file) : await fetchPolyHaven(r.source);
+  if (r.local) return buildLocal({ ...r, file: src }, 'props');
   const doc = await io.read(src);
   const root = doc.getRoot();
   const scene = root.getDefaultScene() ?? root.listScenes()[0];
@@ -159,26 +159,28 @@ async function build(io, r) {
 }
 
 async function main() {
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   await MeshoptSimplifier.ready;
-  const args = process.argv.slice(2);
+  const args = process.argv.slice(2).filter(a => a !== '--local');
   if (args[0] === '--inspect') {
-    const doc = await io.read(await fetchPolyHaven(args[1]));
+    const doc = await io.read(fs.existsSync(args[1]) ? args[1] : await fetchPolyHaven(args[1]));
     for (const n of doc.getRoot().listNodes()) {
       const m = n.getMesh();
       if (m) console.log(n.getName(), '|', m.listPrimitives().map((p) => `${p.getMaterial()?.getName()}:${(p.getIndices()?.getCount() ?? 0) / 3}`).join(', '), '| t', n.getTranslation().map((v) => v.toFixed(2)).join(','));
     }
     return;
   }
-  const local = fs.existsSync(LOCAL_RECIPES) ? JSON.parse(fs.readFileSync(LOCAL_RECIPES, 'utf8')).map((r) => ({ ...r, local: true })) : [];
+  const local = localRecipes('props');
   for (const [set, out] of [[RECIPES, OUT], [local, LOCAL_OUT]]) {
-    if (!set.length) continue;
+    if (!set.length || (set === RECIPES && process.argv.includes('--local'))) continue;
     fs.mkdirSync(out, { recursive: true });
     const manifestPath = path.join(out, 'props.json');
     const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
+    if (set === local && !args.length) {
+      for (const key of Object.keys(manifest)) if (!local.some(r => (r.id ?? r.name) === key)) delete manifest[key];
+    }
     for (const r of set) {
       if (args.length && !args.includes(r.name)) continue;
-      try { manifest[r.name] = await build(io, r); } catch (e) { console.error(`  x ${r.name}: ${e.message}`); }
+      try { manifest[r.name] = await build(io, r); } catch (e) { process.exitCode = 1; console.error(`  x ${r.name}: ${e.message}`); }
     }
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 1) + '\n');
   }

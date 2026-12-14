@@ -32,7 +32,7 @@ interface Debris {
   spray: number;
 }
 
-interface KindSpec { geo: THREE.BufferGeometry; mat: THREE.Material; box: THREE.Box3; corners: THREE.Vector3[]; pool: THREE.Mesh[] }
+interface KindSpec { geo: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[]; box: THREE.Box3; corners: THREE.Vector3[]; pool: THREE.Mesh[] }
 
 const CELL = 16;
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -59,7 +59,7 @@ export class Breakables {
   constructor(private col: StaticColliders) {}
 
   /** add a kind of prop: its shared geometry and material, and the instances placed in the world */
-  add(kind: BreakKind, geo: THREE.BufferGeometry, mat: THREE.Material, list: { x: number; y: number; z: number; ang: number; ref?: { mesh: THREE.InstancedMesh; index: number }; extra?: { mesh: THREE.InstancedMesh; index: number }[]; col?: Col }[]) {
+  add(kind: BreakKind, geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], list: { x: number; y: number; z: number; ang: number; ref?: { mesh: THREE.InstancedMesh; index: number }; extra?: { mesh: THREE.InstancedMesh; index: number }[]; col?: Col }[]) {
     if (!geo.boundingBox) geo.computeBoundingBox();
     const box = geo.boundingBox!.clone();
     const corners: THREE.Vector3[] = [];
@@ -80,7 +80,7 @@ export class Breakables {
     }
   }
 
-  private newMesh(geo: THREE.BufferGeometry, mat: THREE.Material) {
+  private newMesh(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[]) {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true; m.receiveShadow = true;
     m.visible = false;
