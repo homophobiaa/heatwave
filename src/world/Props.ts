@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakedProp } from './propLibrary';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import { RNG } from '../utils/math';
 import { RoadNetwork } from './roads/RoadNetwork';
@@ -81,6 +82,8 @@ const SLIDE = [0, 3.5, -3.5, 7, -7];
 export interface SignalHead { node: number; axis: 0 | 1; idx: number }
 
 export class Props {
+  /** props drawn from real models: name -> how many stand in the world (0 = the drawn fallback is in use) */
+  baked: Record<string, number> = {};
   group = new THREE.Group();
   signals: SignalHead[] = [];
   signalLamps!: THREE.InstancedMesh;
@@ -245,9 +248,17 @@ export class Props {
     this.breakables.add('lamp', lampGeo, lampMat, lamps);
 
     const br = this.breakables;
-    this.group.add(breakable(br, 'bench', this.benchGeo(), vc(), benches));
-    this.group.add(breakable(br, 'bin', this.binGeo(), vc(), bins));
-    this.group.add(breakable(br, 'hydrant', this.hydrantGeo(), vc(), hydrants));
+    // real models where they have been built (scripts/build_props.mjs), the drawn ones otherwise
+    const real = (name: string, list: Inst[], drawn: () => THREE.BufferGeometry) => {
+      const b = bakedProp(name);
+      // a textured model keeps its own colours
+      if (b) for (const it of list) it.color = undefined;
+      this.baked[name] = b ? list.length : 0;
+      return breakable(br, name as BreakKind, b ? b.geometry : drawn(), b ? b.material : vc(), list);
+    };
+    this.group.add(real('bench', benches, () => this.benchGeo()));
+    this.group.add(real('bin', bins, () => this.binGeo()));
+    this.group.add(real('hydrant', hydrants, () => this.hydrantGeo()));
     this.group.add(breakable(br, 'meter', this.meterGeo(), vc(), meters));
 
     this.buildSignals();

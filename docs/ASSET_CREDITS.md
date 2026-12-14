@@ -32,6 +32,16 @@ The bodies are assembled with the [MPFB 2](https://github.com/makehumancommunity
 
 The files are reprocessed (colour multiplied by ambient occlusion; normal and height packed into one image) by `scripts/build_ground_textures.py`. The game runs without them, using its procedural ground.
 
+## Props
+
+Built by `scripts/build_props.mjs` into `public/props/` (the downloads are cached outside Git in `scripts/.cache/props/`).
+
+| Files | Source | License |
+| --- | --- | --- |
+| `hydrant.glb` | [Poly Haven: Fire Hydrant](https://polyhaven.com/a/fire_hydrant) | CC0 1.0 |
+| `bin.glb` | [Poly Haven: Metal Trash Can](https://polyhaven.com/a/metal_trash_can) | CC0 1.0 |
+| `bench.glb` | [Poly Haven: Painted Wooden Bench](https://polyhaven.com/a/painted_wooden_bench) | CC0 1.0 |
+
 ## Sounds
 
 Recorded banks in `public/audio/` (one Ogg file per bank, listed in `manifest.json`). The exhaust backfires (`bf_*`) are slices of Freesound recordings, cut by `scripts/build_backfire.py`; five of them are CC BY 4.0 and credited by name below. The rest come from OpenGameArt pages marked CC0; each was downloaded, cut, levelled and encoded by `scripts/fetch_audio.py` and `scripts/build_audio.py`. The raw downloads are cached outside Git (`scripts/.cache/`).

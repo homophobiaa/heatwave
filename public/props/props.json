@@ -1,0 +1,38 @@
+{
+ "hydrant": {
+  "file": "hydrant.glb",
+  "tris": 1400,
+  "size": [
+   0.266,
+   0.78,
+   0.31
+  ],
+  "bytes": 140172,
+  "source": "polyhaven:fire_hydrant",
+  "license": "CC0 1.0"
+ },
+ "bin": {
+  "file": "bin.glb",
+  "tris": 1500,
+  "size": [
+   0.681,
+   0.95,
+   0.579
+  ],
+  "bytes": 157308,
+  "source": "polyhaven:metal_trash_can",
+  "license": "CC0 1.0"
+ },
+ "bench": {
+  "file": "bench.glb",
+  "tris": 630,
+  "size": [
+   1.205,
+   0.92,
+   0.514
+  ],
+  "bytes": 91140,
+  "source": "polyhaven:painted_wooden_bench",
+  "license": "CC0 1.0"
+ }
+}

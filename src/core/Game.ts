@@ -9,6 +9,7 @@ import { VehiclePhysics } from '../vehicles/VehiclePhysics';
 import { CarVisual, configureHeadlight, setLeanCars, type CarShape } from '../vehicles/CarModel';
 import { vehicle, hasVehicle, baseConfig, carConfig, DEFAULT_VEHICLE, VEHICLES } from '../vehicles/Vehicles';
 import { loadBakedCars } from '../vehicles/baked';
+import { loadProps } from '../world/propLibrary';
 import { GarageMenu } from '../garage/GarageMenu';
 import { VehicleMenu } from '../ui/VehicleMenu';
 import { Cockpit, Viewmodel } from '../camera/FirstPerson';
@@ -167,6 +168,7 @@ export class Game {
     setLeanCars(settings.get('gfx.vehicles') === 'low');
     // the car models bring their measured dimensions: before anything reads a car's shape
     await loadBakedCars(VEHICLES.map((d) => d.shape));
+    await loadProps(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
     await this.world.build(progress, this.qualitySpec().vegetation);
     this.scene.add(this.world.group);
     progress(0.72, 'Fuelling up');

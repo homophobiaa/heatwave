@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Real street props
+- Fire hydrants, bins and benches are now real scanned 3D models with proper textures instead of shapes drawn in code. They still get knocked over like before.
+- A build script turns any 3D model into a game-ready prop: one mesh, a triangle budget, real-world size and small textures. A staged plan for doing the same to the rest of the world is in `docs/ASSET_LIBRARY_PLAN.md`.
+
 ### Doors take their cards and glass
 
 - Door cards and door windows now swing with the doors on the Kastell, Vireo, Civetta, RS Avant, Stallion, Raiden, Vindicator (rear) and R3 Competition; they used to stay standing in the opening.
