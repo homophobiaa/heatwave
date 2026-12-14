@@ -445,6 +445,19 @@ export const CLUTTER_CONFIG = {
   far: 170,
 };
 
+/** beach and cafe dressing from real models (docs/ASSET_LIBRARY_PLAN.md, stage 3) */
+export const BEACH_CONFIG = {
+  /** share of beach umbrellas with a plastic chair or two beside them */
+  chairs: 0.4,
+  /** chance per 14 m of shoreline of a rock near the water, a picnic table at the back of the sand, a marker buoy offshore */
+  rocks: 0.22,
+  picnic: 0.12,
+  buoys: 0.1,
+  /** draw distance of the small beach props, and of the cafe tables and chairs (m) */
+  far: 200,
+  cafeFar: 150,
+};
+
 export const BREAK_CONFIG = {
   /** footprint radius per kind (m) */
   radius: { lamp: 0.25, bin: 0.35, hydrant: 0.25, meter: 0.15, bench: 0.9, trashbag: 0.35, box: 0.3, woodcrate: 0.4, tyre: 0.35, barrel: 0.35, utilitybox: 0.4 } as Record<string, number>,

@@ -106,5 +106,101 @@
   "bytes": 110744,
   "source": "polyhaven:utility_box_01",
   "license": "CC0 1.0"
+ },
+ "cafetable": {
+  "file": "cafetable.glb",
+  "tris": 1450,
+  "size": [
+   0.692,
+   0.726,
+   0.692
+  ],
+  "bytes": 147296,
+  "source": "polyhaven:outdoor_table_chair_set_01",
+  "license": "CC0 1.0"
+ },
+ "picnictop": {
+  "file": "picnictop.glb",
+  "tris": 1200,
+  "size": [
+   1.246,
+   0.048,
+   2.922
+  ],
+  "bytes": 97356,
+  "source": "polyhaven:wooden_picnic_table",
+  "license": "CC0 1.0"
+ },
+ "picnicbase": {
+  "file": "picnicbase.glb",
+  "tris": 700,
+  "size": [
+   2.236,
+   0.703,
+   3.022
+  ],
+  "bytes": 102276,
+  "source": "polyhaven:wooden_picnic_table",
+  "license": "CC0 1.0"
+ },
+ "plasticchair": {
+  "file": "plasticchair.glb",
+  "tris": 700,
+  "size": [
+   0.584,
+   0.8,
+   0.571
+  ],
+  "bytes": 75764,
+  "source": "polyhaven:plastic_monobloc_chair_01",
+  "license": "CC0 1.0"
+ },
+ "lifebuoy": {
+  "file": "lifebuoy.glb",
+  "tris": 496,
+  "size": [
+   0.75,
+   0.814,
+   0.144
+  ],
+  "bytes": 53748,
+  "source": "polyhaven:lifebuoy",
+  "license": "CC0 1.0"
+ },
+ "rocks": {
+  "file": "rocks.glb",
+  "tris": 500,
+  "size": [
+   1.227,
+   0.542,
+   2.4
+  ],
+  "bytes": 109200,
+  "source": "polyhaven:rock_09",
+  "license": "CC0 1.0"
+ },
+ "cafechairs": {
+  "file": "cafechairs.glb",
+  "tris": 3800,
+  "size": [
+   0.627,
+   0.856,
+   1.716
+  ],
+  "bytes": 285264,
+  "source": "polyhaven:outdoor_table_chair_set_01",
+  "license": "CC0 1.0"
+ },
+ "buoy": {
+  "file": "buoy.glb",
+  "tris": 2036,
+  "size": [
+   1.045,
+   2.65,
+   0.952
+  ],
+  "bytes": 271948,
+  "source": "polyhaven:ocean_buoy",
+  "license": "CC0 1.0"
  }
 }

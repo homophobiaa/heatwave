@@ -39,7 +39,8 @@ The models themselves come from open libraries (see "Sources"). The owner's posi
 | 1 | **Prop pipeline and street furniture**: `scripts/build_props.mjs`, `public/props/`, `src/world/propLibrary.ts`; hydrant, bin, bench | `hydrantGeo`, `binGeo`, `benchGeo` in `Props.ts` | **done** (2026-12-14) |
 | 2 | **Street clutter**: rubbish bags and boxes beside back-street bins, stashes of barrels, crates and tyres, utility cabinets on every kind of street. All can be knocked about | new | **done** (2026-12-14) |
 | 2b | **Still wanted for the street**: a proper street bench and litter bin (the current ones are a rustic bench and an alley can), parking meter, road barrier, cone, bollard, bus stop, newspaper box, dumpster, pallets. Poly Haven has none of these as a single-material model, so they need another source (Sketchfab CC0/CC BY) or a multi-material path in the build script | `meterGeo`, more of `Props.ts` | next |
-| 3 | **Beach and cafe sets**: umbrellas, loungers, picnic tables, cafe table sets, lifeguard tower | beach section of `Props.ts` | planned |
+| 3 | **Beach and cafe**: a real bistro table and two chairs at every cafe spot; on the beach, plastic chairs by the umbrellas, a lifebuoy on each lifeguard tower, rocks near the waterline, picnic tables at the back of the sand, marker buoys offshore | drawn cafe tables; the rest is new | **done** (2026-12-14) |
+| 3b | **Still drawn on the beach**: umbrellas, loungers, lifeguard towers, volleyball nets. No open single-material models found yet | beach section of `Props.ts` | when sources turn up |
 | 4 | **Levels of detail for props**: a second, lighter mesh per prop past 60 m using the `entries` bands in `chunkedInstances` | | planned, do when props pass about 40 kinds |
 | 5 | **Weapons**: real models for the pistol, SMG, shotgun and launcher, with grip and muzzle points in the manifest | weapon meshes drawn in code | planned |
 | 6 | **Venue interiors**: furniture kits per venue kind (shop shelves, bar, club booths, hotel lobby), placed by `venues/furnish.ts` | drawn furniture | planned |
@@ -65,6 +66,7 @@ People stay on the MakeHuman pipeline (`build_characters.py`); it already works 
 - Lattice shapes (plastic crates) do not simplify; the script now fails a recipe that ends above twice its budget instead of shipping a heavy file.
 - Small clutter is drawn to 170 m (`CLUTTER_CONFIG.far`) and uses its own random stream, so adding or removing it never moves anything else in the world.
 - Clutter has no drawn fallback: without its file it is simply absent.
+- A model with two materials can ship as two props built with `asIs` (source size and origin kept) and placed at the same spot: the cafe table and its chairs, the picnic table's top and base. `keepMat` picks the primitives by material.
 
 ## Sources
 

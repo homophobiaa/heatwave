@@ -47,6 +47,12 @@ Built by `scripts/build_props.mjs` into `public/props/` (the downloads are cache
 | `tyre.glb` | [Poly Haven: Old Tyre](https://polyhaven.com/a/old_tyre) | CC0 1.0 |
 | `barrel.glb` | [Poly Haven: Barrel 01](https://polyhaven.com/a/Barrel_01) | CC0 1.0 |
 | `utilitybox.glb` | [Poly Haven: Utility Box 01](https://polyhaven.com/a/utility_box_01) | CC0 1.0 |
+| `cafetable.glb`, `cafechairs.glb` | [Poly Haven: Outdoor Table Chair Set 01](https://polyhaven.com/a/outdoor_table_chair_set_01) | CC0 1.0 |
+| `picnictop.glb`, `picnicbase.glb` | [Poly Haven: Wooden Picnic Table](https://polyhaven.com/a/wooden_picnic_table) | CC0 1.0 |
+| `plasticchair.glb` | [Poly Haven: Plastic Monobloc Chair 01](https://polyhaven.com/a/plastic_monobloc_chair_01) | CC0 1.0 |
+| `lifebuoy.glb` | [Poly Haven: Lifebuoy](https://polyhaven.com/a/lifebuoy) | CC0 1.0 |
+| `rocks.glb` | [Poly Haven: Rock 09](https://polyhaven.com/a/rock_09) | CC0 1.0 |
+| `buoy.glb` | [Poly Haven: Ocean Buoy](https://polyhaven.com/a/ocean_buoy) | CC0 1.0 |
 
 ## Sounds
 

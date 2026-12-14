@@ -63,7 +63,7 @@ Migration order (by measured load cost): car bodies first (already about 70% of 
 
 ## Planned: real models for the rest of the world
 
-Staged plan in [ASSET_LIBRARY_PLAN.md](ASSET_LIBRARY_PLAN.md): street props, beach and cafe sets, weapons, venue interiors, more traffic, garage parts, landmarks. Stages 1 and 2 are done (the prop pipeline; a real hydrant, bin and bench; street clutter). Next is the rest of the street furniture (stage 2b), which needs sources beyond Poly Haven.
+Staged plan in [ASSET_LIBRARY_PLAN.md](ASSET_LIBRARY_PLAN.md): street props, beach and cafe sets, weapons, venue interiors, more traffic, garage parts, landmarks. Stages 1 to 3 are done (the prop pipeline; a real hydrant, bin and bench; street clutter; beach and cafe dressing). Next is the rest of the street furniture (stage 2b), which needs sources beyond Poly Haven.
 
 ## Near-term priorities
 

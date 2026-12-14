@@ -43,6 +43,16 @@ const RECIPES = [
   { name: 'woodcrate', source: 'wooden_crate_02', length: 1.05, tris: 500, tex: 512 },
   { name: 'tyre', source: 'old_tyre', rx: 90, length: 0.68, tris: 600, tex: 256 },
   { name: 'barrel', source: 'Barrel_01', height: 0.9, tris: 600, tex: 512 },
+  // stage 3: beach and cafe. `asIs` keeps the source's size and origin, so the parts of one
+  // model (a table and its chairs have different materials) line up when placed at the same spot
+  { name: 'cafetable', source: 'outdoor_table_chair_set_01', keep: '_table$', asIs: true, tris: 900, tex: 512 },
+  { name: 'cafechairs', source: 'outdoor_table_chair_set_01', keepMat: '_chair$', asIs: true, tris: 3800, tex: 512 },
+  { name: 'picnictop', source: 'wooden_picnic_table', keepMat: '_table$', asIs: true, tris: 1200, tex: 512 },
+  { name: 'picnicbase', source: 'wooden_picnic_table', keepMat: '_bottom$', asIs: true, tris: 700, tex: 512 },
+  { name: 'plasticchair', source: 'plastic_monobloc_chair_01', height: 0.8, tris: 700, tex: 256 },
+  { name: 'lifebuoy', source: 'lifebuoy', length: 0.75, tris: 500, tex: 256 },
+  { name: 'rocks', source: 'rock_09', length: 2.4, tris: 500, tex: 512 },
+  { name: 'buoy', source: 'ocean_buoy', asIs: true, tris: 1900, tex: 512 },
   { name: 'utilitybox', source: 'utility_box_01', height: 1.35, tris: 700, tex: 512 },
 ];
 
@@ -87,6 +97,10 @@ async function build(io, r) {
       if (!names.some((s) => re.test(s))) n.setMesh(null);
     }
   }
+  if (r.keepMat) {
+    const re = new RegExp(r.keepMat, 'i');
+    for (const m of root.listMeshes()) for (const p of m.listPrimitives()) if (!re.test(p.getMaterial()?.getName() ?? '')) m.removePrimitive(p);
+  }
   if (r.drop) {
     const re = new RegExp(r.drop, 'i');
     for (const n of root.listNodes()) if (n.getMesh() && re.test(n.getName())) n.setMesh(null);
@@ -121,11 +135,11 @@ async function build(io, r) {
   const b = getBounds(scene);
   const size = [0, 1, 2].map((i) => b.max[i] - b.min[i]);
   const yaw = ((r.yaw ?? 0) * Math.PI) / 180, c = Math.cos(yaw), s = Math.sin(yaw);
-  const k = r.height ? r.height / size[1] : r.length / Math.max(size[0], size[2]);
+  const k = r.asIs ? 1 : r.height ? r.height / size[1] : r.length / Math.max(size[0], size[2]);
   const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2;
   // column-major: scale, yaw about Y, after moving the base centre to the origin
   const M = [k * c, 0, -k * s, 0, 0, k, 0, 0, k * s, 0, k * c, 0, 0, 0, 0, 1];
-  M[12] = -(M[0] * cx + M[8] * cz); M[13] = -k * b.min[1]; M[14] = -(M[2] * cx + M[10] * cz);
+  if (!r.asIs) { M[12] = -(M[0] * cx + M[8] * cz); M[13] = -k * b.min[1]; M[14] = -(M[2] * cx + M[10] * cz); }
   for (const m of meshes) transformMesh(m, M);
   for (const n of root.listNodes()) if (n.getMesh()) n.setName(r.name);
   for (const m of meshes) m.setName(r.name);
@@ -134,6 +148,7 @@ async function build(io, r) {
   await io.write(dest, doc);
   const nb = getBounds(scene);
   const dims = [0, 1, 2].map((i) => +(nb.max[i] - nb.min[i]).toFixed(3));
+  if (r.asIs) console.log(`           bounds x ${nb.min[0].toFixed(2)}..${nb.max[0].toFixed(2)}  y ${nb.min[1].toFixed(2)}..${nb.max[1].toFixed(2)}  z ${nb.min[2].toFixed(2)}..${nb.max[2].toFixed(2)}`);
   const info = { file: r.name + '.glb', tris: tris(doc), size: dims, bytes: fs.statSync(dest).size, source: r.file ? path.basename(r.file) : `polyhaven:${r.source}`, license: r.license ?? (r.file ? 'see ASSET_CREDITS' : 'CC0 1.0') };
   console.log(`${r.name.padEnd(10)} ${String(before).padStart(7)} -> ${String(info.tris).padStart(5)} tris  ${dims.join(' x ')} m  ${(info.bytes / 1024).toFixed(0)} KB`);
   return info;

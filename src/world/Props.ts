@@ -11,7 +11,7 @@ import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { createBillboardAtlas } from '../rendering/Atlases';
 import { chunkedInstances, type InstSpec } from '../utils/chunked';
 import { Breakables, type BreakKind } from './Breakables';
-import { CLUTTER_CONFIG, NIGHT_LIGHT } from '../config';
+import { BEACH_CONFIG, CLUTTER_CONFIG, NIGHT_LIGHT } from '../config';
 
 /** an overhead lamp's ground illuminance (cos^3 law), normalised to reach exactly zero at the edge */
 function lampFalloffTexture(size = 128) {
@@ -444,6 +444,7 @@ export class Props {
         this.col.addBox(x, z, 2.2, 2.2, 0, -1, 5, 'building');
       }
     }
+    this.dressBeach(umbrellas, towers);
     // umbrella
     const u = new GeoBuilder();
     u.setColor(0xffffff);
@@ -485,6 +486,54 @@ export class Props {
     }
   }
 
+  /**
+   * Beach dressing from real models (docs/ASSET_LIBRARY_PLAN.md, stage 3): plastic chairs by the
+   * umbrellas, a lifebuoy on every lifeguard tower, rocks near the waterline, picnic tables at the
+   * back of the sand and marker buoys offshore. Each kind is skipped when its file is missing.
+   */
+  private dressBeach(umbrellas: Inst[], towers: Inst[]) {
+    const C = BEACH_CONFIG, r = new RNG(5521);
+    const add = (name: string, list: Inst[], far?: number, shadow = true) => {
+      const b = bakedProp(name);
+      this.baked[name] = b ? list.length : 0;
+      if (b && list.length) this.group.add(chunked(b.geometry, b.material, list, shadow, far));
+      return !!b;
+    };
+    const chairs: Inst[] = [];
+    for (const u of umbrellas) {
+      if (!r.chance(C.chairs)) continue;
+      const n = r.chance(0.4) ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const a = r.range(0, Math.PI * 2), d = r.range(1.1, 1.9);
+        const x = u.x + Math.sin(a) * d, z = u.z + Math.cos(a) * d;
+        // facing the sea, more or less
+        chairs.push({ x, y: terrainHeight(x, z), z, ang: Math.PI / 2 + r.range(-0.7, 0.7) });
+      }
+    }
+    add('plasticchair', chairs, C.far);
+    // the ring hangs on the side wall of the tower's cabin
+    add('lifebuoy', towers.map((t) => {
+      const c = Math.cos(t.ang), sn = Math.sin(t.ang), lx = 1.38, lz = -0.2;
+      return { x: t.x + lx * c + lz * sn, y: 3.0, z: t.z - lx * sn + lz * c, ang: t.ang + Math.PI / 2 };
+    }), C.far, false);
+    const rocks: Inst[] = [], tables: Inst[] = [], buoys: Inst[] = [];
+    for (let z = -1180; z < 1180; z += 14) {
+      const sx = shoreEast(z);
+      if (r.chance(C.rocks)) {
+        const x = sx - r.range(6, 26), s = r.range(0.7, 2.1);
+        if (landSD(x, z) > 2) { rocks.push({ x, y: terrainHeight(x, z) - 0.08 * s, z, ang: r.range(0, Math.PI * 2), s }); this.col.addCircle(x, z, 0.55 * s, -1, 0.5 * s, 'wall'); }
+      }
+      if (r.chance(C.picnic)) {
+        const x = sx - r.range(116, 132), ang = r.range(-0.3, 0.3);
+        if (landSD(x, z) > 5 && !this.blocked(x, z, 1.8)) { tables.push({ x, y: terrainHeight(x, z), z, ang }); this.col.addBox(x, z, 1.1, 1.5, ang, -1, 0.8, 'wall'); }
+      }
+      if (r.chance(C.buoys)) buoys.push({ x: sx + r.range(70, 160), y: -0.1, z: z + r.range(-5, 5), ang: r.range(0, Math.PI * 2) });
+    }
+    add('rocks', rocks);
+    if (bakedProp('picnictop') && bakedProp('picnicbase')) { add('picnictop', tables, 260); add('picnicbase', tables.map((t) => ({ ...t })), 260); }
+    add('buoy', buoys, 420, false);
+  }
+
   private buildSeating() {
     const tables: Inst[] = [], umb: Inst[] = [];
     const r = this.rng;
@@ -493,11 +542,19 @@ export class Props {
       tables.push({ x: s.x, y: 0.16, z: s.z, ang: s.ang });
       umb.push({ x: s.x, y: 0.16, z: s.z, ang: s.ang, color: r.pick(colors) });
     }
-    const t = new GeoBuilder();
-    t.setColor(0xf2f2f2); t.cylinder(0, 0, 0, 0.45, 0.75, 10, true);
-    t.setColor(0x333333);
-    for (const a of [0, 1.57, 3.14, 4.71]) t.box(Math.cos(a) * 0.9, 0.25, Math.sin(a) * 0.9, 0.4, 0.5, 0.4);
-    this.group.add(chunked(t.build(), vc(), tables));
+    // a real bistro table with its two chairs where the models are there, the drawn set otherwise
+    const table = bakedProp('cafetable'), seats = bakedProp('cafechairs');
+    this.baked.cafetable = this.baked.cafechairs = table && seats ? tables.length : 0;
+    if (table && seats) {
+      this.group.add(chunked(table.geometry, table.material, tables, true, BEACH_CONFIG.cafeFar));
+      this.group.add(chunked(seats.geometry, seats.material, tables.map((t) => ({ ...t })), true, BEACH_CONFIG.cafeFar));
+    } else {
+      const t = new GeoBuilder();
+      t.setColor(0xf2f2f2); t.cylinder(0, 0, 0, 0.45, 0.75, 10, true);
+      t.setColor(0x333333);
+      for (const a of [0, 1.57, 3.14, 4.71]) t.box(Math.cos(a) * 0.9, 0.25, Math.sin(a) * 0.9, 0.4, 0.5, 0.4);
+      this.group.add(chunked(t.build(), vc(), tables));
+    }
     const u = new GeoBuilder();
     u.setColor(0xffffff);
     u.cylinder(0, 0, 0, 0.04, 2.5, 6, false);
