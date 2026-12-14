@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../utils/math';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import { buildBodyParts, LODS, PIVOTS, PARENT, BONE_COUNT, Bone, Part, bit, type Look } from './Body';
-import { buildGun, buildReloadProp, MUZZLE } from '../weapons/GunModel';
+import { buildGun, buildReloadProp, muzzleOf } from '../weapons/GunModel';
 import { reloadPose, type ReloadPose } from '../weapons/reloadAnim';
 import { FOOT_CONFIG, MELEE_CONFIG, type WeaponId, type MeleeMove } from '../config';
 import { Human } from './Human';
@@ -147,7 +147,7 @@ export class CharacterVisual {
   private t = 0;
   /** gun held in the right hand; one mesh per weapon, only the current one visible */
   private hand = new THREE.Group();
-  private guns = new Map<WeaponId, THREE.Mesh>();
+  private guns = new Map<WeaponId, THREE.Object3D>();
   private weapon: WeaponId | null = null;
   /** 0 = relaxed, 1 = arms up aiming */
   aim = 0;
@@ -165,7 +165,7 @@ export class CharacterVisual {
   private rp: ReloadPose = { env: 0, lw: 1, front: 0, rack: 0, carry: false, jolt: 0 };
   /** what the left hand carries while reloading (magazine, shell, rocket), one per weapon */
   private offHand = new THREE.Group();
-  private props = new Map<WeaponId, THREE.Mesh>();
+  private props = new Map<WeaponId, THREE.Object3D>();
 
   /** which person to wear (dev tools); default: the player's body, or the next townsperson for staff */
   private kindId: string | null;
@@ -425,7 +425,7 @@ export class CharacterVisual {
     const g = this.weapon ? this.guns.get(this.weapon) : null;
     if (!g) return out.copy(this.root.position).setY(this.root.position.y + 1.4);
     this.root.updateMatrixWorld(true);
-    return out.copy(MUZZLE[this.weapon!]).applyMatrix4(g.matrixWorld);
+    return out.copy(muzzleOf(this.weapon!)).applyMatrix4(g.matrixWorld);
   }
 
   /** the crowd's gait (kept in step with CrowdMaterial's shader) */

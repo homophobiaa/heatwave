@@ -1,0 +1,26 @@
+{
+ "pistol": {
+  "file": "pistol.glb",
+  "tris": 4996,
+  "size": [
+   0.03,
+   0.123,
+   0.21
+  ],
+  "muzzle": [
+   0,
+   0.0751,
+   0.1806
+  ],
+  "parts": [
+   "body",
+   "slide",
+   "hammer",
+   "trigger"
+  ],
+  "mag": true,
+  "bytes": 724092,
+  "source": "polyhaven:service_pistol",
+  "license": "CC0 1.0"
+ }
+}

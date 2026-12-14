@@ -33,3 +33,7 @@ npm-debug.log*
 
 # downloaded source packs used by scripts/ (only processed, licence-cleared output is committed)
 scripts/.cache/
+
+# locally imported models that must not be published (docs/LOCAL_ASSETS.md)
+scripts/local/
+public/local/

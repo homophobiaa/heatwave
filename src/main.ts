@@ -26,6 +26,7 @@ async function boot() {
   if (import.meta.env.DEV) import('./dev/charLab').then((m) => m.installCharLab(game));
   if (import.meta.env.DEV) import('./dev/animImport').then((m) => m.installAnimImport());
   if (import.meta.env.DEV) (window as any).ptest = () => game.world.props.baked;
+  if (import.meta.env.DEV) import('./weapons/weaponLibrary').then((m) => ((window as any).gtest = () => m.bakedWeapons()));
   if (import.meta.env.DEV) import('./dev/audioTest').then((m) => { (window as any).atest = () => m.audioTest(); (window as any).btest = () => ({ ready: game.audio.backfire?.ready, ...game.audio.backfire?.stats }); (window as any).wtest = () => m.whineTest(); (window as any).ltest = (p?: [number, number, number][]) => m.liveTest(p); });
   if (import.meta.env.DEV) import('./characters/CharacterRig').then((m) => ((window as any).RELOAD_POSE = m.RELOAD_POSE, (window as any).MELEE_POSE = m.MELEE_POSE, (window as any).FIST = m.FIST));
   if (import.meta.env.DEV) import('./dev/handlingTest').then((m) => {

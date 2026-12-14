@@ -8,6 +8,8 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 - Fire hydrants, bins and benches are now real scanned 3D models with proper textures instead of shapes drawn in code. They still get knocked over like before.
 - Back streets have clutter now: rubbish bags and boxes beside bins, stashes of barrels, crates and old tyres, and utility cabinets on the pavement. All of it can be driven into and sent flying.
 - Cafes have real bistro tables with two chairs under their umbrellas. The beach has plastic chairs by the umbrellas, lifebuoys on the lifeguard towers, rocks near the water, picnic tables at the back of the sand and marker buoys out at sea.
+- The pistol is a real model, in the hand and in first person, with a real magazine during reloads.
+- Models that cannot be published can be used locally: `scripts/local/` recipes build into `public/local/`, both ignored by Git, and override the shipped weapon or prop of the same name (docs/LOCAL_ASSETS.md).
 - A build script turns any 3D model into a game-ready prop: one mesh, a triangle budget, real-world size and small textures. A staged plan for doing the same to the rest of the world is in `docs/ASSET_LIBRARY_PLAN.md`.
 
 ### Doors take their cards and glass

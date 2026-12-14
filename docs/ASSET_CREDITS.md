@@ -32,6 +32,12 @@ The bodies are assembled with the [MPFB 2](https://github.com/makehumancommunity
 
 The files are reprocessed (colour multiplied by ambient occlusion; normal and height packed into one image) by `scripts/build_ground_textures.py`. The game runs without them, using its procedural ground.
 
+## Weapons
+
+| File | Source | Licence |
+| --- | --- | --- |
+| `public/weapons/pistol.glb` | [Poly Haven: Service Pistol](https://polyhaven.com/a/service_pistol) | CC0 1.0 |
+
 ## Props
 
 Built by `scripts/build_props.mjs` into `public/props/` (the downloads are cached outside Git in `scripts/.cache/props/`).

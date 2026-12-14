@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../utils/GeoBuilder';
 import type { WeaponId } from '../config';
+import { bakedGun, bakedMag, bakedMuzzle } from './weaponLibrary';
 
 /**
  * Procedural guns built in hand space: grip at the origin, barrel along +Z, up = +Y.
@@ -117,7 +118,10 @@ export function buildRocket() {
   return g;
 }
 
-export const MUZZLE: Record<WeaponId, THREE.Vector3> = {
+/** muzzle of the gun in use: the real model's when there is one, the drawn gun's otherwise */
+export function muzzleOf(id: WeaponId) { return bakedMuzzle(id) ?? MUZZLE[id]; }
+
+const MUZZLE: Record<WeaponId, THREE.Vector3> = {
   rpg: new THREE.Vector3(0, 0.13, 0.74),
   pistol: new THREE.Vector3(0, 0.075, 0.2),
   smg: new THREE.Vector3(0, 0.07, 0.35),
@@ -126,7 +130,10 @@ export const MUZZLE: Record<WeaponId, THREE.Vector3> = {
 
 let shared: THREE.Material | null = null;
 
-export function buildGun(id: WeaponId) {
+export function buildGun(id: WeaponId): THREE.Object3D {
+  // a real model when one was built (scripts/build_weapons.mjs), the drawn gun otherwise
+  const real = bakedGun(id);
+  if (real) { real.scale.setScalar(1.3); return real; }
   const b = new GeoBuilder();
   ({ pistol, smg, shotgun, rpg })[id](b);
   shared ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6 });
@@ -141,7 +148,9 @@ export function buildGun(id: WeaponId) {
  * What the left hand carries during a reload, in the same hand space as the guns (+Y along the
  * fingers' back, +Z forward): a magazine, a shotgun shell or a rocket.
  */
-export function buildReloadProp(id: WeaponId) {
+export function buildReloadProp(id: WeaponId): THREE.Object3D {
+  const real = bakedMag(id);
+  if (real) return real;
   const b = new GeoBuilder();
   if (id === 'pistol') {
     b.setColor(BLACK); tilted(b, 0, 0, 0, 0.026, 0.1, 0.036, 0.2);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { readManifest } from '../weapons/weaponLibrary';
 
 /*
  * Props made offline from real 3D models by scripts/build_props.mjs: public/props/<name>.glb, one
@@ -15,14 +16,18 @@ export interface BakedProp { geometry: THREE.BufferGeometry; material: THREE.Mes
 
 const props = new Map<string, BakedProp>();
 
-/** load every prop in the manifest; never throws */
-export async function loadProps(anisotropy = 4, base = `${import.meta.env.BASE_URL}props/`) {
-  let manifest: Record<string, PropInfo>;
-  try {
-    const r = await fetch(base + 'props.json');
-    if (!r.ok) return;
-    manifest = await r.json();
-  } catch { return; }
+/**
+ * load every prop in public/props/, then public/local/props/ (gitignored; overrides by name, and
+ * may add names). Never throws. See docs/LOCAL_ASSETS.md.
+ */
+export async function loadProps(anisotropy = 4) {
+  await loadFrom(`${import.meta.env.BASE_URL}props/`, anisotropy);
+  await loadFrom(`${import.meta.env.BASE_URL}local/props/`, anisotropy);
+}
+
+async function loadFrom(base: string, anisotropy: number) {
+  const manifest = await readManifest<PropInfo>(base + 'props.json');
+  if (!manifest) return;
   const loader = new GLTFLoader();
   await Promise.all(Object.entries(manifest).map(async ([name, info]) => {
     try {

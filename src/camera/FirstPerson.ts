@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FP_CONFIG as FP, MELEE_CONFIG, WEAPON_CONFIG, type MeleeMove, type WeaponId } from '../config';
-import { buildGun, buildReloadProp, MUZZLE } from '../weapons/GunModel';
+import { buildGun, buildReloadProp, muzzleOf } from '../weapons/GunModel';
 import type { CarVisual } from '../vehicles/CarModel';
 import { bakedOf } from '../vehicles/baked';
 
@@ -252,8 +252,8 @@ const HIP = new THREE.Vector3(0.17, -0.19, -0.42), SIGHT = new THREE.Vector3(0, 
 export class Viewmodel {
   readonly group = new THREE.Group();
   private gunHolder = new THREE.Group();
-  private guns: Partial<Record<WeaponId, THREE.Mesh>> = {};
-  private props: Partial<Record<WeaponId, THREE.Mesh>> = {};
+  private guns: Partial<Record<WeaponId, THREE.Object3D>> = {};
+  private props: Partial<Record<WeaponId, THREE.Object3D>> = {};
   private right: { fore: THREE.Mesh; hand: THREE.Mesh };
   private left: { fore: THREE.Mesh; hand: THREE.Mesh };
   private kick = 0;
@@ -280,7 +280,8 @@ export class Viewmodel {
     if (!g) {
       g = buildGun(id);
       g.scale.setScalar(1);
-      g.castShadow = false;
+      // a private copy of the model's meshes would be wasteful: only the flags differ, per object
+      g.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
       // the models point down +z; the camera looks down -z
       g.rotation.y = Math.PI;
       g.frustumCulled = false;
@@ -295,7 +296,7 @@ export class Viewmodel {
     const g = this.guns[id];
     if (!g) return false;
     g.updateWorldMatrix(true, false);
-    out.copy(MUZZLE[id]).applyMatrix4(g.matrixWorld);
+    out.copy(muzzleOf(id)).applyMatrix4(g.matrixWorld);
     return true;
   }
 
@@ -337,7 +338,7 @@ export class Viewmodel {
         const ph = s.reload;
         lh = new THREE.Vector3(-0.05 - 0.2 * Math.sin(Math.PI * ph), -0.12 - 0.18 * Math.sin(Math.PI * ph), 0.06);
         let p = this.props[s.weapon];
-        if (!p) { p = buildReloadProp(s.weapon); p.castShadow = false; p.frustumCulled = false; this.props[s.weapon] = p; this.group.add(p); }
+        if (!p) { p = buildReloadProp(s.weapon); p.traverse((o) => { o.castShadow = false; o.frustumCulled = false; }); this.props[s.weapon] = p; this.group.add(p); }
         p.visible = ph > 0.15 && ph < 0.75;
         p.position.copy(lh.clone().applyEuler(rot).add(pos));
       }

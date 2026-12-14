@@ -27,6 +27,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CACHE = path.join(HERE, '.cache', 'props');
 const OUT = path.join(HERE, '..', 'public', 'props');
 const UA = { 'User-Agent': 'heatwave-prop-builder' };
+// recipes for models that must not be published: scripts/local/props.json (gitignored), built
+// into public/local/props/ (gitignored), which the game reads after public/props/
+const LOCAL_RECIPES = path.join(HERE, 'local', 'props.json');
+const LOCAL_OUT = path.join(HERE, '..', 'public', 'local', 'props');
 
 /**
  * name: what the game asks for. source: Poly Haven id. keep: only meshes/materials whose name
@@ -144,12 +148,12 @@ async function build(io, r) {
   for (const n of root.listNodes()) if (n.getMesh()) n.setName(r.name);
   for (const m of meshes) m.setName(r.name);
   await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [r.tex, r.tex], quality: 82 }), unpartition(), prune());
-  const dest = path.join(OUT, r.name + '.glb');
+  const dest = path.join(r.local ? LOCAL_OUT : OUT, r.name + '.glb');
   await io.write(dest, doc);
   const nb = getBounds(scene);
   const dims = [0, 1, 2].map((i) => +(nb.max[i] - nb.min[i]).toFixed(3));
   if (r.asIs) console.log(`           bounds x ${nb.min[0].toFixed(2)}..${nb.max[0].toFixed(2)}  y ${nb.min[1].toFixed(2)}..${nb.max[1].toFixed(2)}  z ${nb.min[2].toFixed(2)}..${nb.max[2].toFixed(2)}`);
-  const info = { file: r.name + '.glb', tris: tris(doc), size: dims, bytes: fs.statSync(dest).size, source: r.file ? path.basename(r.file) : `polyhaven:${r.source}`, license: r.license ?? (r.file ? 'see ASSET_CREDITS' : 'CC0 1.0') };
+  const info = { file: r.name + '.glb', tris: tris(doc), size: dims, bytes: fs.statSync(dest).size, source: r.file ? path.basename(r.file) : `polyhaven:${r.source}`, license: r.license ?? (r.local ? 'local, not for redistribution' : r.file ? 'see ASSET_CREDITS' : 'CC0 1.0') };
   console.log(`${r.name.padEnd(10)} ${String(before).padStart(7)} -> ${String(info.tris).padStart(5)} tris  ${dims.join(' x ')} m  ${(info.bytes / 1024).toFixed(0)} KB`);
   return info;
 }
@@ -166,14 +170,18 @@ async function main() {
     }
     return;
   }
-  fs.mkdirSync(OUT, { recursive: true });
-  const manifestPath = path.join(OUT, 'props.json');
-  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
-  for (const r of RECIPES) {
-    if (args.length && !args.includes(r.name)) continue;
-    try { manifest[r.name] = await build(io, r); } catch (e) { console.error(`  x ${r.name}: ${e.message}`); }
+  const local = fs.existsSync(LOCAL_RECIPES) ? JSON.parse(fs.readFileSync(LOCAL_RECIPES, 'utf8')).map((r) => ({ ...r, local: true })) : [];
+  for (const [set, out] of [[RECIPES, OUT], [local, LOCAL_OUT]]) {
+    if (!set.length) continue;
+    fs.mkdirSync(out, { recursive: true });
+    const manifestPath = path.join(out, 'props.json');
+    const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
+    for (const r of set) {
+      if (args.length && !args.includes(r.name)) continue;
+      try { manifest[r.name] = await build(io, r); } catch (e) { console.error(`  x ${r.name}: ${e.message}`); }
+    }
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 1) + '\n');
   }
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 1) + '\n');
 }
 
 main();
