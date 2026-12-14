@@ -4,7 +4,7 @@ import { GeoBuilder } from '../utils/GeoBuilder';
 import { buildBodyParts, LODS, PIVOTS, PARENT, BONE_COUNT, Bone, Part, bit, type Look } from './Body';
 import { buildGun, buildReloadProp, muzzleOf } from '../weapons/GunModel';
 import { reloadPose, type ReloadPose } from '../weapons/reloadAnim';
-import { FOOT_CONFIG, MELEE_CONFIG, type WeaponId, type MeleeMove } from '../config';
+import { FP_CONFIG, FOOT_CONFIG, MELEE_CONFIG, type WeaponId, type MeleeMove } from '../config';
 import { Human } from './Human';
 import type { People, PersonKind } from './people';
 
@@ -344,6 +344,8 @@ export class CharacterVisual {
       }
     }
     this.offHand.visible = !!rp && rp.carry && rw > 0.3;
+    const mounted = this.weapon && this.guns.get(this.weapon)?.getObjectByName('Heatwave_reload');
+    if (mounted) mounted.visible = !this.offHand.visible;
     h.kick = this.kick;
     // the clips keep hands open: close the gun hand around the grip, and both into fists on guard
     const fist = Math.min(1, this.guard * 1.15);
@@ -376,7 +378,9 @@ export class CharacterVisual {
       const sh = h.bone('upperarm_r').getWorldPosition(_hgB);
       const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
       const now = hand.getWorldPosition(_hgD);
-      const aimT = long ? _hgE.copy(sh).addScaledVector(F, SHOULDER.fwd).add(_hgA.set(rx * SHOULDER.inward, -SHOULDER.down, rz * SHOULDER.inward)) : _hgE.copy(now);
+      const inward = this.weapon === 'rpg' ? -FP_CONFIG.launcher.shoulderOut : SHOULDER.inward;
+      const height = this.weapon === 'rpg' ? FP_CONFIG.launcher.shoulderUp : -SHOULDER.down;
+      const aimT = long ? _hgE.copy(sh).addScaledVector(F, SHOULDER.fwd).add(_hgA.set(rx * inward, height, rz * inward)) : _hgE.copy(now);
       const restT = _hgA.copy(sh).add(_hgC2.set(fx * LOW_READY.fwd + rx * LOW_READY.inward, -LOW_READY.down, fz * LOW_READY.fwd + rz * LOW_READY.inward));
       const t = restT.lerp(aimT, a);
       h.reachArm('r', now.lerp(t, w));
@@ -551,6 +555,8 @@ export class CharacterVisual {
       lerpE(Bone.Head, E[Bone.Head].x + 0.3, 0.1, 0, rw);
     }
     this.offHand.visible = !!rp && rp.carry && rw > 0.3;
+    const mounted = this.weapon && this.guns.get(this.weapon)?.getObjectByName('Heatwave_reload');
+    if (mounted) mounted.visible = !this.offHand.visible;
 
     // fists: guard up, then each move eases from the guard to its wind-up, the strike and back
     const fw = this.weapon ? 0 : this.guard;

@@ -221,6 +221,8 @@ export const CAMERA_CONFIG = {
 
 /** first-person views: in the driver's seat and on foot */
 export const FP_CONFIG = {
+  /** Keep the rear of a shoulder-held model clear of the eye and the character's back. */
+  launcher: { side: 0.125, lower: 0.07, shoulderOut: 0.105, shoulderUp: 0.015 },
   /** eye above the driver's hip point, and how far back of it (m) */
   eyeUp: 0.7, eyeBack: 0.06,
   /** the driver looks this far down the road by default (rad) */

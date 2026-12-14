@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FP_CONFIG as FP, MELEE_CONFIG, WEAPON_CONFIG, type MeleeMove, type WeaponId } from '../config';
+import { reloadPose, type ReloadPose } from '../weapons/reloadAnim';
 import { buildGun, buildReloadProp, muzzleOf } from '../weapons/GunModel';
 import type { CarVisual } from '../vehicles/CarModel';
 import { bakedOf } from '../vehicles/baked';
@@ -251,6 +252,7 @@ const HIP = new THREE.Vector3(0.17, -0.19, -0.42), SIGHT = new THREE.Vector3(0, 
 
 export class Viewmodel {
   readonly group = new THREE.Group();
+  private reloadState = {} as ReloadPose;
   private gunHolder = new THREE.Group();
   private guns: Partial<Record<WeaponId, THREE.Object3D>> = {};
   private props: Partial<Record<WeaponId, THREE.Object3D>> = {};
@@ -324,30 +326,40 @@ export class Viewmodel {
     if (s.weapon) {
       const g = this.gun(s.weapon);
       g.visible = true;
+      const mounted = g.getObjectByName('Heatwave_reload');
+      if (mounted) mounted.visible = true;
       const pos = HIP.clone().lerp(SIGHT, this.aimK);
-      if (s.weapon === 'rpg') pos.add(new THREE.Vector3(0.04, 0.03 * (1 - this.aimK), 0.06));
+      if (s.weapon === 'rpg') {
+        pos.x += FP.launcher.side;
+        pos.y -= FP.launcher.lower;
+      }
       pos.x += bx + this.swayX; pos.y += by + this.swayY - (s.sprint ? 0.06 : 0);
       pos.z += this.kick * 0.06;
       const rot = new THREE.Euler(this.kick * 0.18 + (s.sprint ? -0.35 : 0), s.sprint ? 0.5 : 0, s.sprint ? 0.25 : 0);
       // reload: the gun drops and rolls, the left hand goes to the magazine well and back
-      let lh = new THREE.Vector3(-0.02, -0.05, 0.15);
+      const lh = new THREE.Vector3();
       if (s.reload >= 0) {
         const r = Math.sin(Math.PI * Math.min(1, s.reload * 1.15));
         pos.y -= 0.08 * r; pos.x -= 0.03 * r;
         rot.x += 0.35 * r; rot.z += 0.55 * r;
-        const ph = s.reload;
-        lh = new THREE.Vector3(-0.05 - 0.2 * Math.sin(Math.PI * ph), -0.12 - 0.18 * Math.sin(Math.PI * ph), 0.06);
+        const pose = reloadPose(s.weapon, s.reload, this.reloadState);
+        // Keep the carried model in the camera frustum, even at the narrower aiming FOV.
+        const reach = s.weapon === 'rpg' ? pose.front : pose.lw;
+        lh.set(-0.17, -0.186, -0.54).lerp(new THREE.Vector3(pos.x - 0.035, pos.y + 0.025, pos.z - 0.12), reach);
+        if (mounted) mounted.visible = !pose.carry;
         let p = this.props[s.weapon];
         if (!p) { p = buildReloadProp(s.weapon); p.traverse((o) => { o.castShadow = false; o.frustumCulled = false; }); this.props[s.weapon] = p; this.group.add(p); }
-        p.visible = ph > 0.15 && ph < 0.75;
-        p.position.copy(lh.clone().applyEuler(rot).add(pos));
+        p.visible = pose.carry;
+        p.position.copy(lh);
+        p.rotation.z = rot.z * reach;
       }
       this.gunHolder.position.copy(pos);
       this.gunHolder.rotation.copy(rot);
       this.gunHolder.updateMatrix();
       // right hand on the grip, left on the fore-end (or the magazine in a reload)
       const grip = new THREE.Vector3(0, -0.04, 0.02).applyMatrix4(this.gunHolder.matrix);
-      const fore = (s.weapon === 'pistol' ? new THREE.Vector3(-0.02, -0.05, 0.0) : s.reload >= 0 ? lh : new THREE.Vector3(0, -0.01, -(s.weapon === 'shotgun' ? 0.3 : s.weapon === 'rpg' ? 0.25 : 0.2))).applyMatrix4(this.gunHolder.matrix);
+      const fore = (s.weapon === 'pistol' ? new THREE.Vector3(-0.02, -0.05, 0.0) : new THREE.Vector3(0, -0.01, -(s.weapon === 'shotgun' ? 0.3 : s.weapon === 'rpg' ? 0.25 : 0.2))).applyMatrix4(this.gunHolder.matrix);
+      if (s.reload >= 0) fore.lerp(lh, this.reloadState.env);
       this.pose(R, new THREE.Vector3(0.3, -0.45, 0.05), grip);
       this.pose(L, new THREE.Vector3(-0.25, -0.45, 0.0), fore);
     } else {
