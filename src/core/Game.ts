@@ -1805,8 +1805,10 @@ export class Game {
     const br = this.world.props.breakables, net = this.world.net;
     br.update(dt, (x, z) => net.surfaceAt(x, z, 50, this.trackSurf).h, this.camera.position);
     for (const e of br.events) {
-      const metal = e.kind !== 'bench';
-      this.audio.impact(Math.min(8, e.speed * 0.45), metal ? 'pole' : 'tree', e.x, e.y, e.z);
+      // soft things thud, the rest clang
+      const soft = ['trashbag', 'box', 'tyre'].includes(e.kind);
+      const metal = e.kind !== 'bench' && e.kind !== 'woodcrate' && !soft;
+      this.audio.impact(Math.min(8, e.speed * (soft ? 0.2 : 0.45)), metal ? 'pole' : 'tree', e.x, e.y, e.z);
       this.fx.impact(new THREE.Vector3(e.x, e.y, e.z), new THREE.Vector3(0, 1, 0), metal ? 'metal' : 'wall');
       if (e.kind === 'lamp') this.chase.trauma = Math.min(1, this.chase.trauma + 0.25);
     }

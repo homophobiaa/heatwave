@@ -30,13 +30,20 @@ const UA = { 'User-Agent': 'heatwave-prop-builder' };
 
 /**
  * name: what the game asks for. source: Poly Haven id. keep: only meshes/materials whose name
- * matches (drop: then leave out nodes matching this). height | length: target size (m). yaw: turn (deg) so +Z is the prop's front, as the
+ * matches (drop: then leave out nodes matching this). rx: tip it over first (deg about X). height | length: target size (m). yaw: turn (deg) so +Z is the prop's front, as the
  * drawn version had it. tris, tex: budgets.
  */
 const RECIPES = [
   { name: 'hydrant', source: 'fire_hydrant', keep: '^fire_hydrant$', height: 0.78, tris: 1400, tex: 512 },
   { name: 'bin', source: 'metal_trash_can', keep: '^metal_trash_can$', drop: 'lid', height: 0.95, tris: 1500, tex: 512 },
   { name: 'bench', source: 'painted_wooden_bench', height: 0.92, tris: 2600, tex: 512 },
+  // stage 2: street clutter
+  { name: 'trashbag', source: 'trashbag', height: 0.55, tris: 500, tex: 256 },
+  { name: 'box', source: 'cardboard_box_01', height: 0.42, tris: 300, tex: 256 },
+  { name: 'woodcrate', source: 'wooden_crate_02', length: 1.05, tris: 500, tex: 512 },
+  { name: 'tyre', source: 'old_tyre', rx: 90, length: 0.68, tris: 600, tex: 256 },
+  { name: 'barrel', source: 'Barrel_01', height: 0.9, tris: 600, tex: 512 },
+  { name: 'utilitybox', source: 'utility_box_01', height: 1.35, tris: 700, tex: 512 },
 ];
 
 async function download(url, dest) {
@@ -94,7 +101,19 @@ async function build(io, r) {
     transformMesh(m, n.getWorldMatrix());
     n.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   }
-  await doc.transform(prune(), join({ keepNamed: false }), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: Math.min(1, r.tris / Math.max(1, before)), error: 0.02, lockBorder: false }), prune());
+  await doc.transform(prune(), join({ keepNamed: false }), weld());
+  // simplify to the budget, allowing more error only if the gentle pass cannot get there
+  for (const error of [0.02, 0.06, 0.15, 0.4]) {
+    const now = tris(doc);
+    if (now <= r.tris * 1.15) break;
+    await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: Math.min(1, r.tris / now), error, lockBorder: false }), prune());
+  }
+  if (tris(doc) > r.tris * 2) throw new Error(`still ${tris(doc)} triangles for a budget of ${r.tris}: pick a simpler source`);
+  // lay it down first if the recipe says so (rx: degrees about X)
+  if (r.rx) {
+    const a = (r.rx * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+    for (const m of root.listMeshes()) transformMesh(m, [1, 0, 0, 0, 0, ca, sa, 0, 0, -sa, ca, 0, 0, 0, 0, 1]);
+  }
   const meshes = root.listMeshes();
   const prims = meshes.flatMap((m) => m.listPrimitives());
   if (prims.length !== 1) console.warn(`  ! ${r.name}: ${prims.length} primitives (${[...new Set(prims.map((p) => p.getMaterial()?.getName()))].join(', ')}); the game uses the first. Narrow it with "keep".`);

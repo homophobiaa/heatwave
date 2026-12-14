@@ -37,7 +37,8 @@ The models themselves come from open libraries (see "Sources"). The owner's posi
 | # | Stage | What it replaces | Status |
 | --- | --- | --- | --- |
 | 1 | **Prop pipeline and street furniture**: `scripts/build_props.mjs`, `public/props/`, `src/world/propLibrary.ts`; hydrant, bin, bench | `hydrantGeo`, `binGeo`, `benchGeo` in `Props.ts` | **done** (2026-12-14) |
-| 2 | **More street furniture**: parking meter, road barrier, cone, bollard, bus stop, payphone, newspaper box, planter, dumpster, pallets, tyres. New placements in alleys, car parks and building sites | more of `Props.ts`; new clutter | next |
+| 2 | **Street clutter**: rubbish bags and boxes beside back-street bins, stashes of barrels, crates and tyres, utility cabinets on every kind of street. All can be knocked about | new | **done** (2026-12-14) |
+| 2b | **Still wanted for the street**: a proper street bench and litter bin (the current ones are a rustic bench and an alley can), parking meter, road barrier, cone, bollard, bus stop, newspaper box, dumpster, pallets. Poly Haven has none of these as a single-material model, so they need another source (Sketchfab CC0/CC BY) or a multi-material path in the build script | `meterGeo`, more of `Props.ts` | next |
 | 3 | **Beach and cafe sets**: umbrellas, loungers, picnic tables, cafe table sets, lifeguard tower | beach section of `Props.ts` | planned |
 | 4 | **Levels of detail for props**: a second, lighter mesh per prop past 60 m using the `entries` bands in `chunkedInstances` | | planned, do when props pass about 40 kinds |
 | 5 | **Weapons**: real models for the pistol, SMG, shotgun and launcher, with grip and muzzle points in the manifest | weapon meshes drawn in code | planned |
@@ -57,6 +58,13 @@ People stay on the MakeHuman pipeline (`build_characters.py`); it already works 
 - **Load** (`src/world/propLibrary.ts`): `loadProps()` runs before the world is built and never throws; `bakedProp(name)` returns `{ geometry, material }` or `null`.
 - **Use**: `Props.ts` asks for the baked prop first and falls back to the drawn geometry and the vertex-colour material. Breakables take whatever geometry and material they are given, so knocked-over props match.
 - **Check**: `ptest()` in the dev console lists which props are baked, their triangles, and how many instances of each are in the world.
+
+## What stage 2 taught
+
+- A source with several materials (Poly Haven's street seating) cannot become a one-material prop without baking its textures into an atlas; the build script does not do that yet.
+- Lattice shapes (plastic crates) do not simplify; the script now fails a recipe that ends above twice its budget instead of shipping a heavy file.
+- Small clutter is drawn to 170 m (`CLUTTER_CONFIG.far`) and uses its own random stream, so adding or removing it never moves anything else in the world.
+- Clutter has no drawn fallback: without its file it is simply absent.
 
 ## Sources
 

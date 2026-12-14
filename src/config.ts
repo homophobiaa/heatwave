@@ -433,17 +433,29 @@ export const DEFORM_CONFIG = {
 };
 
 /** street furniture a car can knock over (Breakables.ts) */
+/** street clutter from real models (docs/ASSET_LIBRARY_PLAN.md, stage 2): how often it appears and how far away it is drawn */
+export const CLUTTER_CONFIG = {
+  /** share of kerb bins on back streets that have rubbish piled beside them */
+  rubbish: 0.5,
+  /** share of kerb furniture spots on back streets that get a stash of barrels, tyres and crates instead */
+  stash: 0.16,
+  /** share of kerb spots (any street) that get a utility cabinet */
+  utility: 0.1,
+  /** draw distance (m): small clutter is not worth drawing, or shadowing, far away */
+  far: 170,
+};
+
 export const BREAK_CONFIG = {
   /** footprint radius per kind (m) */
-  radius: { lamp: 0.25, bin: 0.35, hydrant: 0.25, meter: 0.15, bench: 0.9 } as Record<string, number>,
+  radius: { lamp: 0.25, bin: 0.35, hydrant: 0.25, meter: 0.15, bench: 0.9, trashbag: 0.35, box: 0.3, woodcrate: 0.4, tyre: 0.35, barrel: 0.35, utilitybox: 0.4 } as Record<string, number>,
   /** slowest hit that knocks it over (m/s); slower and a lamp stops the car like a wall */
-  minSpeed: { lamp: 7, bin: 1.5, hydrant: 3, meter: 2, bench: 2.5 } as Record<string, number>,
+  minSpeed: { lamp: 7, bin: 1.5, hydrant: 3, meter: 2, bench: 2.5, trashbag: 0.8, box: 0.6, woodcrate: 1.5, tyre: 1, barrel: 1.5, utilitybox: 4 } as Record<string, number>,
   /** share of the car's speed the hit takes */
-  slow: { lamp: 0.22, bin: 0.02, hydrant: 0.08, meter: 0.03, bench: 0.06 } as Record<string, number>,
+  slow: { lamp: 0.22, bin: 0.02, hydrant: 0.08, meter: 0.03, bench: 0.06, trashbag: 0.01, box: 0.005, woodcrate: 0.03, tyre: 0.015, barrel: 0.03, utilitybox: 0.1 } as Record<string, number>,
   /** how fast it is thrown, as a share of the car's speed */
-  throw: { lamp: 0.08, bin: 0.75, hydrant: 0.35, meter: 0.55, bench: 0.4 } as Record<string, number>,
+  throw: { lamp: 0.08, bin: 0.75, hydrant: 0.35, meter: 0.55, bench: 0.4, trashbag: 0.8, box: 0.95, woodcrate: 0.6, tyre: 0.85, barrel: 0.65, utilitybox: 0.3 } as Record<string, number>,
   /** tumble per m/s */
-  spin: { lamp: 0, bin: 0.7, hydrant: 0.35, meter: 0.6, bench: 0.25 } as Record<string, number>,
+  spin: { lamp: 0, bin: 0.7, hydrant: 0.35, meter: 0.6, bench: 0.25, trashbag: 0.5, box: 0.9, woodcrate: 0.5, tyre: 0.9, barrel: 0.7, utilitybox: 0.2 } as Record<string, number>,
   /** knocked-down pieces simulated and drawn at once */
   maxDebris: 40,
   /** seconds before a knocked-down prop can stand again, and how far the camera must be (m) */

@@ -11,7 +11,7 @@ import { GLOBAL_UNIFORMS } from '../rendering/shaderChunks';
 import { createBillboardAtlas } from '../rendering/Atlases';
 import { chunkedInstances, type InstSpec } from '../utils/chunked';
 import { Breakables, type BreakKind } from './Breakables';
-import { NIGHT_LIGHT } from '../config';
+import { CLUTTER_CONFIG, NIGHT_LIGHT } from '../config';
 
 /** an overhead lamp's ground illuminance (cos^3 law), normalised to reach exactly zero at the edge */
 function lampFalloffTexture(size = 128) {
@@ -55,21 +55,21 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[],
   return im;
 }
 
-function chunked(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadow = true) {
+function chunked(geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadow = true, far?: number) {
   const up = new THREE.Vector3(0, 1, 0);
   const specs = list.map((p) => ({
     matrix: new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(up, p.ang), new THREE.Vector3(p.s ?? 1, p.s ?? 1, p.s ?? 1)),
     color: p.color !== undefined ? new THREE.Color(p.color) : undefined,
   }) as InstSpec);
-  const g = chunkedInstances(geo, mat, specs, { cast: shadow, maxDist: shadow ? 520 : 320 });
+  const g = chunkedInstances(geo, mat, specs, { cast: shadow, maxDist: far ?? (shadow ? 520 : 320) });
   // each instance learns its batch and slot, so a knocked-down prop can be hidden
   specs.forEach((s, i) => (list[i].ref = s.ref));
   return g;
 }
 
 /** a batch of props that can be knocked over: drawn instanced, and registered with Breakables */
-function breakable(br: Breakables, kind: BreakKind, geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[]) {
-  const g = chunked(geo, mat, list);
+function breakable(br: Breakables, kind: BreakKind, geo: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], far?: number) {
+  const g = chunked(geo, mat, list, true, far);
   br.add(kind, geo, mat, list);
   return g;
 }
@@ -118,6 +118,10 @@ export class Props {
     const net = this.net, r = this.rng;
     const lamps: Inst[] = [], palmsStreet: { x: number; z: number; s: number }[] = [];
     const benches: Inst[] = [], bins: Inst[] = [], hydrants: Inst[] = [], meters: Inst[] = [];
+    // street clutter (real models only: without their files these lists are simply not drawn).
+    // Its own random stream, so adding clutter never moves anything else in the world
+    const clutter: Record<string, Inst[]> = { trashbag: [], box: [], woodcrate: [], tyre: [], barrel: [], utilitybox: [] };
+    const cr = new RNG(9917);
     const hwLamps: Inst[] = [];
     for (const e of net.edges) {
       await pause();
@@ -190,9 +194,34 @@ export class Props {
         const it = { x, y: p.h + 0.16, z, ang };
         const bx = p.x + rx * (off + 1.2) * sd, bz = p.z + rz * (off + 1.2) * sd;
         if (t < 0.3 ? this.blocked(bx, bz, 1.1) : this.blocked(x, z, 0.5)) continue;
+        // a spot set back from the kerb, d metres along it and b metres further from the road
+        const back = e.kind === 'local' || e.kind === 'street';
+        const put = (name: string, d: number, b: number, turn = cr.range(0, Math.PI * 2), sc = cr.range(0.9, 1.1)) => {
+          const cx = x + p.tx * d + rx * b * sd, cz = z + p.tz * d + rz * b * sd;
+          if (this.blocked(cx, cz, 0.4)) return;
+          clutter[name].push({ x: cx, y: it.y, z: cz, ang: turn, s: sc });
+        };
+        const roll = cr.next();
+        if (back && roll < CLUTTER_CONFIG.stash) {
+          // a stash by the wall: a barrel or two, a wooden crate, a couple of tyres
+          put('barrel', 0, 1.3);
+          if (cr.next() < 0.5) put('barrel', 0.75, 1.4);
+          if (cr.next() < 0.7) put('woodcrate', -0.9, 1.35);
+          if (cr.next() < 0.6) put('tyre', 1.6, 1.2);
+          if (cr.next() < 0.3) put('tyre', 2.2, 1.35);
+          continue;
+        }
+        if (roll > 1 - CLUTTER_CONFIG.utility) { put('utilitybox', 0, 0.5, ang, 1); continue; }
         if (t < 0.3) benches.push({ ...it, x: bx, z: bz, ang: ang + Math.PI });
-        else if (t < 0.55) bins.push(it);
-        else if (t < 0.75) hydrants.push(it);
+        else if (t < 0.55) {
+          bins.push(it);
+          // rubbish that missed the bin
+          if (back && cr.next() < CLUTTER_CONFIG.rubbish) {
+            const n = 1 + Math.floor(cr.next() * 3);
+            for (let i = 0; i < n; i++) put('trashbag', cr.range(0.55, 1.5) * (i % 2 ? -1 : 1), cr.range(0.1, 0.8));
+            if (cr.next() < 0.6) put('box', cr.range(-1.8, 1.8), cr.range(0.5, 1.1));
+          }
+        } else if (t < 0.75) hydrants.push(it);
         else if (e.kind === 'oceandrive' || e.kind === 'avenue') meters.push(it);
       }
     }
@@ -259,6 +288,11 @@ export class Props {
     this.group.add(real('bench', benches, () => this.benchGeo()));
     this.group.add(real('bin', bins, () => this.binGeo()));
     this.group.add(real('hydrant', hydrants, () => this.hydrantGeo()));
+    for (const [name, list] of Object.entries(clutter)) {
+      const b = bakedProp(name);
+      this.baked[name] = b ? list.length : 0;
+      if (b && list.length) this.group.add(breakable(br, name, b.geometry, b.material, list, CLUTTER_CONFIG.far));
+    }
     this.group.add(breakable(br, 'meter', this.meterGeo(), vc(), meters));
 
     this.buildSignals();

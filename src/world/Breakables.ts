@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { BREAK_CONFIG as B } from '../config';
 import type { Col, StaticColliders } from '../physics/Colliders';
 
-export type BreakKind = 'lamp' | 'bin' | 'hydrant' | 'meter' | 'bench';
+/** the built-in kinds, plus any clutter prop listed in BREAK_CONFIG */
+export type BreakKind = 'lamp' | 'bin' | 'hydrant' | 'meter' | 'bench' | (string & {});
 
 /** a prop standing in the street, drawn as one instance of a batch */
 interface Prop {

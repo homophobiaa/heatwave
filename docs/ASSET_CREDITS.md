@@ -41,6 +41,12 @@ Built by `scripts/build_props.mjs` into `public/props/` (the downloads are cache
 | `hydrant.glb` | [Poly Haven: Fire Hydrant](https://polyhaven.com/a/fire_hydrant) | CC0 1.0 |
 | `bin.glb` | [Poly Haven: Metal Trash Can](https://polyhaven.com/a/metal_trash_can) | CC0 1.0 |
 | `bench.glb` | [Poly Haven: Painted Wooden Bench](https://polyhaven.com/a/painted_wooden_bench) | CC0 1.0 |
+| `trashbag.glb` | [Poly Haven: Trashbag](https://polyhaven.com/a/trashbag) | CC0 1.0 |
+| `box.glb` | [Poly Haven: Cardboard Box 01](https://polyhaven.com/a/cardboard_box_01) | CC0 1.0 |
+| `woodcrate.glb` | [Poly Haven: Wooden Crate 02](https://polyhaven.com/a/wooden_crate_02) | CC0 1.0 |
+| `tyre.glb` | [Poly Haven: Old Tyre](https://polyhaven.com/a/old_tyre) | CC0 1.0 |
+| `barrel.glb` | [Poly Haven: Barrel 01](https://polyhaven.com/a/Barrel_01) | CC0 1.0 |
+| `utilitybox.glb` | [Poly Haven: Utility Box 01](https://polyhaven.com/a/utility_box_01) | CC0 1.0 |
 
 ## Sounds
 
