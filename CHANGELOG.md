@@ -4,6 +4,10 @@ Meaningful milestones only, newest first. Heatwave has no tagged releases yet, a
 
 ## Unreleased
 
+### Local asset imports
+- Scan glTF and GLB files by slot, override generated settings when needed and validate local cars before loading them. Production builds omit private overrides.
+- Added optional arcade model examples, multi-material street furniture and a CC0 vehicle round-trip test. Fixed first-person launcher clipping and matched reload props to the character animation.
+
 ### Real street props
 - Fire hydrants, bins and benches are now real scanned 3D models with proper textures instead of shapes drawn in code. They still get knocked over like before.
 - Back streets have clutter now: rubbish bags and boxes beside bins, stashes of barrels, crates and old tyres, and utility cabinets on the pavement. All of it can be driven into and sent flying.

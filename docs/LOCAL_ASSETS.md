@@ -1,79 +1,83 @@
-# Local assets
+# Private local model imports
 
-Heatwave can use models that must not be published (bought packs, files exported from other
-games, anything without a licence that allows redistribution) **on your machine only**. They never
-enter Git: recipes live in `scripts/local/` and built files in `public/local/`, both gitignored,
-and the game reads `public/local/` after the committed folders, so a local model replaces the
-committed or drawn one of the same name. Without these folders the game runs exactly as the
-repository ships it.
+Use assets you are allowed to use. The importer takes local glTF 2.0 files. It has no game archive extractor or wiki downloader. Keep the dev server on loopback. Anyone with access to it can request the local files.
 
-Put source files anywhere under `scripts/.cache/` (also gitignored), e.g. `scripts/.cache/local/`.
+## Quick start
 
-## Weapons
+Run `npm ci` in the repo root. Put each model in the folder for its kind and name it for the slot it replaces. Keep external buffers and image paths relative to the `.gltf`. A `.glb` works in every slot.
 
-Ids: `pistol`, `smg`, `shotgun`, `rpg`. Sources: `.glb` or `.gltf`.
+| Folder under `scripts/.cache/local/` | Filename examples | How Heatwave fits it |
+| --- | --- | --- |
+| `weapons/` | `pistol.glb`, `smg.glb`, `shotgun.glb`, `rpg.glb` | Game hand space, named sockets or a slot preset |
+| `props/` | `meter.glb`, `lounger.glb`, `ac.gltf`, `umbrella.glb` | Grounded and scaled to the target prop |
+| `cars/` | `m1.glb` | Length from the shipped body manifest. Use its body ID, e.g. `m1` for roster ID `r1m` |
 
-1. Look at the file: `node scripts/build_weapons.mjs --inspect scripts/.cache/local/my_smg.glb`
-   prints every mesh node with its bounds and materials. Note which axis the barrel runs along.
-2. Write `scripts/local/weapons.json` (an array, one entry per weapon):
+All names in `public/props/props.json` are also valid. Cafe, picnic and buoy parts retain their source origin and scale to keep placements aligned. Use only one file per slot. The scanner reads the top level of each folder.
 
-   ```json
-   [
-     {
-       "id": "smg",
-       "file": "scripts/.cache/local/my_smg.glb",
-       "forward": "+x", "up": "+y",
-       "parts": { "body": "body|receiver", "bolt": "bolt", "stock": "stock" },
-       "mag": "mag",
-       "length": 0.46,
-       "grip": [0.3, 0.25],
-       "muzzle": 0.8,
-       "tris": 12000, "tex": 1024
-     }
-   ]
-   ```
+```sh
+npm run assets:local -- --scan
+npm run assets:local
+npm run dev
+```
 
-3. `node scripts/build_weapons.mjs` (or `... smg` for one). It writes
-   `public/local/weapons/smg.glb` and `public/local/weapons/weapons.json`.
-4. Reload the game. `gtest()` in the dev console lists what loaded and whether it is local.
+Scanning is optional. Only the full build invokes Blender, and only if there are cars. Set `BLENDER` to a Blender 4.x executable or `PYTHON` to a Python interpreter with `bpy` and NumPy installed. The default is `python`. Tested with Python 3.11, bpy 4.3.0 and NumPy 1.26.4. Run `npm run validate:cars -- --local` for the installed cars.
 
-Fields: `forward`/`up` are the source axes of the barrel and of up. `parts` maps a component
-name to a regular expression matched against node, mesh and material names; anything unmatched
-is dropped, and without `parts` every mesh is kept under its own name. `mag` picks the node the
-left hand carries during a reload. `length` is the size along the barrel in metres. `grip` is
-where the hand holds it, as fractions of the gun's bounds along the barrel (0 rear, 1 muzzle) and
-upwards (0 bottom, 1 top); `muzzle` is the height of the bore as the same kind of fraction. The
-flash, tracers and both views use that muzzle point, so adjust `grip` and `muzzle` until the gun
-sits in the hand and the flash leaves the barrel.
+To try the workflow without sourcing models, run these optional commands before importing.
 
-Components stay separate nodes with `userData.component` in the game, so later work (slide
-animation, levels of detail, per-component culling) has the hierarchy to work with.
+```sh
+node scripts/local_examples.mjs
+node scripts/local_fixture.mjs
+```
 
-## Props
+The first command creates original stylized examples for the three normally procedural weapon slots, a parking meter and a lounger. Add `--polyhaven` to create a recipe for the CC0 [Exterior Aircon Unit](https://polyhaven.com/a/exterior_aircon_unit) when there is no local prop recipe or AC file. That recipe downloads the 1K source at build time. The pistol already ships. The second command reassembles Mike Pan's CC0 BMW27 coupe from the repo with four wheel instances, a steering test ring, skinned lights and a rotated parent. It requires the `m1` slot to be free. Neither command replaces an existing GLB.
 
-Names the world asks for today: `hydrant`, `bin`, `bench`, `trashbag`, `box`, `woodcrate`, `tyre`,
-`barrel`, `utilitybox`, `cafetable`, `cafechairs`, `picnictop`, `picnicbase`, `plasticchair`,
-`lifebuoy`, `rocks`, `buoy`.
+## Recipes and overrides
 
-`scripts/local/props.json`, same recipe fields as `RECIPES` in `scripts/build_props.mjs`:
+The scanner rewrites `scripts/local/<kind>.generated.json`. Keep hand edits in `scripts/local/weapons.json`, `props.json` or `cars.json`. Each file contains an array. Matching entries replace individual top-level fields, including whole rule arrays. For a source outside the scanned folders, add `file` relative to the repo and provide the full recipe.
+
+Example `scripts/local/props.json`
 
 ```json
 [
-  { "name": "bench", "file": "scripts/.cache/local/street_bench.glb", "height": 0.9, "yaw": 0, "tris": 2500, "tex": 512 }
+  { "name": "bench", "yaw": 90, "height": 0.92, "tris": 2600, "tex": 512 },
+  { "name": "ac", "source": "exterior_aircon_unit", "keep": "^exterior_aircon_unit$", "height": 1, "tris": 1400, "tex": 512 }
 ]
 ```
 
-Then `node scripts/build_props.mjs` (or `... bench`). Output: `public/local/props/`. Props are
-instanced, so each must end up as one mesh with one material; the script warns when a source has
-more, and `keep` / `keepMat` narrow it down.
+`keep`, `keepMat` and `drop` filter mesh and material names. `rx` and `yaw` are in degrees. If a generated `height` conflicts with a desired `length`, set `height` to null. A prop can use multiple materials. Its GLB keeps component nodes. The game assembles material groups once during loading so an instance, collider and debris move as a unit. Each visible group costs a draw per batch. Prefer a small number of materials.
 
-## Vehicles
+Example `scripts/local/weapons.json`
 
-Not covered here yet: cars go through `scripts/build_vehicles.py` and
-[VEHICLE_CHECKLIST](VEHICLE_CHECKLIST.md), which need wheels, layers and lights identified per
-model.
+```json
+[
+  { "id": "smg", "forward": "+x", "up": "+y", "tris": 8000, "tex": 1024 }
+]
+```
 
-## Rules
+Use complete model scenes. The importer does not assemble unrelated loose parts. The existing `parts` regex map is an allowlist, and `mag` overrides the carried mesh selection. Named empty nodes `Socket_Grip` and `Socket_Muzzle` provide game animation anchors. The legacy `grip` and `muzzle` fractions take priority if set. The model keeps its original nodes beneath a hand-space parent. Static imports evaluate skin weights in the default pose. Bake morph targets first. Runtime clips from the source are not played.
 
-- Never move anything from `public/local/` or `scripts/local/` into a committed folder.
-- `docs/ASSET_CREDITS.md` lists only what the repository ships.
+Example `scripts/local/cars.json`
+
+```json
+[
+  {
+    "id": "m1",
+    "front": "-Y", "up": "+Z",
+    "rules": [["lamp_cover", "glass"], ["shell_paint", "paint"]],
+    "customization": { "frontLip": "kit_1" }
+  }
+]
+```
+
+Car overrides use **Blender axes** after glTF import. glTF +Z maps to Blender −Y and glTF +Y maps to Blender +Z. The scanner checks wheel centres and front/rear markers. Without directional evidence it reports an uncertain sign. Verify orientation before relying on the result. Shared skinned batches are split by the dominant joint of each triangle, then classified by parent, mesh, joint, material and shader hints. Explicit rules take priority. Existing `panels` and `bays` dictionaries replace the automatic dictionaries. Use the normal Blender recipe fields for cabin, lights, hinges and exceptions.
+
+The vehicle baker measures all four wheel locations and reuses a representative wheel at runtime. Vehicle textures feed baked vertex colors and shader layers. Customization labels are recorded for future work. They do not add new garage actions. Models with welded panels, missing lamps, unnamed parts, unusual scales or mixed weights may need rules or source edits. A staged car must pass validation before it can replace the installed pair. Imports return a nonzero exit code on errors. A failed rebuild may leave a previous successful bake installed.
+
+## Inspection and rollback
+
+- `scripts/local/reports/<kind>/` contains source hierarchy, local matrices, world origins, mesh bounds, skin joint references, materials, texture slots and attachment hints. Source bounds are pre-skin estimates. Cars also get a component report in game metres.
+- `node scripts/build_props.mjs --local bench` and `node scripts/build_weapons.mjs --local smg` rebuild individual recipes after scanning. Omitting `--local` also runs matching shipped recipes.
+- In the running development game, `gtest()` lists loaded weapons, `ptest()` counts prop placements and `vtest()` reports bodies, local flags, timings and wheel centres. Use `/dev/cars?car=r1m`, `htest()` and `ctest()`. The last two change the play session. See [the vehicle checklist](VEHICLE_CHECKLIST.md).
+- To disable all overrides, move `public/local/` out of `public/` and reload. To remove an individual override, remove its local input and manual recipe entry and rerun the full import. Unreferenced GLBs can remain on disk. A missing runtime file falls back on reload.
+- Sources, generated reports, recipes and runtime overrides stay in ignored directories. Production builds omit `public/local/`. Never publish the development server or copy the raw `public/` tree into a release.
+- Run `node --test scripts/test_local.mjs` and `python scripts/test_local_vehicle.py` for the offline regression tests. The latter requires NumPy.

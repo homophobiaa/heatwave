@@ -4,6 +4,8 @@ A practical list, not a promise. There are no deadlines. Heatwave is an experime
 
 ## Completed
 
+- Development-only GLB/glTF scanning, editable recipe defaults, local Blender car overrides, multi-material instanced props and optional test scenes. See [Local assets](LOCAL_ASSETS.md).
+
 - Procedural world: rounded landmass with a barrier island, ~42 km of hand-authored roads, bridges, an elevated highway with ramps, 1,276 buildings, 567 parked cars.
 - Rendering: sky, animated ocean, real-time shadows, bloom and grade, four times of day, night lighting with neon and lit windows.
 - Driving: tyre model with weight transfer, gearbox, handbrake drifting, stability assists, collisions, tyre smoke and skid marks, scripted handling tests.

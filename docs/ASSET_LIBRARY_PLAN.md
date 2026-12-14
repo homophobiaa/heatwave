@@ -18,7 +18,7 @@ The models themselves come from open libraries (see "Sources"). The owner's posi
 
 - **Every stage leaves a playable game.** A baked asset replaces a drawn one only when its file is present; a missing or broken file falls back to the drawn version (AGENTS.md: never let a missing optional resource stop the game).
 - **One pipeline per kind, all the same shape**: a recipe list, a build script that downloads into `scripts/.cache/`, an optimised file in `public/`, a manifest, a loader with a fallback, a line in ASSET_CREDITS.
-- **Instancing stays.** A prop is one mesh with one material so it drops into `chunkedInstances` and `Breakables` unchanged.
+- **Instancing stays.** A prop has one instance slot. Local models may use multiple material groups.
 - **Budgets are enforced by the build script**, not by review.
 
 ## Budgets
@@ -42,7 +42,7 @@ The models themselves come from open libraries (see "Sources"). The owner's posi
 | 3 | **Beach and cafe**: a real bistro table and two chairs at every cafe spot; on the beach, plastic chairs by the umbrellas, a lifebuoy on each lifeguard tower, rocks near the waterline, picnic tables at the back of the sand, marker buoys offshore | drawn cafe tables; the rest is new | **done** (2026-12-14) |
 | 3b | **Still drawn on the beach**: umbrellas, loungers, lifeguard towers, volleyball nets. No open single-material models found yet | beach section of `Props.ts` | when sources turn up |
 | 4 | **Levels of detail for props**: a second, lighter mesh per prop past 60 m using the `entries` bands in `chunkedInstances` | | planned, do when props pass about 40 kinds |
-| 5 | **Weapons**: `scripts/build_weapons.mjs` turns any GLB/glTF into a hand-space weapon with its components kept as separate nodes; the pistol is a real model with its magazine as the reload prop. SMG, shotgun and launcher are still drawn: no open models of matching quality found. Local-only models go through `docs/LOCAL_ASSETS.md` | `GunModel.ts` | **pistol and pipeline done** (2026-12-14) |
+| 5 | **Weapons**: `scripts/build_weapons.mjs` turns any GLB/glTF into a hand-space weapon with its components kept as separate nodes; the pistol is a real model with its magazine as the reload prop. SMG, shotgun and launcher have optional original local examples and procedural defaults. Local-only models go through `docs/LOCAL_ASSETS.md` | `GunModel.ts` | **pistol and pipeline done** (2026-12-14) |
 | 6 | **Venue interiors**: furniture kits per venue kind (shop shelves, bar, club booths, hotel lobby), placed by `venues/furnish.ts` | drawn furniture | planned |
 | 7 | **Traffic variety**: more baked cars at traffic detail through the existing `build_vehicles.py`; vans, pickups, a bus, a bin lorry | reuse of hero cars in traffic | planned |
 | 8 | **Vehicle parts**: spoilers, bumpers and wheels as separate files per car for the garage | garage parts drawn in code | planned, per car |
@@ -51,6 +51,8 @@ The models themselves come from open libraries (see "Sources"). The owner's posi
 | 11 | **Animals**: gulls, pelicans, a dog on a lead; needs a small behaviour system | nothing yet | idea |
 
 People stay on the MakeHuman pipeline (`build_characters.py`); it already works and is not part of this plan.
+
+Local overrides now support parking meters, loungers, beach umbrellas and rooftop AC units. The optional examples cover all except umbrellas. Vehicle component labels are available offline. See [LOCAL_ASSETS](LOCAL_ASSETS.md).
 
 ## Stage 1 design (the pattern for the rest)
 
